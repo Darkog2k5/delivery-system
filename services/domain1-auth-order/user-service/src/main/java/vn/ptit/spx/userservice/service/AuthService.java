@@ -54,8 +54,14 @@ public class AuthService {
                 ? request.defaultAddress().trim()
                 : "Quận 1, TP. Hồ Chí Minh");
         user.setActive(true);
+        // UC24: hồ sơ Shipper mới phải chờ Admin duyệt trước khi được đăng nhập nhận đơn
+        boolean isShipper = "ROLE_SHIPPER".equals(normalizedRole);
+        user.setApprovalStatus(isShipper ? User.APPROVAL_PENDING : User.APPROVAL_APPROVED);
 
         User saved = userRepository.save(user);
+        if (isShipper) {
+            return new AuthResponse(null, "Bearer", 0, UserDto.from(saved));
+        }
         String token = jwtTokenProvider.generateToken(saved);
         return new AuthResponse(token, "Bearer", jwtTokenProvider.getExpirationMs(), UserDto.from(saved));
     }
@@ -75,16 +81,27 @@ public class AuthService {
                         "Thông tin đăng nhập không chính xác",
                         "ERR_INVALID_CREDENTIALS"));
 
-        if (!user.isActive()) {
-            throw new ApiException(HttpStatus.FORBIDDEN,
-                    "Tài khoản đã bị khóa",
-                    "ERR_ACCOUNT_LOCKED");
-        }
-
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED,
                     "Số điện thoại hoặc mật khẩu không chính xác",
                     "ERR_INVALID_CREDENTIALS");
+        }
+
+        // Kiểm tra trạng thái sau khi xác thực mật khẩu để không lộ thông tin tài khoản cho người lạ
+        if (!user.isActive()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Tài khoản đã bị khóa" + (user.getLockReason() != null ? ": " + user.getLockReason() : ""),
+                    "ERR_ACCOUNT_LOCKED");
+        }
+        if (User.APPROVAL_PENDING.equals(user.getEffectiveApprovalStatus())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Hồ sơ tài xế đang chờ Quản trị viên duyệt",
+                    "ERR_SHIPPER_PENDING_APPROVAL");
+        }
+        if (User.APPROVAL_REJECTED.equals(user.getEffectiveApprovalStatus())) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Hồ sơ tài xế đã bị từ chối" + (user.getApprovalNote() != null ? ": " + user.getApprovalNote() : ""),
+                    "ERR_SHIPPER_REJECTED");
         }
 
         String token = jwtTokenProvider.generateToken(user);
