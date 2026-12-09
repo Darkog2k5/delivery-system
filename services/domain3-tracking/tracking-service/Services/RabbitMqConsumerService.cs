@@ -64,6 +64,7 @@ public class RabbitMqConsumerService : BackgroundService
                 _channel.QueueDeclare(queue, durable: true, exclusive: false, autoDelete: false);
                 _channel.QueueBind(queue, exchange, "order.#");
                 _channel.QueueBind(queue, exchange, "dispatch.#");
+                _channel.QueueBind(queue, exchange, "notification.#");
 
                 var consumer = new AsyncEventingBasicConsumer(_channel);
                 consumer.Received += async (_, ea) =>
@@ -71,13 +72,31 @@ public class RabbitMqConsumerService : BackgroundService
                     try
                     {
                         var bodyJson = Encoding.UTF8.GetString(ea.Body.ToArray());
-                        var input = JsonSerializer.Deserialize<TrackingEventInput>(bodyJson,
-                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                        if (input != null)
+                        var routingKey = ea.RoutingKey ?? string.Empty;
+                        var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                        using var scope = _serviceProvider.CreateScope();
+                        if (routingKey.StartsWith("notification.", StringComparison.OrdinalIgnoreCase))
                         {
-                            using var scope = _serviceProvider.CreateScope();
-                            var projector = scope.ServiceProvider.GetRequiredService<TrackingProjectorService>();
-                            await projector.ApplyEventAsync(input);
+                            var request = JsonSerializer.Deserialize<NotificationRequestInput>(bodyJson, jsonOpts);
+                            if (request != null)
+                            {
+                                try
+                                {
+                                    await scope.ServiceProvider.GetRequiredService<NotificationService>().HandleRequestAsync(request);
+                                }
+                                catch (TrackingApiException ex)
+                                {
+                                    _logger.LogWarning("Bỏ qua notification.requested không hợp lệ: {Code} {Message}", ex.ErrorCode, ex.Message);
+                                }
+                            }
+                        }
+                        else if (TrackingProjectorService.ProjectedRoutingKeys.Contains(routingKey))
+                        {
+                            var input = JsonSerializer.Deserialize<TrackingEventInput>(bodyJson, jsonOpts);
+                            if (input != null)
+                            {
+                                await scope.ServiceProvider.GetRequiredService<TrackingProjectorService>().ApplyEventAsync(input);
+                            }
                         }
                         _channel.BasicAck(ea.DeliveryTag, false);
                     }
