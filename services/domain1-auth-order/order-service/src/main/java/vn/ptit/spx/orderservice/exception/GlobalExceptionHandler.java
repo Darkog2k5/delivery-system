@@ -25,6 +25,27 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getStatus().value(), ex.getMessage(), data));
     }
 
+    /** UC07: file CSV có dòng lỗi -> 400 kèm danh sách lỗi theo từng dòng. */
+    @ExceptionHandler(vn.ptit.spx.orderservice.service.TemplateBulkService.BulkValidationException.class)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> handleBulk(
+            vn.ptit.spx.orderservice.service.TemplateBulkService.BulkValidationException ex) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("errorCode", "ERR_BULK_INVALID");
+        data.put("totalRows", ex.getResult().totalRows());
+        data.put("validRows", ex.getResult().validRows());
+        data.put("errors", ex.getResult().errors());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), data));
+    }
+
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Map<String, Object>>> handleUnreadable(Exception ex) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("errorCode", "ERR_MALFORMED_REQUEST");
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(HttpStatus.BAD_REQUEST.value(), "Dữ liệu gửi lên không đúng định dạng JSON", data));
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, Object>>> handleValidation(MethodArgumentNotValidException ex) {
         FieldError firstError = ex.getBindingResult().getFieldErrors().stream().findFirst().orElse(null);

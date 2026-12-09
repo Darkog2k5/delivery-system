@@ -13,6 +13,18 @@ public class RabbitMqConfig {
 
     public static final String EXCHANGE_NAME = "spx.events.exchange";
     public static final String ORDER_STATUS_SYNC_QUEUE = "spx.order.status.sync.queue";
+    /** UC22: sự kiện bưu cục xác nhận tài xế nộp tiền COD. */
+    public static final String ORDER_COD_QUEUE = "spx.order.cod.remitted.queue";
+
+    @Bean
+    public Queue orderCodQueue() {
+        return QueueBuilder.durable(ORDER_COD_QUEUE).build();
+    }
+
+    @Bean
+    public Binding bindOrderCod(Queue orderCodQueue, TopicExchange spxEventsExchange) {
+        return BindingBuilder.bind(orderCodQueue).to(spxEventsExchange).with("dispatch.cod.remitted");
+    }
 
     @Bean
     public TopicExchange spxEventsExchange() {

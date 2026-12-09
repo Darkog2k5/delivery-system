@@ -23,6 +23,7 @@ object WaybillUiHelper {
         "OUT_FOR_DELIVERY" -> "Đang đi giao"
         "DELIVERED" -> "Giao thành công"
         "FAILED" -> "Giao thất bại"
+        "CANCELLED" -> "Đã hủy"
         else -> status
     }
 

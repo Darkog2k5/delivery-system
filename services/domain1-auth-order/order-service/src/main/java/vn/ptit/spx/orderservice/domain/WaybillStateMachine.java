@@ -18,22 +18,32 @@ public final class WaybillStateMachine {
     public static final String OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY";
     public static final String DELIVERED = "DELIVERED";
     public static final String FAILED = "FAILED";
+    /** UC10: Shop hủy đơn khi hàng chưa được lấy (trạng thái kết thúc). */
+    public static final String CANCELLED = "CANCELLED";
 
     private static final Set<String> ALL_STATES = Set.of(
-            CREATED, WAITING_FOR_PICKUP, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED
+            CREATED, WAITING_FOR_PICKUP, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED, CANCELLED
     );
 
+    /** Các trạng thái mà Shop còn được phép hủy đơn (hàng chưa rời khỏi Shop). */
+    public static final Set<String> CANCELLABLE_STATES = Set.of(CREATED, WAITING_FOR_PICKUP);
+
     private static final Map<String, Set<String>> TRANSITIONS = Map.of(
-            CREATED, Set.of(WAITING_FOR_PICKUP),
-            WAITING_FOR_PICKUP, Set.of(PICKED_UP),
+            CREATED, Set.of(WAITING_FOR_PICKUP, CANCELLED),
+            WAITING_FOR_PICKUP, Set.of(PICKED_UP, CANCELLED),
             PICKED_UP, Set.of(IN_TRANSIT),
             IN_TRANSIT, Set.of(OUT_FOR_DELIVERY),
             OUT_FOR_DELIVERY, Set.of(DELIVERED, FAILED),
             FAILED, Set.of(WAITING_FOR_PICKUP, OUT_FOR_DELIVERY),
-            DELIVERED, Set.of()
+            DELIVERED, Set.of(),
+            CANCELLED, Set.of()
     );
 
     private WaybillStateMachine() {}
+
+    public static boolean isCancellable(String currentStatus) {
+        return CANCELLABLE_STATES.contains(currentStatus);
+    }
 
     public static void validateTransition(String currentStatus, String targetStatus, int deliveryAttempts) {
         if (targetStatus == null || !ALL_STATES.contains(targetStatus)) {

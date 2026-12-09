@@ -18,9 +18,12 @@ import java.util.Map;
 public class OrderController {
 
     private final OrderService orderService;
+    private final vn.ptit.spx.orderservice.service.SettlementService settlementService;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService,
+                           vn.ptit.spx.orderservice.service.SettlementService settlementService) {
         this.orderService = orderService;
+        this.settlementService = settlementService;
     }
 
     @GetMapping("/locations")
@@ -78,8 +81,27 @@ public class OrderController {
                 orderService.updateOrderStatus(trackingCode, request)));
     }
 
+    /** UC10: Shop hủy vận đơn khi chưa lấy hàng. */
+    @PostMapping("/{trackingCode}/cancel")
+    public ResponseEntity<ApiResponse<OrderDto>> cancelOrder(
+            @PathVariable String trackingCode,
+            @Valid @RequestBody(required = false) CancelOrderRequest request,
+            @RequestHeader(value = "X-User-Code", required = false) String userCode,
+            @RequestHeader(value = "X-User-Role", required = false) String userRole
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Hủy vận đơn thành công",
+                orderService.cancelOrder(trackingCode, request, userCode, userRole)));
+    }
+
     @PostMapping("/internal/events")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> receiveInternalEvent(@RequestBody Map<String, Object> event) {
+        // UC22 (kênh HTTP dự phòng): bưu cục xác nhận tài xế đã nộp tiền COD
+        if ("dispatch.cod.remitted".equals(event.get("eventType"))) {
+            Object codes = event.get("trackingCodes");
+            List<String> list = codes instanceof List<?> l ? l.stream().map(String::valueOf).toList() : List.of();
+            settlementService.markCodRemitted(list, String.valueOf(event.get("remittanceCode")));
+            return ResponseEntity.ok(ApiResponse.ok(Map.of("synced", true)));
+        }
         String trackingCode = event.get("trackingCode") != null ? String.valueOf(event.get("trackingCode")) : null;
         if (trackingCode != null) {
             String status = event.get("orderStatus") != null ? String.valueOf(event.get("orderStatus")) : null;
