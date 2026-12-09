@@ -37,7 +37,20 @@ export const ORDER_STATUS_META: Record<
     colorClass: 'bg-rose-50 text-rose-700 border-rose-200',
     stepIndex: 4,
   },
+  CANCELLED: {
+    label: 'Đã hủy',
+    colorClass: 'bg-slate-200 text-slate-600 border-slate-300 line-through',
+    stepIndex: 0,
+  },
 };
+
+/** UC10: Shop chỉ được hủy khi tài xế chưa lấy hàng. */
+export const CANCELLABLE_STATUSES = ['CREATED', 'WAITING_FOR_PICKUP'];
+
+/** Trạng thái dừng hành trình bất thường (hiển thị màu cảnh báo trên thanh tiến trình). */
+export function isInterruptedStatus(status: string): boolean {
+  return status === 'FAILED' || status === 'CANCELLED';
+}
 
 export const STATUS_STEPS = [
   { key: 'CREATED', label: 'Đã tạo đơn' },
