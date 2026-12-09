@@ -49,3 +49,7 @@ management:
     web:
       exposure:
         include: health,info
+
+# Chống dò mã vận đơn: số lần tra cứu công khai / IP / phút (0 = tắt)
+gateway:
+  public-rate-limit-per-minute: ${PUBLIC_RATE_LIMIT_PER_MINUTE:30}
