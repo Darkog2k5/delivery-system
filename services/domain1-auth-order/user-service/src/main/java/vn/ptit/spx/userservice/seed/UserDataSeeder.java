@@ -50,6 +50,7 @@ public class UserDataSeeder implements CommandLineRunner {
                 u.setHubCode(acc.hubCode);
                 u.setDefaultAddress(acc.address);
                 u.setActive(true);
+                u.setApprovalStatus(User.APPROVAL_APPROVED);
                 userRepository.save(u);
             }
         }
