@@ -21,11 +21,15 @@ import {
   UpdateOrderStatusDto,
 } from '../dto/dispatch.dto';
 import { DispatchService } from '../services/dispatch.service';
+import { HubService } from '../services/hub.service';
 
 @ApiTags('Dispatch & Operations (Domain 2)')
 @Controller('api/dispatch')
 export class DispatchController {
-  constructor(private readonly dispatchService: DispatchService) {}
+  constructor(
+    private readonly dispatchService: DispatchService,
+    private readonly hubService: HubService,
+  ) {}
 
   @Get('health')
   @ApiOperation({ summary: 'Health check for Dispatch Service' })
@@ -44,9 +48,9 @@ export class DispatchController {
   }
 
   @Get('hubs')
-  @ApiOperation({ summary: 'UC25: List Hubs / Sorting Centers' })
+  @ApiOperation({ summary: 'UC25: List Hubs / Sorting Centers (kèm số tài xế & đơn đang xử lý)' })
   listHubs() {
-    return this.dispatchService.listHubs();
+    return this.hubService.listHubsWithStats();
   }
 
   @Get('shippers')
@@ -172,6 +176,8 @@ export class DispatchController {
   async receiveInternalEvent(@Body() event: Record<string, any>) {
     if (event?.eventType === 'order.created') {
       await this.dispatchService.handleOrderCreatedEvent(event);
+    } else if (event?.eventType === 'order.cancelled') {
+      await this.dispatchService.handleOrderCancelledEvent(event);
     }
     return { received: true };
   }

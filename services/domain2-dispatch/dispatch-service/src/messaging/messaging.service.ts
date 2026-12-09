@@ -14,6 +14,7 @@ export interface DomainEventPayload {
   failReason?: string | null;
   proofImageUrl?: string | null;
   receiverSignature?: string | null;
+  codCollected?: boolean;
   location: string;
   description: string;
   actorCode?: string;
@@ -28,7 +29,11 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
 
   private connection: amqp.ChannelModel | null = null;
   private channel: amqp.Channel | null = null;
-  private orderCreatedHandler: ((event: Record<string, any>) => Promise<void>) | null = null;
+  /** Bộ xử lý theo routing key của các sự kiện Miền 1 (order.created, order.cancelled, ...). */
+  private readonly orderEventHandlers = new Map<
+    string,
+    (event: Record<string, any>) => Promise<void>
+  >();
 
   private readonly rabbitEnabled =
     (process.env.RABBITMQ_ENABLED || 'true').toLowerCase() === 'true';
@@ -38,11 +43,22 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
     process.env.ORDER_EVENT_URL || 'http://localhost:8082/api/orders/internal/events';
   private readonly trackingEventUrl =
     process.env.TRACKING_EVENT_URL || 'http://localhost:8084/api/tracking/internal/events';
+  private readonly notificationEventUrl =
+    process.env.NOTIFICATION_EVENT_URL || 'http://localhost:8084/api/notifications/internal/requests';
 
-  registerOrderCreatedHandler(
+  registerOrderEventHandler(
+    routingKey: string,
     handler: (event: Record<string, any>) => Promise<void>,
   ) {
-    this.orderCreatedHandler = handler;
+    this.orderEventHandlers.set(routingKey, handler);
+  }
+
+  /** Dùng chung cho cả kênh RabbitMQ và kênh HTTP dự phòng (internal/events). */
+  async dispatchOrderEvent(routingKey: string, event: Record<string, any>) {
+    const handler = this.orderEventHandlers.get(routingKey);
+    if (handler) {
+      await handler(event);
+    }
   }
 
   async onModuleInit() {
@@ -62,17 +78,17 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         await this.channel.assertExchange(this.exchange, 'topic', { durable: true });
         await this.channel.assertQueue(this.orderCreatedQueue, { durable: true });
         await this.channel.bindQueue(this.orderCreatedQueue, this.exchange, 'order.created');
+        await this.channel.bindQueue(this.orderCreatedQueue, this.exchange, 'order.cancelled');
 
         await this.channel.consume(this.orderCreatedQueue, async (msg) => {
           if (!msg) return;
+          const routingKey = msg.fields.routingKey;
           try {
             const payload = JSON.parse(msg.content.toString());
-            if (this.orderCreatedHandler) {
-              await this.orderCreatedHandler(payload);
-            }
+            await this.dispatchOrderEvent(routingKey, payload);
             this.channel?.ack(msg);
           } catch (err: any) {
-            this.logger.error(`Error handling order.created event: ${err?.message}`);
+            this.logger.error(`Error handling ${routingKey} event: ${err?.message}`);
             this.channel?.nack(msg, false, false);
           }
         });
@@ -133,6 +149,62 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
       this.postJson(this.orderEventUrl, event),
       this.postJson(this.trackingEventUrl, event),
     ]);
+  }
+
+  /**
+   * UC22: Admin xác nhận phiếu nộp tiền COD -> Miền 1 đánh dấu tiền COD của các đơn đã về công ty
+   * (đầu vào cho đối soát / kết toán với Shop - UC12, UC29).
+   */
+  async publishCodRemitted(payload: {
+    remittanceCode: string;
+    shipperCode: string;
+    amount: number;
+    trackingCodes: string[];
+    confirmedBy: string;
+  }): Promise<void> {
+    const event = {
+      ...payload,
+      eventId: v4Fallback(),
+      eventType: 'dispatch.cod.remitted',
+      occurredAt: new Date().toISOString(),
+    };
+    await this.publishOrPost('dispatch.cod.remitted', event, [this.orderEventUrl]);
+  }
+
+  /**
+   * UC15 / UC32: Yêu cầu Miền 3 tạo thông báo trong ứng dụng (và tùy chọn SMS/Email qua outbox)
+   * cho một người dùng cụ thể, ví dụ Shipper được gán đơn mới hoặc phiếu nộp tiền được duyệt.
+   */
+  async publishNotification(payload: {
+    targetUserCode: string;
+    title: string;
+    message: string;
+    trackingCode?: string;
+    category?: string;
+    channels?: string[];
+  }): Promise<void> {
+    const event = {
+      ...payload,
+      eventId: v4Fallback(),
+      eventType: 'notification.requested',
+      occurredAt: new Date().toISOString(),
+    };
+    await this.publishOrPost('notification.requested', event, [this.notificationEventUrl]);
+  }
+
+  private async publishOrPost(routingKey: string, event: Record<string, any>, fallbackUrls: string[]) {
+    if (this.rabbitEnabled && this.channel) {
+      try {
+        this.channel.publish(this.exchange, routingKey, Buffer.from(JSON.stringify(event)), {
+          persistent: true,
+          contentType: 'application/json',
+        });
+        return;
+      } catch (err: any) {
+        this.logger.warn(`RabbitMQ publish ${routingKey} failed: ${err?.message}`);
+      }
+    }
+    await Promise.allSettled(fallbackUrls.map((u) => this.postJson(u, event)));
   }
 
   private async postJson(url: string, body: Record<string, any>) {
