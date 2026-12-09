@@ -166,7 +166,7 @@ export function AdminDashboardPage() {
                 Đội ngũ Tài xế Shipper ({dashboard.summary.onlineShippers}/
                 {dashboard.summary.totalShippers} Online)
               </h2>
-              <div className="mt-3 space-y-2 text-xs">
+              <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
                 {dashboard.shippers.map((s) => (
                   <div
                     key={s.shipperCode}

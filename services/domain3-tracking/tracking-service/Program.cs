@@ -30,9 +30,14 @@ else
     builder.Services.AddSingleton<ITrackingRepository>(_ => new MongoTrackingRepository(conn, dbName));
 }
 
+builder.Services.AddHttpClient<IContactResolver, HttpContactResolver>();
+builder.Services.AddSingleton<SimulatedMessageSender>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<OutboxProcessor>();
 builder.Services.AddScoped<TrackingProjectorService>();
 builder.Services.AddScoped<TrackingSeedService>();
 builder.Services.AddHostedService<RabbitMqConsumerService>();
+builder.Services.AddHostedService<OutboxDispatcherService>();
 
 var app = builder.Build();
 

@@ -13,6 +13,9 @@ public record UserDto(
         String hubCode,
         String defaultAddress,
         boolean active,
+        String lockReason,
+        String approvalStatus,
+        String approvalNote,
         Instant createdAt
 ) {
     public static UserDto from(User u) {
@@ -26,6 +29,9 @@ public record UserDto(
                 u.getHubCode(),
                 u.getDefaultAddress(),
                 u.isActive(),
+                u.getLockReason(),
+                u.getEffectiveApprovalStatus(),
+                u.getApprovalNote(),
                 u.getCreatedAt()
         );
     }

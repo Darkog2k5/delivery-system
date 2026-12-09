@@ -11,13 +11,25 @@ import {
 import { ApiError, getStoredUser, spxApi } from '../services/api';
 import { DispatchOrder, ShipperProfile } from '../types/api';
 import { ORDER_STATUS_META, formatCurrency } from '../utils/status';
+import {
+  DeliverWithProofModal,
+  GpsSharer,
+  ProofImage,
+  ShipperCodPanel,
+  ShipperRoutePanel,
+  ShipperStatsPanel,
+} from '../components/shipper/ShipperPanels';
+
+type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats';
+const ORDER_TABS: ShipperTab[] = ['pickup', 'delivery', 'history'];
 
 export function ShipperCompanionPage() {
   const navigate = useNavigate();
   const user = getStoredUser();
 
   const [profile, setProfile] = useState<ShipperProfile | null>(null);
-  const [tab, setTab] = useState<'pickup' | 'delivery' | 'history'>('pickup');
+  const [tab, setTab] = useState<ShipperTab>('pickup');
+  const [deliverOrder, setDeliverOrder] = useState<DispatchOrder | null>(null);
   const [orders, setOrders] = useState<DispatchOrder[]>([]);
   const [barcodeInput, setBarcodeInput] = useState<Record<string, string>>({});
   const [failModalCode, setFailModalCode] = useState<string | null>(null);
@@ -31,7 +43,7 @@ export function ShipperCompanionPage() {
       const code = user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined;
       const [p, list] = await Promise.all([
         spxApi.getShipperProfile(code),
-        spxApi.getShipperOrders(tab, code),
+        ORDER_TABS.includes(tab) ? spxApi.getShipperOrders(tab, code) : Promise.resolve([] as DispatchOrder[]),
       ]);
       setProfile(p);
       setOrders(list);
@@ -85,19 +97,11 @@ export function ShipperCompanionPage() {
     }
   };
 
-  const handleDeliver = async (order: DispatchOrder) => {
+  // UC20 + UC33: mở hộp thoại chụp ảnh minh chứng trước khi xác nhận giao
+  const handleDeliver = (order: DispatchOrder) => {
     setErrMsg(null);
     setMsg(null);
-    try {
-      await spxApi.confirmDeliver(order.trackingCode, {
-        receiverSignature: order.receiverName,
-        codCollected: true,
-      });
-      setMsg(`Giao thành công ${order.trackingCode}! Đã đồng bộ sang Tracking.`);
-      await loadData();
-    } catch (err) {
-      setErrMsg(err instanceof ApiError ? err.message : 'Lỗi xác nhận giao hàng');
-    }
+    setDeliverOrder(order);
   };
 
   const handleFailSubmit = async (e: React.FormEvent) => {
@@ -152,6 +156,13 @@ export function ShipperCompanionPage() {
             </button>
           </div>
 
+          {user?.role === 'ROLE_SHIPPER' && (
+            <GpsSharer
+              enabled={!!profile?.isOnline}
+              onMessage={(ok, text) => (ok ? setMsg(text) : setErrMsg(text))}
+            />
+          )}
+
           <div className="mt-3 flex items-center justify-between rounded-xl bg-white/10 px-3 py-2 text-xs">
             <span>COD đang giữ trong ca:</span>
             <span className="font-black text-orange-300">
@@ -166,11 +177,14 @@ export function ShipperCompanionPage() {
             { id: 'pickup', label: 'Cần lấy (UC17)' },
             { id: 'delivery', label: 'Đang xử lý' },
             { id: 'history', label: 'Lịch sử' },
+            { id: 'route', label: 'Lộ trình (UC19)' },
+            { id: 'cod', label: 'Nộp COD (UC22)' },
+            { id: 'stats', label: 'Thu nhập (UC23)' },
           ].map((t) => (
             <button
               key={t.id}
-              onClick={() => setTab(t.id as any)}
-              className={`py-3 border-b-2 transition ${
+              onClick={() => setTab(t.id as ShipperTab)}
+              className={`py-2.5 border-b-2 transition ${
                 tab === t.id
                   ? 'border-spx-orange text-spx-orange'
                   : 'border-transparent text-slate-500'
@@ -193,7 +207,13 @@ export function ShipperCompanionPage() {
             </div>
           )}
 
-          {orders.length === 0 ? (
+          {tab === 'route' && <ShipperRoutePanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
+          {tab === 'cod' && (
+            <ShipperCodPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} onChanged={loadData} />
+          )}
+          {tab === 'stats' && <ShipperStatsPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
+
+          {!ORDER_TABS.includes(tab) ? null : orders.length === 0 ? (
             <div className="py-16 text-center text-xs text-slate-500">
               Không có đơn hàng nào trong mục này.
             </div>
@@ -229,6 +249,13 @@ export function ShipperCompanionPage() {
                       Thu hộ COD: {formatCurrency(order.codAmount)}
                     </div>
                   </div>
+
+                  {order.proofImageUrl && order.orderStatus === 'DELIVERED' && (
+                    <div className="pt-1">
+                      <div className="mb-1 text-[10px] font-semibold text-slate-500">Ảnh minh chứng (UC33)</div>
+                      <ProofImage url={order.proofImageUrl} />
+                    </div>
+                  )}
 
                   {order.orderStatus === 'WAITING_FOR_PICKUP' && (
                     <div className="pt-2 border-t border-slate-100 space-y-2">
@@ -298,6 +325,18 @@ export function ShipperCompanionPage() {
           )}
         </div>
       </div>
+
+      {deliverOrder && (
+        <DeliverWithProofModal
+          order={deliverOrder}
+          onClose={() => setDeliverOrder(null)}
+          onDone={async (text) => {
+            setDeliverOrder(null);
+            setMsg(text);
+            await loadData();
+          }}
+        />
+      )}
 
       {/* Fail Reason Modal */}
       {failModalCode && (

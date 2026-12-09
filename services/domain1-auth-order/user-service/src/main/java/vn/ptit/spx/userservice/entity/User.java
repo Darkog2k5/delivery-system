@@ -38,8 +38,30 @@ public class User {
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
+    /** UC24: lý do Admin khóa tài khoản (null khi đang hoạt động). */
+    @Column(name = "lock_reason", length = 255)
+    private String lockReason;
+
+    /**
+     * UC24: hồ sơ Shipper đăng ký mới phải được Admin duyệt (PENDING → APPROVED / REJECTED).
+     * Giá trị null (dữ liệu cũ) được coi như APPROVED.
+     */
+    @Column(name = "approval_status", length = 16)
+    private String approvalStatus;
+
+    @Column(name = "approval_note", length = 255)
+    private String approvalNote;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public static final String APPROVAL_PENDING = "PENDING";
+    public static final String APPROVAL_APPROVED = "APPROVED";
+    public static final String APPROVAL_REJECTED = "REJECTED";
+
+    public String getEffectiveApprovalStatus() {
+        return approvalStatus == null ? APPROVAL_APPROVED : approvalStatus;
+    }
 
     @PrePersist
     protected void onCreate() {
@@ -68,6 +90,12 @@ public class User {
     public void setDefaultAddress(String defaultAddress) { this.defaultAddress = defaultAddress; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public String getLockReason() { return lockReason; }
+    public void setLockReason(String lockReason) { this.lockReason = lockReason; }
+    public String getApprovalStatus() { return approvalStatus; }
+    public void setApprovalStatus(String approvalStatus) { this.approvalStatus = approvalStatus; }
+    public String getApprovalNote() { return approvalNote; }
+    public void setApprovalNote(String approvalNote) { this.approvalNote = approvalNote; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

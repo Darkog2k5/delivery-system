@@ -6,10 +6,12 @@ namespace TrackingService.Services;
 public class TrackingProjectorService
 {
     private readonly ITrackingRepository _repo;
+    private readonly NotificationService _notifications;
 
-    public TrackingProjectorService(ITrackingRepository repo)
+    public TrackingProjectorService(ITrackingRepository repo, NotificationService? notifications = null)
     {
         _repo = repo;
+        _notifications = notifications ?? new NotificationService(repo, new StaticContactResolver(Array.Empty<ContactInfo>()));
     }
 
     public async Task ApplyEventAsync(TrackingEventInput input)
@@ -28,6 +30,8 @@ public class TrackingProjectorService
         var occurredAt = input.OccurredAt ?? DateTime.UtcNow;
         var trackingCode = input.TrackingCode.Trim().ToUpperInvariant();
         var model = await _repo.GetByTrackingCodeAsync(trackingCode);
+        var previousStatus = model?.CurrentStatus;
+        var previousShipper = model?.AssignedShipperCode;
 
         if (model == null)
         {
@@ -39,6 +43,9 @@ public class TrackingProjectorService
                 SenderDistrict = input.SenderDistrict ?? "Quận 1",
                 ReceiverName = input.ReceiverName ?? "Người nhận",
                 ReceiverDistrict = input.ReceiverDistrict ?? "Quận 1",
+                ReceiverPhone = string.IsNullOrWhiteSpace(input.ReceiverPhone) ? null : input.ReceiverPhone.Trim(),
+                AssignedShipperCode = string.IsNullOrWhiteSpace(input.AssignedShipperCode) ? null : input.AssignedShipperCode,
+                AssignedShipperName = string.IsNullOrWhiteSpace(input.AssignedShipperName) ? null : input.AssignedShipperName,
                 ItemName = input.ItemName ?? "Kiện hàng",
                 CodAmount = input.CodAmount ?? 0,
                 ShippingFee = input.ShippingFee ?? 0,
@@ -67,6 +74,8 @@ public class TrackingProjectorService
                 model.ProofImageUrl = input.ProofImageUrl;
             if (input.ReceiverSignature != null)
                 model.ReceiverSignature = input.ReceiverSignature;
+            if (!string.IsNullOrWhiteSpace(input.ReceiverPhone))
+                model.ReceiverPhone = input.ReceiverPhone.Trim();
             model.UpdatedAt = occurredAt;
         }
 
@@ -109,16 +118,45 @@ public class TrackingProjectorService
             OccurredAt = occurredAt
         });
 
-        await _repo.InsertNotificationAsync(new NotificationDocument
+        // UC15 - chủ shop luôn nhận thông báo đổi trạng thái
+        await _notifications.NotifyInAppAsync(model.CustomerCode, trackingCode,
+            $"[{trackingCode}] {statusTitle}", description, "ORDER_STATUS", occurredAt);
+
+        // UC15 - shipper nhận thông báo khi được gán đơn mới / đơn của mình bị hủy
+        var shipper = model.AssignedShipperCode;
+        if (!string.IsNullOrWhiteSpace(shipper))
         {
-            TargetUserCode = model.CustomerCode,
-            TrackingCode = trackingCode,
-            Title = $"[{trackingCode}] {statusTitle}",
-            Message = description,
-            IsRead = false,
-            CreatedAt = occurredAt
-        });
+            if (model.CurrentStatus == "WAITING_FOR_PICKUP"
+                && (previousStatus != "WAITING_FOR_PICKUP" || !string.Equals(previousShipper, shipper, StringComparison.OrdinalIgnoreCase)))
+            {
+                await _notifications.NotifyInAppAsync(shipper, trackingCode,
+                    $"[{trackingCode}] Bạn được giao đơn lấy hàng mới",
+                    $"Lấy hàng tại {model.SenderName} ({model.SenderDistrict}) giao đến {model.ReceiverDistrict}."
+                    + (model.CodAmount > 0 ? $" Thu hộ {NotificationService.FormatVnd(model.CodAmount)}đ." : ""),
+                    "SHIPPER_TASK", occurredAt);
+            }
+            else if (model.CurrentStatus == "CANCELLED" && previousStatus != "CANCELLED")
+            {
+                await _notifications.NotifyInAppAsync(shipper, trackingCode,
+                    $"[{trackingCode}] Đơn hàng đã bị hủy",
+                    "Đơn đã được gỡ khỏi lộ trình của bạn. " + description,
+                    "SHIPPER_TASK", occurredAt);
+            }
+        }
+
+        // UC32 - SMS cho người nhận ở các mốc giao hàng
+        if (model.CurrentStatus != previousStatus
+            && model.CurrentStatus is "OUT_FOR_DELIVERY" or "DELIVERED" or "FAILED")
+        {
+            await _notifications.QueueReceiverSmsAsync(model, occurredAt);
+        }
     }
+
+    /// <summary>Các routing key được chiếu vào read model hành trình.</summary>
+    public static readonly HashSet<string> ProjectedRoutingKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "order.created", "order.cancelled", "dispatch.status.updated"
+    };
 
     public static string MapStatusTitle(string status) => status switch
     {
@@ -129,6 +167,7 @@ public class TrackingProjectorService
         "OUT_FOR_DELIVERY" => "Shipper đang giao hàng đến người nhận",
         "DELIVERED" => "Giao hàng thành công",
         "FAILED" => "Giao hàng không thành công",
+        "CANCELLED" => "Đơn hàng đã bị hủy",
         _ => status
     };
 }

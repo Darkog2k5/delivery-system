@@ -17,6 +17,9 @@ spring:
       hibernate:
         format_sql: false
 
+integration:
+  dispatch-shipper-url: ${DISPATCH_SHIPPER_SYNC_URL:http://localhost:8083/api/dispatch/internal/shippers}
+
 jwt:
   secret: ${JWT_SECRET:SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}

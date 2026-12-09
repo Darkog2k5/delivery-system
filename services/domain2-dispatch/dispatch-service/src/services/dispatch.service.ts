@@ -22,6 +22,9 @@ import {
   UpdateOrderStatusDto,
 } from '../dto/dispatch.dto';
 import { MessagingService } from '../messaging/messaging.service';
+import { DeliveryLogEntity } from '../entities/delivery-log.entity';
+import { approximateCoordinates } from '../domain/geo';
+import { computeEarning, DeliveryAction } from '../domain/shipper-earnings';
 
 @Injectable()
 export class DispatchService implements OnModuleInit {
@@ -33,12 +36,74 @@ export class DispatchService implements OnModuleInit {
     @InjectRepository(HubEntity)
     private readonly hubRepo: Repository<HubEntity>,
     private readonly messagingService: MessagingService,
+    @InjectRepository(DeliveryLogEntity)
+    private readonly logRepo: Repository<DeliveryLogEntity>,
   ) {}
 
+  /** UC23: ghi nhật ký tác nghiệp kèm thu nhập của Shipper cho từng thao tác. */
+  private async logAction(order: DispatchOrderEntity, action: DeliveryAction) {
+    if (!order.assignedShipperCode) return;
+    await this.logRepo.save(
+      this.logRepo.create({
+        trackingCode: order.trackingCode,
+        shipperCode: order.assignedShipperCode,
+        action,
+        codAmount: action === 'DELIVERED' && order.codCollected ? Number(order.codAmount || 0) : 0,
+        shippingFee: Number(order.shippingFee || 0),
+        earning: computeEarning(action, Number(order.shippingFee || 0)),
+        occurredAt: new Date(),
+      }),
+    );
+  }
+
   onModuleInit() {
-    this.messagingService.registerOrderCreatedHandler(async (event) => {
+    this.messagingService.registerOrderEventHandler('order.created', async (event) => {
       await this.handleOrderCreatedEvent(event);
     });
+    this.messagingService.registerOrderEventHandler('order.cancelled', async (event) => {
+      await this.handleOrderCancelledEvent(event);
+    });
+  }
+
+  /**
+   * UC10 (Choreography SAGA): Miền 1 đã hủy đơn, Miền 2 thu hồi đơn khỏi tài xế.
+   * Nếu tài xế đã lấy hàng trước khi nhận lệnh hủy, Miền 2 từ chối và phát sự kiện
+   * bù trừ (dispatch.status.updated) với trạng thái thật để Miền 1 khôi phục đơn.
+   */
+  async handleOrderCancelledEvent(event: Record<string, any>) {
+    const trackingCode = String(event.trackingCode || '').trim();
+    if (!trackingCode) return;
+
+    const order = await this.orderRepo.findOneBy({ trackingCode });
+    if (!order || order.orderStatus === WAYBILL_STATUS.CANCELLED) return;
+
+    if (!WaybillStateMachine.canCancel(order.orderStatus)) {
+      await this.messagingService.publishDispatchStatusUpdated({
+        trackingCode: order.trackingCode,
+        orderStatus: order.orderStatus,
+        hubCode: order.hubCode,
+        assignedShipperCode: order.assignedShipperCode,
+        assignedShipperName: order.assignedShipperName,
+        deliveryAttempts: order.deliveryAttempts,
+        location: order.hubCode,
+        description: `Không thể hủy đơn: tài xế đã lấy hàng (trạng thái ${order.orderStatus}). Đơn tiếp tục được vận chuyển.`,
+        actorCode: 'DISPATCH',
+      });
+      return;
+    }
+
+    const previousShipperCode = order.assignedShipperCode;
+    const wasAssigned = order.orderStatus === WAYBILL_STATUS.WAITING_FOR_PICKUP;
+    order.orderStatus = WAYBILL_STATUS.CANCELLED;
+    await this.orderRepo.save(order);
+
+    if (wasAssigned && previousShipperCode) {
+      const shipper = await this.shipperRepo.findOneBy({ shipperCode: previousShipperCode });
+      if (shipper) {
+        shipper.activeOrdersCount = Math.max(0, Number(shipper.activeOrdersCount || 0) - 1);
+        await this.shipperRepo.save(shipper);
+      }
+    }
   }
 
   async handleOrderCreatedEvent(event: Record<string, any>) {
@@ -48,7 +113,20 @@ export class DispatchService implements OnModuleInit {
     const existing = await this.orderRepo.findOneBy({ trackingCode });
     if (existing) return;
 
+    const senderDistrict = String(event.senderDistrict || 'Quận 1');
+    const receiverDistrict = String(event.receiverDistrict || 'Quận 1');
+    const senderPoint = isFiniteNumber(event.senderLat) && isFiniteNumber(event.senderLng)
+      ? { lat: Number(event.senderLat), lng: Number(event.senderLng) }
+      : approximateCoordinates(senderDistrict, String(event.senderAddress || ''));
+    const receiverPoint = isFiniteNumber(event.receiverLat) && isFiniteNumber(event.receiverLng)
+      ? { lat: Number(event.receiverLat), lng: Number(event.receiverLng) }
+      : approximateCoordinates(receiverDistrict, String(event.receiverAddress || ''));
+
     const entity = this.orderRepo.create({
+      senderLat: senderPoint.lat,
+      senderLng: senderPoint.lng,
+      receiverLat: receiverPoint.lat,
+      receiverLng: receiverPoint.lng,
       trackingCode,
       customerCode: String(event.customerCode || 'SHOP_01'),
       senderName: String(event.senderName || event.customerName || 'Shop'),
@@ -86,6 +164,7 @@ export class DispatchService implements OnModuleInit {
       OUT_FOR_DELIVERY: 0,
       DELIVERED: 0,
       FAILED: 0,
+      CANCELLED: 0,
     };
 
     let totalCodAmount = 0;
@@ -149,6 +228,14 @@ export class DispatchService implements OnModuleInit {
       WAYBILL_STATUS.WAITING_FOR_PICKUP,
       order.deliveryAttempts,
     );
+
+    if (dto.hubCode && !(await this.hubRepo.findOneBy({ hubCode: dto.hubCode.trim() }))) {
+      throw new NotFoundException({
+        message: `Không tìm thấy bưu cục ${dto.hubCode}`,
+        errorCode: 'ERR_HUB_NOT_FOUND',
+        field: 'hubCode',
+      });
+    }
 
     order.orderStatus = WAYBILL_STATUS.WAITING_FOR_PICKUP;
     order.assignedShipperCode = shipper.shipperCode;
@@ -237,9 +324,11 @@ export class DispatchService implements OnModuleInit {
         ].includes(o.orderStatus as any);
       }
       if (tab === 'history') {
-        return [WAYBILL_STATUS.DELIVERED, WAYBILL_STATUS.FAILED].includes(
-          o.orderStatus as any,
-        );
+        return [
+          WAYBILL_STATUS.DELIVERED,
+          WAYBILL_STATUS.FAILED,
+          WAYBILL_STATUS.CANCELLED,
+        ].includes(o.orderStatus as any);
       }
       return true;
     });
@@ -270,6 +359,7 @@ export class DispatchService implements OnModuleInit {
 
     order.orderStatus = WAYBILL_STATUS.PICKED_UP;
     const saved = await this.orderRepo.save(order);
+    await this.logAction(saved, 'PICKED_UP');
 
     await this.messagingService.publishDispatchStatusUpdated({
       trackingCode: saved.trackingCode,
@@ -344,15 +434,26 @@ export class DispatchService implements OnModuleInit {
       order.deliveryAttempts,
     );
 
+    // UC33: dùng ảnh xác nhận đã upload thật (POST /orders/:code/proof); không còn sinh URL giả.
+    const proofUrl = dto.proofImageUrl || order.proofImageUrl || null;
+    if (!proofUrl && (process.env.PROOF_PHOTO_REQUIRED || 'false').toLowerCase() === 'true') {
+      throw new BadRequestException({
+        message: 'Vui lòng chụp và tải lên ảnh xác nhận giao hàng trước khi hoàn tất đơn',
+        errorCode: 'ERR_PROOF_PHOTO_REQUIRED',
+        field: 'proofImageUrl',
+      });
+    }
+
     order.orderStatus = WAYBILL_STATUS.DELIVERED;
     order.deliveryAttempts = Number(order.deliveryAttempts || 0) + 1;
-    order.proofImageUrl =
-      dto.proofImageUrl || `https://storage.spx.local/proof/${order.trackingCode}.jpg`;
+    order.proofImageUrl = proofUrl;
     order.receiverSignature = dto.receiverSignature || order.receiverName;
     order.codCollected = dto.codCollected !== undefined ? dto.codCollected : true;
     order.failReason = null;
+    order.deliveredAt = new Date();
 
     const saved = await this.orderRepo.save(order);
+    await this.logAction(saved, 'DELIVERED');
 
     if (saved.assignedShipperCode) {
       const shipper = await this.shipperRepo.findOneBy({
@@ -376,6 +477,7 @@ export class DispatchService implements OnModuleInit {
       deliveryAttempts: saved.deliveryAttempts,
       proofImageUrl: saved.proofImageUrl,
       receiverSignature: saved.receiverSignature,
+      codCollected: saved.codCollected,
       location: `${saved.receiverAddress}, ${saved.receiverDistrict}`,
       description:
         dto.note ||
@@ -402,6 +504,7 @@ export class DispatchService implements OnModuleInit {
     order.deliveryAttempts = Number(order.deliveryAttempts || 0) + 1;
     order.failReason = dto.reason.trim();
     const saved = await this.orderRepo.save(order);
+    await this.logAction(saved, 'FAILED');
 
     await this.messagingService.publishDispatchStatusUpdated({
       trackingCode: saved.trackingCode,
@@ -468,7 +571,7 @@ export class DispatchService implements OnModuleInit {
     return saved;
   }
 
-  private async findOrderOrThrow(trackingCode: string): Promise<DispatchOrderEntity> {
+  async findOrderOrThrow(trackingCode: string): Promise<DispatchOrderEntity> {
     const order = await this.orderRepo.findOneBy({
       trackingCode: trackingCode.trim(),
     });
@@ -481,4 +584,8 @@ export class DispatchService implements OnModuleInit {
     }
     return order;
   }
+}
+
+function isFiniteNumber(v: unknown): boolean {
+  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 }

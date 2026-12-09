@@ -1,9 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
 } from 'class-validator';
 
 export class AssignShipperDto {
@@ -112,4 +119,139 @@ export class UpdateOrderStatusDto {
   @IsOptional()
   @IsString()
   shipperCode?: string;
+}
+
+// ---------------------------------------------------------------------------
+// UC25: Quản lý Hub / bưu cục & hồ sơ tài xế
+// ---------------------------------------------------------------------------
+export class UpdateHubDto {
+  @ApiProperty({ example: 'Bưu cục Quận 7' })
+  @IsString()
+  @IsNotEmpty({ message: 'Tên bưu cục không được để trống' })
+  @MaxLength(120, { message: 'Tên bưu cục tối đa 120 ký tự' })
+  hubName: string;
+
+  @ApiProperty({ example: 'Quận 7' })
+  @IsString()
+  @IsNotEmpty({ message: 'Quận/Huyện của bưu cục không được để trống' })
+  @MaxLength(80)
+  district: string;
+
+  @ApiProperty({ example: '25 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh' })
+  @IsString()
+  @IsNotEmpty({ message: 'Địa chỉ bưu cục không được để trống' })
+  @MaxLength(255)
+  address: string;
+
+  @ApiProperty({ example: 10.734 })
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Vĩ độ (lat) phải là số' })
+  @Min(8, { message: 'Vĩ độ phải nằm trong lãnh thổ Việt Nam (8 – 24)' })
+  @Max(24, { message: 'Vĩ độ phải nằm trong lãnh thổ Việt Nam (8 – 24)' })
+  lat: number;
+
+  @ApiProperty({ example: 106.7218 })
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Kinh độ (lng) phải là số' })
+  @Min(102, { message: 'Kinh độ phải nằm trong lãnh thổ Việt Nam (102 – 110)' })
+  @Max(110, { message: 'Kinh độ phải nằm trong lãnh thổ Việt Nam (102 – 110)' })
+  lng: number;
+}
+
+export class CreateHubDto extends UpdateHubDto {
+  @ApiProperty({ example: 'HUB-Q7' })
+  @IsString()
+  @Matches(/^HUB-[A-Z0-9]{2,10}$/, {
+    message: 'Mã bưu cục phải có dạng HUB-XXX (chữ in hoa/số, 2–10 ký tự sau HUB-)',
+  })
+  hubCode: string;
+}
+
+export class UpdateShipperDto {
+  @ApiPropertyOptional({ example: 'HUB-TD' })
+  @IsOptional()
+  @IsString()
+  hubCode?: string;
+
+  @ApiPropertyOptional({ example: '59X1-123.45' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{2}[A-Z][A-Z0-9]?-[0-9]{3}\.?[0-9]{2}$/, {
+    message: 'Biển số xe không hợp lệ (ví dụ 59X1-123.45)',
+  })
+  vehiclePlate?: string;
+}
+
+/** Nội bộ: User Service đồng bộ hồ sơ Shipper vừa được Admin duyệt (UC24 → UC25). */
+export class InternalShipperSyncDto {
+  @IsString()
+  @IsNotEmpty()
+  shipperCode: string;
+
+  @IsString()
+  @IsNotEmpty()
+  fullName: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  hubCode?: string;
+}
+
+// ---------------------------------------------------------------------------
+// UC31: Gửi vị trí GPS
+// ---------------------------------------------------------------------------
+export class ShipperLocationDto {
+  @ApiProperty({ example: 10.7769 })
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Vĩ độ (lat) phải là số' })
+  lat: number;
+
+  @ApiProperty({ example: 106.7009 })
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Kinh độ (lng) phải là số' })
+  lng: number;
+
+  @ApiPropertyOptional({ example: 15 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  accuracy?: number;
+}
+
+// ---------------------------------------------------------------------------
+// UC22: Nộp tiền COD cuối ca
+// ---------------------------------------------------------------------------
+export class RemitCodDto {
+  @ApiPropertyOptional({ example: 'Nộp tiền mặt tại quầy HUB-Q1 ca chiều' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
+}
+
+export class ConfirmRemittanceDto {
+  @ApiProperty({ example: 640000 })
+  @Type(() => Number)
+  @IsInt({ message: 'Số tiền thực nhận phải là số nguyên (VNĐ)' })
+  @Min(0)
+  receivedAmount: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
+}
+
+export class RejectRemittanceDto {
+  @ApiProperty({ example: 'Thiếu 50.000đ so với phiếu nộp' })
+  @IsString()
+  @IsNotEmpty({ message: 'Vui lòng nhập lý do từ chối phiếu nộp tiền' })
+  @MaxLength(255)
+  note: string;
 }

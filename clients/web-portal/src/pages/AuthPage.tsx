@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Phone, UserPlus, LogIn, ShieldCheck } from 'lucide-react';
+import { Lock, Phone, UserPlus, LogIn, ShieldCheck, KeyRound, ArrowLeft } from 'lucide-react';
 import { ApiError, saveAuthSession, spxApi } from '../services/api';
+import { ForgotPasswordResult } from '../types/api';
 
 export function AuthPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [info, setInfo] = useState<string | null>(null);
+  const [forgotId, setForgotId] = useState('');
+  const [otpSent, setOtpSent] = useState<ForgotPasswordResult | null>(null);
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [identifier, setIdentifier] = useState('0988000001');
   const [password, setPassword] = useState('123456');
   const [fullName, setFullName] = useState('');
@@ -48,6 +55,15 @@ export function AuthPage() {
         role,
         defaultAddress,
       });
+      if (!auth.accessToken) {
+        // UC24: Shipper mới đăng ký phải chờ Admin duyệt hồ sơ
+        setMode('login');
+        setIdentifier(phone);
+        setInfo(
+          `Đã tạo hồ sơ tài xế ${auth.user.userCode}. Hồ sơ đang chờ Quản trị viên duyệt, bạn sẽ đăng nhập được sau khi được duyệt.`,
+        );
+        return;
+      }
       saveAuthSession(auth);
       redirectByRole(auth.user.role);
     } catch (err) {
@@ -55,6 +71,58 @@ export function AuthPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // ---------------- UC03: Quên mật khẩu (2 bước: nhận OTP → đặt mật khẩu mới) ----------------
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setLoading(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const res = await spxApi.forgotPassword(forgotId);
+      setOtpSent(res);
+      setOtp('');
+      setInfo(
+        `Mã OTP đã gửi tới ${res.maskedPhone}, có hiệu lực ${Math.round(res.expiresInSeconds / 60)} phút (tối đa ${res.maxAttempts} lần nhập).`,
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Không gửi được mã OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      setError('Mật khẩu nhập lại không khớp');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      await spxApi.resetPassword(forgotId, otp, newPassword);
+      setMode('login');
+      setIdentifier(forgotId);
+      setPassword('');
+      setOtpSent(null);
+      setNewPassword('');
+      setConfirmPassword('');
+      setInfo('Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới.');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Đặt lại mật khẩu thất bại');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openForgot = () => {
+    setMode('forgot');
+    setForgotId(identifier);
+    setOtpSent(null);
+    setError(null);
+    setInfo(null);
   };
 
   const fillDemo = (id: string) => {
@@ -83,6 +151,7 @@ export function AuthPage() {
             onClick={() => {
               setMode('login');
               setError(null);
+              setInfo(null);
             }}
             className={`rounded-lg py-2 transition ${
               mode === 'login' ? 'bg-white text-spx-orange shadow-sm' : 'text-slate-600'
@@ -95,6 +164,7 @@ export function AuthPage() {
             onClick={() => {
               setMode('register');
               setError(null);
+              setInfo(null);
             }}
             className={`rounded-lg py-2 transition ${
               mode === 'register' ? 'bg-white text-spx-orange shadow-sm' : 'text-slate-600'
@@ -109,8 +179,108 @@ export function AuthPage() {
             {error}
           </div>
         )}
+        {info && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
+            {info}
+          </div>
+        )}
 
-        {mode === 'login' ? (
+        {mode === 'forgot' ? (
+          <div className="mt-5 space-y-4">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+                setInfo(null);
+              }}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-spx-orange"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Quay lại đăng nhập
+            </button>
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <KeyRound className="h-4 w-4 text-spx-orange" /> Khôi phục mật khẩu bằng OTP (UC03)
+            </div>
+
+            <form onSubmit={handleRequestOtp} className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-700">
+                Số điện thoại hoặc Mã tài khoản
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  required
+                  value={forgotId}
+                  disabled={!!otpSent}
+                  onChange={(e) => setForgotId(e.target.value)}
+                  placeholder="VD: 0988000001"
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-spx-orange focus:outline-none disabled:bg-slate-50"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="rounded-xl bg-spx-orange px-3 text-xs font-bold text-white hover:bg-spx-dark disabled:opacity-60"
+                >
+                  {otpSent ? 'Gửi lại mã' : 'Gửi mã OTP'}
+                </button>
+              </div>
+            </form>
+
+            {otpSent && (
+              <form onSubmit={handleResetPassword} className="space-y-3 border-t border-slate-100 pt-4">
+                {otpSent.demoOtp && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                    Môi trường demo chưa tích hợp nhà mạng SMS — mã OTP mô phỏng:{' '}
+                    <span className="font-mono text-sm font-bold tracking-widest">{otpSent.demoOtp}</span>
+                  </div>
+                )}
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Mã OTP (6 chữ số)</label>
+                  <input
+                    type="text"
+                    required
+                    inputMode="numeric"
+                    pattern="\d{6}"
+                    maxLength={6}
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-center font-mono text-lg tracking-[0.5em] focus:border-spx-orange focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-spx-orange focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-spx-orange focus:outline-none"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white hover:bg-spx-dark transition disabled:opacity-60"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  {loading ? 'Đang xử lý...' : 'Đặt lại mật khẩu'}
+                </button>
+              </form>
+            )}
+          </div>
+        ) : mode === 'login' ? (
           <form onSubmit={handleLogin} className="mt-5 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
@@ -153,6 +323,16 @@ export function AuthPage() {
               <LogIn className="h-4 w-4" />
               {loading ? 'Đang xác thực...' : 'Đăng nhập'}
             </button>
+
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={openForgot}
+                className="text-xs font-semibold text-spx-orange hover:underline"
+              >
+                Quên mật khẩu?
+              </button>
+            </div>
 
             <div className="border-t border-slate-100 pt-4">
               <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">

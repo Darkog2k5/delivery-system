@@ -9,6 +9,15 @@ import { ShipperEntity } from './entities/shipper.entity';
 import { MessagingService } from './messaging/messaging.service';
 import { DispatchService } from './services/dispatch.service';
 import { SeedService } from './services/seed.service';
+import { OperationsController } from './controllers/operations.controller';
+import { CodRemittanceEntity } from './entities/cod-remittance.entity';
+import { DeliveryLogEntity } from './entities/delivery-log.entity';
+import { CodService } from './services/cod.service';
+import { HubService } from './services/hub.service';
+import { ProofService } from './services/proof.service';
+import { ShipperInsightsService } from './services/shipper-insights.service';
+
+const ENTITIES = [HubEntity, ShipperEntity, DispatchOrderEntity, CodRemittanceEntity, DeliveryLogEntity];
 
 function buildTypeOrmConfig() {
   const dbType = (process.env.DB_TYPE || 'mysql').toLowerCase();
@@ -21,7 +30,7 @@ function buildTypeOrmConfig() {
       type: 'sqljs',
       location: path.join(localDir, 'dispatch_db.sqlite'),
       autoSave: true,
-      entities: [HubEntity, ShipperEntity, DispatchOrderEntity],
+      entities: ENTITIES,
       synchronize: true,
     });
   }
@@ -33,7 +42,7 @@ function buildTypeOrmConfig() {
     username: process.env.DB_USER || 'spx_dispatch',
     password: process.env.DB_PASSWORD || 'spx_mysql_pass_2026',
     database: process.env.DB_NAME || 'dispatch_db',
-    entities: [HubEntity, ShipperEntity, DispatchOrderEntity],
+    entities: ENTITIES,
     synchronize: true,
   });
 }
@@ -41,9 +50,17 @@ function buildTypeOrmConfig() {
 @Module({
   imports: [
     buildTypeOrmConfig(),
-    TypeOrmModule.forFeature([HubEntity, ShipperEntity, DispatchOrderEntity]),
+    TypeOrmModule.forFeature(ENTITIES),
   ],
-  controllers: [DispatchController],
-  providers: [MessagingService, DispatchService, SeedService],
+  controllers: [DispatchController, OperationsController],
+  providers: [
+    MessagingService,
+    DispatchService,
+    SeedService,
+    HubService,
+    CodService,
+    ShipperInsightsService,
+    ProofService,
+  ],
 })
 export class AppModule {}

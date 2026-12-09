@@ -26,6 +26,19 @@ export class ShipperEntity {
   @Column({ name: 'cod_holding', type: 'bigint', default: 0 })
   codHolding: number;
 
+  /** UC31: vị trí GPS gần nhất do app/web Shipper gửi lên (chỉ nhận khi đang ONLINE). */
+  @Column({ name: 'last_lat', type: 'double', nullable: true })
+  lastLat: number | null;
+
+  @Column({ name: 'last_lng', type: 'double', nullable: true })
+  lastLng: number | null;
+
+  @Column({ name: 'location_accuracy_m', type: 'int', nullable: true })
+  locationAccuracyM: number | null;
+
+  @Column({ name: 'last_location_at', type: 'datetime', nullable: true })
+  lastLocationAt: Date | null;
+
   @UpdateDateColumn({ name: 'updated_at' })
   updatedAt: Date;
 }
