@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -28,6 +30,35 @@ export class AssignShipperDto {
   @IsOptional()
   @IsString()
   hubCode?: string;
+}
+
+export class AutoAssignDto {
+  @ApiPropertyOptional({ example: 'HUB-Q1', description: 'Chỉ gán đơn của bưu cục này (bỏ trống = tất cả)' })
+  @IsOptional()
+  @IsString()
+  hubCode?: string;
+
+  @ApiPropertyOptional({ example: ['SPX20260501001'], description: 'Chỉ gán các đơn này (bỏ trống = mọi đơn CREATED)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsString({ each: true })
+  trackingCodes?: string[];
+}
+
+export class AutoAssignSettingsDto {
+  @ApiPropertyOptional({ example: false, description: 'Tự động gán ngay khi Shop tạo đơn (mặc định tắt)' })
+  @IsOptional()
+  @IsBoolean({ message: 'enabled phải là boolean' })
+  enabled?: boolean;
+
+  @ApiPropertyOptional({ example: 20, description: 'Số đơn tối đa một tài xế được giữ cùng lúc' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Giới hạn đơn phải là số nguyên' })
+  @Min(1, { message: 'Giới hạn đơn tối thiểu là 1' })
+  @Max(100, { message: 'Giới hạn đơn tối đa là 100' })
+  maxActiveOrders?: number;
 }
 
 export class ShipperStatusDto {
@@ -199,6 +230,19 @@ export class InternalShipperSyncDto {
   @IsOptional()
   @IsString()
   hubCode?: string;
+}
+
+/** Nội bộ (UC04): User Service báo tài xế vừa sửa hồ sơ. */
+export class InternalShipperProfileDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  fullName: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  phone?: string;
 }
 
 // ---------------------------------------------------------------------------
