@@ -10,6 +10,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import vn.ptit.spx.android.data.RetrofitFactory
 import vn.ptit.spx.android.data.SessionManager
+import org.osmdroid.config.Configuration
+import vn.ptit.spx.android.ui.NotificationsScreen
+import vn.ptit.spx.android.ui.ProfileScreen
 import vn.ptit.spx.android.ui.PublicTrackingScreen
 import vn.ptit.spx.android.ui.ShipperDashboardScreen
 import vn.ptit.spx.android.ui.ShipperLoginScreen
@@ -17,6 +20,11 @@ import vn.ptit.spx.android.ui.ShipperLoginScreen
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // osmdroid (bản đồ lộ trình UC19): bắt buộc khai báo User-Agent khi tải tile OpenStreetMap
+        Configuration.getInstance().apply {
+            load(applicationContext, getSharedPreferences("osmdroid", MODE_PRIVATE))
+            userAgentValue = packageName
+        }
         val sessionManager = SessionManager(applicationContext)
 
         setContent {
@@ -35,7 +43,11 @@ class MainActivity : ComponentActivity() {
                     composable("public_tracking") {
                         PublicTrackingScreen(
                             api = api,
-                            onNavigateToShipperLogin = { navController.navigate("shipper_login") }
+                            onNavigateToShipperLogin = {
+                                // Đã đăng nhập (vd: bấm Back từ bảng điều khiển) -> quay lại bảng điều khiển, không bắt đăng nhập lại
+                                val target = if (sessionManager.getToken().isNullOrBlank()) "shipper_login" else "shipper_dashboard"
+                                navController.navigate(target) { launchSingleTop = true }
+                            }
                         )
                     }
                     composable("shipper_login") {
@@ -59,8 +71,16 @@ class MainActivity : ComponentActivity() {
                                 navController.navigate("public_tracking") {
                                     popUpTo(0)
                                 }
-                            }
+                            },
+                            onOpenNotifications = { navController.navigate("notifications") },
+                            onOpenProfile = { navController.navigate("profile") }
                         )
+                    }
+                    composable("profile") {
+                        ProfileScreen(api = api, sessionManager = sessionManager, onBack = { navController.popBackStack() })
+                    }
+                    composable("notifications") {
+                        NotificationsScreen(api = api, onBack = { navController.popBackStack() })
                     }
                 }
             }
