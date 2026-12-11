@@ -354,3 +354,34 @@ export interface PaymentStatus {
   completedAt?: string | null;
   returnUrl: string;
 }
+
+// UC26 (mở rộng) – Gợi ý / tự động gán đơn
+export interface AutoAssignItem {
+  trackingCode: string;
+  hubCode: string;
+  shipperCode: string | null;
+  shipperName: string | null;
+  loadBefore: number | null;
+  distanceKm: number | null;
+  distanceFrom: 'GPS' | 'HUB' | null;
+  reason: string;
+  assigned?: boolean;
+  error?: string;
+}
+
+export interface AutoAssignResult {
+  totalOrders: number;
+  assignable: number;
+  unassignable: number;
+  maxActiveOrders: number;
+  assigned?: number;
+  items: AutoAssignItem[];
+}
+
+export interface AutoAssignSettings {
+  enabled: boolean;
+  maxActiveOrders: number;
+  updatedBy: string | null;
+  updatedAt: string | null;
+  assignedNow?: number;
+}

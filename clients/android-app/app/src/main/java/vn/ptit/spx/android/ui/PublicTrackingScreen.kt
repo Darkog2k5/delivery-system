@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import vn.ptit.spx.android.data.SpxApiService
 import vn.ptit.spx.android.data.TrackingReadModel
+import vn.ptit.spx.android.data.errorMessage
 
 private val SpxOrange = Color(0xFFEE4D2D)
 
@@ -46,7 +47,11 @@ fun PublicTrackingScreen(
                     trackingResult = res.body()!!.data
                 } else {
                     trackingResult = null
-                    errorMsg = "Không tìm thấy vận đơn '$cleaned' (Mã ${res.code()})"
+                    errorMsg = when (res.code()) {
+                        404 -> "Không tìm thấy vận đơn '$cleaned'"
+                        429 -> res.errorMessage("Bạn tra cứu quá nhiều lần, vui lòng thử lại sau")
+                        else -> res.errorMessage("Không tra cứu được vận đơn")
+                    }
                 }
             } catch (e: Exception) {
                 trackingResult = null
@@ -170,17 +175,34 @@ fun PublicTrackingScreen(
                                 }
                             )
                         }
+                        val isPublic = WaybillUiHelper.isPublicView(model.detailLevel)
                         Text(
-                            "${model.senderDistrict} → ${model.receiverDistrict} · ${model.itemName}",
+                            "${model.senderDistrict.orEmpty()} → ${model.receiverDistrict.orEmpty()}" +
+                                (if (!isPublic && !model.itemName.isNullOrBlank()) " · ${model.itemName}" else ""),
                             fontSize = 13.sp,
                             color = Color(0xFF475569)
                         )
+                        if (!model.receiverName.isNullOrBlank()) {
+                            Text("Người nhận: ${model.receiverName}", fontSize = 12.sp, color = Color(0xFF475569))
+                        }
+                        if (!model.assignedShipperName.isNullOrBlank()) {
+                            Text("Tài xế: ${model.assignedShipperName}", fontSize = 12.sp, color = Color(0xFF475569))
+                        }
                         Text(
-                            "COD: ${WaybillUiHelper.formatVnd(model.codAmount)} · Hub: ${model.hubCode}",
+                            if (isPublic) "Bưu cục: ${model.hubCode.orEmpty()}"
+                            else "COD: ${WaybillUiHelper.formatVnd(model.codAmount)} · Bưu cục: ${model.hubCode.orEmpty()}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = SpxOrange
                         )
+                        if (isPublic) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Bản tra cứu công khai: thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF0369A1)
+                            )
+                        }
                         if (!model.failReason.isNullOrBlank()) {
                             Spacer(Modifier.height(6.dp))
                             Text(
@@ -192,12 +214,18 @@ fun PublicTrackingScreen(
                     }
                 }
 
+                if (model.currentStatus == "OUT_FOR_DELIVERY") {
+                    Spacer(Modifier.height(12.dp))
+                    ShipperLiveLocationCard(api = api, trackingCode = model.trackingCode)
+                }
+
                 Spacer(Modifier.height(12.dp))
-                Text("Lịch sử hành trình (${model.timeline.size})", fontWeight = FontWeight.Bold)
+                val timeline = model.timeline.orEmpty()
+                Text("Lịch sử hành trình (${timeline.size})", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
 
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(model.timeline) { evt ->
+                    items(timeline) { evt ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Color.White),
                             shape = RoundedCornerShape(12.dp),
@@ -209,9 +237,9 @@ fun PublicTrackingScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
-                                Text(evt.description, fontSize = 12.sp, color = Color(0xFF334155))
+                                Text(evt.description.orEmpty(), fontSize = 12.sp, color = Color(0xFF334155))
                                 Text(
-                                    "${evt.location} · ${evt.occurredAt}",
+                                    "${evt.location.orEmpty()} · ${WaybillUiHelper.formatDateTime(evt.occurredAt)}",
                                     fontSize = 11.sp,
                                     color = Color(0xFF64748B)
                                 )

@@ -16,8 +16,17 @@ import { CodService } from './services/cod.service';
 import { HubService } from './services/hub.service';
 import { ProofService } from './services/proof.service';
 import { ShipperInsightsService } from './services/shipper-insights.service';
+import { AutoAssignService } from './services/auto-assign.service';
+import { DispatchSettingEntity } from './entities/dispatch-setting.entity';
 
-const ENTITIES = [HubEntity, ShipperEntity, DispatchOrderEntity, CodRemittanceEntity, DeliveryLogEntity];
+const ENTITIES = [
+  HubEntity,
+  ShipperEntity,
+  DispatchOrderEntity,
+  CodRemittanceEntity,
+  DeliveryLogEntity,
+  DispatchSettingEntity,
+];
 
 function buildTypeOrmConfig() {
   const dbType = (process.env.DB_TYPE || 'mysql').toLowerCase();
@@ -61,6 +70,7 @@ function buildTypeOrmConfig() {
     CodService,
     ShipperInsightsService,
     ProofService,
+    AutoAssignService,
   ],
 })
 export class AppModule {}

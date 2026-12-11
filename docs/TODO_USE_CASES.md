@@ -27,10 +27,12 @@ Ký hiệu: `[ ]` chưa làm · `[~]` đang làm · `[x]` đã xong và đã ki�
 | 16 | UC33 | Lưu trữ ảnh xác nhận giao hàng (upload thật) | Dispatch + Web | [x] |
 | 17 | UC32 | Gửi thông báo SMS/Email qua nhà cung cấp mô phỏng (outbox có log) | Tracking + Web | [x] |
 | 18 | UC30 | Thanh toán trực tuyến phí vận chuyển qua cổng Sandbox | Order + Web | [x] |
+| 19 | UC01–04, UC11, UC15–23, UC31, UC33 | Ứng dụng Android cho tài xế: tài khoản (đăng ký chờ duyệt, quên mật khẩu, hồ sơ), tác nghiệp, lộ trình, COD, thu nhập, thông báo, ảnh minh chứng, vị trí tài xế khi tra cứu | Android | [x] |
+| 20 | UC26 (mở rộng) | Gán đơn tự động theo bưu cục + ô chọn tài xế mặc định cùng bưu cục | Dispatch + Web | [x] |
 
 ## Ngoài phạm vi đợt này
 - **Ứng dụng Desktop cho bưu cục** (nhóm Could-Have, không thuộc 33 UC).
-- **Ứng dụng Android**: máy hiện tại chưa có Android SDK nên không build và kiểm thử được. Các chức năng của Shipper (UC19, UC22, UC23, UC31, UC33) được làm trên **Shipper Web Companion** (`/shipper`), là bản dự phòng chính thức của app (rủi ro R09).
+- Shipper Web Companion (`/shipper`) vẫn được giữ làm bản dự phòng của app Android (rủi ro R09).
 
 ## Nhật ký kiểm thử
 Lệnh kiểm thử: `node scripts/e2e-test.mjs` (12 TC gốc) và `node scripts/e2e-extended.mjs [UCxx ...]` (UC mở rộng).
@@ -130,3 +132,30 @@ Lệnh kiểm thử: `node scripts/e2e-test.mjs` (12 TC gốc) và `node scripts
 - `GET /api/tracking/{code}` vẫn công khai nhưng đăng nhập là tùy chọn: Gateway gắn danh tính nếu có token hợp lệ. Admin, Shop chủ đơn và tài xế đang được gán nhận bản đầy đủ (`detailLevel: FULL`); người khác nhận bản rút gọn (`PUBLIC`): không có mã khách hàng, tên shop, hàng hóa, COD/cước, mã tài xế, ảnh/chữ ký; họ tên rút gọn (`Lan (N. T.)`), SĐT che, địa điểm chỉ ghi quận/bưu cục, mô tả hành trình sinh lại theo trạng thái.
 - Chống dò mã vận đơn: khách chưa đăng nhập tối đa 30 lượt tra cứu (gồm cả vị trí tài xế) / IP / phút → 429 `ERR_RATE_LIMITED` kèm `Retry-After` (cấu hình `PUBLIC_RATE_LIMIT_PER_MINUTE`, 0 = tắt).
 - Kiểm thử: tracking 21/21 (+12), gateway 17/17 (+5), E2E mở rộng 54/54 (thêm nhóm UC11P), e2e-test 12/12.
+
+### UC26 (mở rộng) – Gán đơn tự động & tài xế mặc định cùng bưu cục
+- Ô chọn tài xế ở `/admin`: chọn sẵn tài xế **cùng bưu cục** với đơn, ưu tiên ONLINE rồi ít đơn nhất; danh sách chia nhóm "Cùng bưu cục …" / "Bưu cục khác". Admin vẫn tự bấm **Gán**, nên không đổi luồng UC26 / TC-07.
+- Khung **Tự động gán đơn** trên `/admin`: **Gợi ý gán** (xem trước, không đổi dữ liệu) → **Xác nhận gán N đơn**. Thuật toán: chỉ tài xế cùng bưu cục, ONLINE, đang giữ ít hơn giới hạn (mặc định 20 đơn); chọn người ít đơn nhất (tính cả đơn vừa gán trong cùng lượt), hòa thì gần điểm lấy hàng nhất (GPS ≤ 30 phút, không có thì tính từ bưu cục). Không gán chéo bưu cục; đơn không gán được ghi rõ lý do.
+- Nút **"Tự động khi có đơn mới"** (mặc định **TẮT**, lưu bảng `dispatch_settings`): khi bật, Dispatch tự gán ngay lúc nhận `order.created` và gán luôn các đơn đang chờ. Timeline ghi "Hệ thống tự động điều phối tài xế …".
+- API (chỉ `ROLE_ADMIN`, Gateway chặn sẵn theo tiền tố `/api/dispatch/assign`): `POST /api/dispatch/assign/auto/preview`, `POST /api/dispatch/assign/auto`, `GET|PATCH /api/dispatch/assign/auto/settings`.
+- Sửa lỗi phát hiện khi kiểm thử: Dispatch xử lý song song các sự kiện đơn hàng nên `order.cancelled` đôi khi chạy trước `order.created` (UC10 thỉnh thoảng lỗi "Dispatch chưa nhận order.cancelled"). Đã đặt `prefetch(1)` cho consumer để xử lý tuần tự theo thứ tự nhận.
+- Kiểm thử: dispatch-service 47/47 (+10: thuật toán ghép tài xế, service cấu hình/tự gán); E2E nhóm `UC26A` 4/4 (phân quyền 403, mặc định tắt, giới hạn sai → 400, gợi ý đúng tài xế cùng bưu cục ít đơn nhất và không đổi dữ liệu, Admin bấm gán → `WAITING_FOR_PICKUP` đồng bộ Tracking, bật tự động → đơn mới được gán ngay).
+
+### Ứng dụng Android cho tài xế
+- Chức năng: xem `clients/android-app/README.md`. Mới trong đợt này:
+  - **UC01** đăng ký báo rõ "chờ duyệt" (trước đây app coi như đăng nhập thành công với token rỗng);
+  - **UC02** thông báo lỗi lấy từ server, chặn tài khoản Shop/Admin;
+  - **UC03** quên mật khẩu bằng OTP;
+  - **UC04** hồ sơ & đổi mật khẩu;
+  - **UC31** thẻ vị trí tài xế + bản đồ trên màn tra cứu khi đơn đang giao.
+- Build: Docker image `clients/android-app/docker/Dockerfile.build` (không cần cài Android SDK). Unit test 14/14 (`AuthRulesTest` 5, `WaybillUiHelperTest` 9).
+- Kiểm thử thủ công trên máy ảo Android 34 nối Gateway `10.0.2.2:8080`:
+  - đăng ký → báo chờ duyệt; đăng nhập khi chưa duyệt → `ERR_SHIPPER_PENDING_APPROVAL`; `SHOP_01` bị chặn;
+  - quên mật khẩu: OTP sai → "còn 4 lần thử", OTP đúng → đổi được và đăng nhập bằng mật khẩu mới;
+  - hồ sơ: lưu họ tên/email; đổi mật khẩu với mật khẩu hiện tại sai → `ERR_WRONG_PASSWORD`, đúng → đổi được (đăng nhập lại bằng mật khẩu mới thành công);
+  - tác nghiệp lấy hàng → giao hàng kèm ảnh chụp camera / chọn thư viện, lộ trình, COD, thu nhập, thông báo;
+  - tra cứu đơn đang giao hiện thẻ vị trí tài xế.
+
+### Kết quả kiểm thử tổng (sau UC26 mở rộng + Android)
+- E2E qua Gateway :8080 trên Docker Compose: `e2e-extended.mjs` **58/58** kịch bản PASS (thêm nhóm `UC26A`); `e2e-test.mjs` **12/12** PASS (thời gian phản hồi trung bình ≈ 25 ms).
+- Unit test: dispatch-service 47/47; Android 14/14; web-portal kiểm tra kiểu (`tsc`) không lỗi.

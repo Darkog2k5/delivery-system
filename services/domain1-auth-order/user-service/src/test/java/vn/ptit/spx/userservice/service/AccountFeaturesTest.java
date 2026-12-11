@@ -286,6 +286,23 @@ class AccountFeaturesTest {
     }
 
     @Test
+    void uc04_shipperProfileChangeIsSyncedToDispatch() {
+        String phone = nextPhone();
+        String code = authService.register(new RegisterRequest("Tài Xế Đổi Tên", phone, "123456", "SHIPPER",
+                null, "HUB-Q1", null)).user().userCode();
+        userAdminService.reviewShipper(code, new ShipperApprovalRequest(true, null, "HUB-Q1"));
+
+        accountService.updateProfile(code, new UpdateProfileRequest("Tài Xế Tên Mới", null, null));
+        verify(dispatchShipperSync, times(1)).syncShipperProfile(
+                argThat(u -> u.getUserCode().equals(code) && "Tài Xế Tên Mới".equals(u.getFullName())));
+
+        // Shop sửa hồ sơ: không liên quan Dispatch
+        String shopCode = registerCustomer(nextPhone()).user().userCode();
+        accountService.updateProfile(shopCode, new UpdateProfileRequest("Shop Đổi Tên", null, null));
+        verify(dispatchShipperSync, never()).syncShipperProfile(argThat(u -> u.getUserCode().equals(shopCode)));
+    }
+
+    @Test
     void uc32_internalContactLookup() {
         String phone = nextPhone();
         AuthResponse reg = registerCustomer(phone);

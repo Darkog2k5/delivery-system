@@ -21,6 +21,7 @@ import { Response } from 'express';
 import {
   ConfirmRemittanceDto,
   CreateHubDto,
+  InternalShipperProfileDto,
   InternalShipperSyncDto,
   RejectRemittanceDto,
   RemitCodDto,
@@ -79,6 +80,13 @@ export class OperationsController {
   @ApiOperation({ summary: 'Nội bộ: đồng bộ Shipper vừa được duyệt từ User Service' })
   syncShipper(@Body() dto: InternalShipperSyncDto) {
     return this.hubService.syncApprovedShipper(dto);
+  }
+
+  @Post('internal/shippers/:shipperCode/profile')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Nội bộ (UC04): đồng bộ họ tên / SĐT tài xế vừa sửa ở User Service' })
+  syncShipperProfile(@Param('shipperCode') shipperCode: string, @Body() dto: InternalShipperProfileDto) {
+    return this.hubService.syncShipperProfile(shipperCode, dto);
   }
 
   // ----------------------------- UC22: COD -----------------------------

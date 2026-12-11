@@ -83,8 +83,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
 ```
 
 ### Cách 3: Mở Android Native App (Kotlin)
-1. Mở **Android Studio** -> chọn **Open** thư mục `clients/android-app`.
-2. Mặc định ứng dụng kết nối vào `http://10.0.2.2:8080/` (Emulator trỏ về `localhost:8080` trên máy host), hoặc đổi IP LAN ngay tại màn hình Đăng nhập.
+1. Mở **Android Studio** -> chọn **Open** thư mục `clients/android-app` rồi bấm **Run**; hoặc build APK bằng Docker mà không cần cài Android SDK (xem [clients/android-app/README.md](./clients/android-app/README.md#docker-không-cần-cài-jdk--android-sdk)) rồi `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+2. Mặc định ứng dụng kết nối vào `http://10.0.2.2:8080/` (Emulator trỏ về `localhost:8080` trên máy host). Điện thoại thật thì đổi sang `http://<IP LAN>:8080/` ngay tại màn hình Đăng nhập.
+3. App chỉ cho tài khoản **tài xế** đăng nhập (`SHIPPER_01` / `123456`); tra cứu vận đơn công khai không cần đăng nhập.
 
 ---
 

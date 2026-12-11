@@ -13,10 +13,12 @@ import { ShipperEntity } from '../entities/shipper.entity';
 import { WAYBILL_STATUS } from '../domain/waybill-state-machine';
 import {
   CreateHubDto,
+  InternalShipperProfileDto,
   InternalShipperSyncDto,
   UpdateHubDto,
   UpdateShipperDto,
 } from '../dto/dispatch.dto';
+import { applyShipperProfile, ShipperProfileSyncResult } from './shipper-profile-sync';
 
 /** Trạng thái đơn đã kết thúc (không còn chiếm dụng bưu cục / tài xế). */
 const TERMINAL_STATUSES: string[] = [WAYBILL_STATUS.DELIVERED, WAYBILL_STATUS.CANCELLED];
@@ -163,6 +165,23 @@ export class HubService {
       if (Number(shipper.activeOrdersCount || 0) === 0) shipper.hubCode = hubCode;
     }
     return this.shipperRepo.save(shipper);
+  }
+
+  /**
+   * Nội bộ (UC04 → Dispatch): tài xế vừa sửa họ tên / SĐT ở User Service.
+   * Chỉ cập nhật tài xế đã có trong danh bạ (tài xế chưa duyệt thì bỏ qua).
+   */
+  async syncShipperProfile(shipperCode: string, dto: InternalShipperProfileDto): Promise<ShipperProfileSyncResult> {
+    const code = shipperCode.trim();
+    const shipper = await this.shipperRepo.findOneBy({ shipperCode: code });
+    if (!shipper) {
+      return { shipperCode: code, fullName: null, updated: false, ordersUpdated: 0 };
+    }
+    const result = await applyShipperProfile(this.shipperRepo, this.orderRepo, shipper, dto.fullName, dto.phone);
+    if (result.updated) {
+      this.logger.log(`Đồng bộ hồ sơ ${code}: "${result.fullName}", cập nhật ${result.ordersUpdated} đơn đang xử lý`);
+    }
+    return result;
   }
 
   private async requireHub(hubCode: string) {

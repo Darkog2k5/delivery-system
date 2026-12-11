@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.coroutines.android)
     implementation(libs.play.services.code.scanner)
+    implementation(libs.osmdroid)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

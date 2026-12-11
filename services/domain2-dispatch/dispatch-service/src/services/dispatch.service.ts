@@ -25,6 +25,7 @@ import { MessagingService } from '../messaging/messaging.service';
 import { DeliveryLogEntity } from '../entities/delivery-log.entity';
 import { approximateCoordinates } from '../domain/geo';
 import { computeEarning, DeliveryAction } from '../domain/shipper-earnings';
+import { applyShipperProfile, decodeHeaderName } from './shipper-profile-sync';
 
 @Injectable()
 export class DispatchService implements OnModuleInit {
@@ -39,6 +40,13 @@ export class DispatchService implements OnModuleInit {
     @InjectRepository(DeliveryLogEntity)
     private readonly logRepo: Repository<DeliveryLogEntity>,
   ) {}
+
+  /** UC26 (mở rộng): hook chạy sau khi nhận đơn mới – AutoAssignService đăng ký để tự động gán (mặc định tắt). */
+  private afterOrderCreated?: (order: DispatchOrderEntity) => Promise<void>;
+
+  setAfterOrderCreated(hook: (order: DispatchOrderEntity) => Promise<void>) {
+    this.afterOrderCreated = hook;
+  }
 
   /** UC23: ghi nhật ký tác nghiệp kèm thu nhập của Shipper cho từng thao tác. */
   private async logAction(order: DispatchOrderEntity, action: DeliveryAction) {
@@ -146,7 +154,10 @@ export class DispatchService implements OnModuleInit {
       assignedShipperName: null,
       deliveryAttempts: 0,
     });
-    await this.orderRepo.save(entity);
+    const saved = await this.orderRepo.save(entity);
+    if (this.afterOrderCreated && saved.orderStatus === WAYBILL_STATUS.CREATED) {
+      await this.afterOrderCreated(saved);
+    }
   }
 
   async getDashboard(filters: { status?: string; hubCode?: string; search?: string }) {
@@ -210,7 +221,7 @@ export class DispatchService implements OnModuleInit {
     return this.shipperRepo.find({ order: { shipperCode: 'ASC' } });
   }
 
-  async assignShipper(dto: AssignShipperDto, actorCode?: string) {
+  async assignShipper(dto: AssignShipperDto, actorCode?: string, description?: string) {
     const order = await this.findOrderOrThrow(dto.trackingCode);
     const shipper = await this.shipperRepo.findOneBy({
       shipperCode: dto.shipperCode.trim(),
@@ -256,7 +267,7 @@ export class DispatchService implements OnModuleInit {
       assignedShipperName: saved.assignedShipperName,
       deliveryAttempts: saved.deliveryAttempts,
       location: saved.hubCode,
-      description: `Đã điều phối tài xế ${shipper.fullName} (${shipper.shipperCode}) đến lấy hàng`,
+      description: description || `Đã điều phối tài xế ${shipper.fullName} (${shipper.shipperCode}) đến lấy hàng`,
       actorCode: actorCode || 'ADMIN_01',
     });
 
@@ -270,10 +281,17 @@ export class DispatchService implements OnModuleInit {
     hubCode?: string,
   ) {
     let shipper = await this.shipperRepo.findOneBy({ shipperCode });
-    if (!shipper) {
+    const headerName = decodeHeaderName(fullName);
+    if (shipper) {
+      // Tự đồng bộ: JWT (User Service) mang họ tên mới nhất sau UC04. Phòng khi lệnh đồng bộ nội bộ bị lỡ.
+      if (headerName && headerName !== shipper.fullName) {
+        await applyShipperProfile(this.shipperRepo, this.orderRepo, shipper, headerName);
+        shipper = (await this.shipperRepo.findOneBy({ shipperCode })) ?? shipper;
+      }
+    } else {
       shipper = this.shipperRepo.create({
         shipperCode,
-        fullName: fullName ? decodeURIComponent(fullName) : shipperCode,
+        fullName: headerName || shipperCode,
         phone: phone || '0911999999',
         hubCode: hubCode || 'HUB-Q1',
         vehiclePlate: '59X1-000.99',

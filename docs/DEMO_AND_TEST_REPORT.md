@@ -8,7 +8,8 @@ Tài liệu này phục vụ buổi bảo vệ đồ án môn **Phát triển ph
 
 ### Giai đoạn Chuẩn bị (1 phút)
 1. Khởi chạy hệ thống bằng Docker (`docker compose up --build -d`) hoặc Local mode (`./scripts/start-local.ps1 -ResetData`).
-2. Mở trình duyệt Web Portal tại `http://localhost:3000` và ứng dụng Android Studio Emulator (`clients/android-app`, kết nối tới `http://10.0.2.2:8080/`).
+2. Mở trình duyệt Web Portal tại `http://localhost:3000` và cài app Android lên máy ảo (Android Studio **Run**, hoặc `adb install -r app-debug.apk` sau khi build bằng Docker — xem `clients/android-app/README.md`). App kết nối tới `http://10.0.2.2:8080/`.
+3. Kiểm tra ở `/admin` rằng nút **"Tự động khi có đơn mới"** đang **TẮT** (mặc định), nếu không đơn tạo ở Màn 2 sẽ bị gán ngay và Màn 3 không còn đơn `CREATED` để gán tay.
 
 ### Màn 1: Người nhận hàng Tra cứu Công khai (`UC11` — Web & Android)
 - Không cần đăng nhập. Nhập mã mẫu **`SPX20260501089`** -> Hệ thống truy vấn CQRS Read Model từ **Tracking Service (`:8084` - .NET 9 / MongoDB)** trả về `200 OK` cùng hành trình 4 mốc thời gian.
@@ -22,12 +23,14 @@ Tài liệu này phục vụ buổi bảo vệ đồ án môn **Phát triển ph
 
 ### Màn 3: Quản trị viên Giám sát & Điều phối (`UC26` — Web Portal)
 - Đăng xuất, đăng nhập tài khoản **`ADMIN_01` / `123456`** -> Mở Master Dashboard `/admin`.
-- Lọc trạng thái `CREATED`, chọn đơn vừa tạo và gán cho **`SHIPPER_01`** -> Đơn chuyển sang `WAITING_FOR_PICKUP` và đồng bộ sự kiện sang Tracking Service.
+- Lọc trạng thái `CREATED`, chọn đơn vừa tạo và gán cho **`SHIPPER_01`** -> Đơn chuyển sang `WAITING_FOR_PICKUP` và đồng bộ sự kiện sang Tracking Service. Ô chọn tài xế mặc định đã chọn sẵn tài xế **cùng bưu cục**, đang ONLINE, ít đơn nhất (nhóm "Cùng bưu cục …" xếp trước nhóm "Bưu cục khác").
+- (Tùy chọn) Khung **Tự động gán đơn**: bấm **Gợi ý gán** để xem tài xế đề xuất kèm lý do cho từng đơn đang chờ, rồi **Xác nhận gán N đơn**. Gán tự động chỉ chọn tài xế cùng bưu cục, ONLINE, chưa vượt số đơn tối đa.
 
 ### Màn 4: Tài xế Shipper Tác nghiệp Ngoài Hiện trường (`UC16`–`UC21` — Android App / Companion)
 - Đăng nhập **`SHIPPER_01` / `123456`** trên **Android App (Kotlin)** (hoặc `/shipper` Web Companion dự phòng theo kịch bản R09).
 - Bật công tắc **ONLINE** (`UC16`) -> Mở tab **Cần lấy (`UC17`)** -> Bấm **Quét Barcode & Lấy Hàng (`UC18`)** xác nhận mã `SPX...` -> Trạng thái chuyển sang `PICKED_UP`.
-- Luân chuyển `IN_TRANSIT` -> `OUT_FOR_DELIVERY` -> Xác nhận **Giao thành công (`UC20`)** kèm chữ ký & thu COD -> Trạng thái thành `DELIVERED`.
+- Trên máy ảo không có mã vạch thật để quét: nhập mã vận đơn vào ô nhập tay ngay cạnh nút quét.
+- Luân chuyển `IN_TRANSIT` -> `OUT_FOR_DELIVERY` -> Xác nhận **Giao thành công (`UC20`)** kèm ảnh minh chứng (`UC33`), chữ ký & thu COD -> Trạng thái thành `DELIVERED`.
 - Đối với đơn `SPX20260501007` (`OUT_FOR_DELIVERY`), thử báo cáo **Giao thất bại (`UC21`)** với lý do *"Không liên lạc được với người nhận"* -> Trạng thái thành `FAILED` và hiển thị rõ lý do trên trang Tra cứu công khai `UC11`.
 
 ---

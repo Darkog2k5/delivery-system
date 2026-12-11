@@ -79,6 +79,9 @@ export class MessagingService implements OnModuleInit, OnModuleDestroy {
         await this.channel.assertQueue(this.orderCreatedQueue, { durable: true });
         await this.channel.bindQueue(this.orderCreatedQueue, this.exchange, 'order.created');
         await this.channel.bindQueue(this.orderCreatedQueue, this.exchange, 'order.cancelled');
+        // Xử lý lần lượt từng message theo đúng thứ tự: nếu chạy song song, order.cancelled có thể
+        // được xử lý trước khi order.created của cùng vận đơn ghi xong -> lệnh hủy bị bỏ qua, đơn kẹt ở CREATED.
+        await this.channel.prefetch(1);
 
         await this.channel.consume(this.orderCreatedQueue, async (msg) => {
           if (!msg) return;
