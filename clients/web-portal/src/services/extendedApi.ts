@@ -1,6 +1,8 @@
 import { request, requestForm, requestRaw } from './api';
 import type { DispatchOrder, ShipperProfile } from '../types/api';
 import type {
+  AutoAssignResult,
+  AutoAssignSettings,
   BulkResult,
   CodRemittance,
   CodSummary,
@@ -81,6 +83,14 @@ export const extApi = {
     request<OptimizedRoute>(`/api/dispatch/shipper/route${qs({ type, shipperCode })}`),
   sendLocation: (lat: number, lng: number, accuracy?: number) =>
     request<{ lat: number; lng: number; updatedAt: string }>('/api/dispatch/shipper/location', json('POST', { lat, lng, accuracy })),
+  // UC26 (mở rộng) – Gợi ý / tự động gán đơn
+  autoAssignSettings: () => request<AutoAssignSettings>('/api/dispatch/assign/auto/settings'),
+  updateAutoAssignSettings: (body: { enabled?: boolean; maxActiveOrders?: number }) =>
+    request<AutoAssignSettings>('/api/dispatch/assign/auto/settings', json('PATCH', body)),
+  previewAutoAssign: (body: { hubCode?: string; trackingCodes?: string[] } = {}) =>
+    request<AutoAssignResult>('/api/dispatch/assign/auto/preview', json('POST', body)),
+  runAutoAssign: (body: { hubCode?: string; trackingCodes?: string[] } = {}) =>
+    request<AutoAssignResult>('/api/dispatch/assign/auto', json('POST', body)),
   publicShipperLocation: (trackingCode: string) =>
     request<PublicShipperLocation>(`/api/dispatch/public/orders/${enc(trackingCode)}/shipper-location`, {}, false),
 
