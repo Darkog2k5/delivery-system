@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.ptit.spx.userservice.dto.AccountDtos.AddressDto;
 import vn.ptit.spx.userservice.dto.AccountDtos.AddressRequest;
 import vn.ptit.spx.userservice.dto.AccountDtos.ChangePasswordRequest;
@@ -13,6 +15,7 @@ import vn.ptit.spx.userservice.dto.UserDto;
 import vn.ptit.spx.userservice.entity.Address;
 import vn.ptit.spx.userservice.entity.User;
 import vn.ptit.spx.userservice.exception.ApiException;
+import vn.ptit.spx.userservice.integration.DispatchShipperSync;
 import vn.ptit.spx.userservice.repository.AddressRepository;
 import vn.ptit.spx.userservice.repository.UserRepository;
 import vn.ptit.spx.userservice.security.JwtTokenProvider;
@@ -29,13 +32,16 @@ public class AccountService {
     private final AddressRepository addressRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final DispatchShipperSync dispatchShipperSync;
 
     public AccountService(UserRepository userRepository, AddressRepository addressRepository,
-                          PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider) {
+                          PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
+                          DispatchShipperSync dispatchShipperSync) {
         this.userRepository = userRepository;
         this.addressRepository = addressRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.dispatchShipperSync = dispatchShipperSync;
     }
 
     // ------------------------------------------------------------------ UC04
@@ -53,8 +59,27 @@ public class AccountService {
             user.setDefaultAddress(req.defaultAddress().trim());
         }
         User saved = userRepository.save(user);
+        syncShipperAfterCommit(saved);
         return new AuthResponse(jwtTokenProvider.generateToken(saved), "Bearer",
                 jwtTokenProvider.getExpirationMs(), UserDto.from(saved));
+    }
+
+    /**
+     * Tài xế đổi họ tên -> báo Dispatch (danh bạ tài xế, đơn đang xử lý, màn Admin).
+     * Chỉ gửi sau khi giao dịch đã commit để Dispatch không nhận dữ liệu bị rollback.
+     */
+    private void syncShipperAfterCommit(User saved) {
+        if (!"ROLE_SHIPPER".equals(saved.getRole())) return;
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    dispatchShipperSync.syncShipperProfile(saved);
+                }
+            });
+        } else {
+            dispatchShipperSync.syncShipperProfile(saved);
+        }
     }
 
     @Transactional
