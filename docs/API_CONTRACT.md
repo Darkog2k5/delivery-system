@@ -62,6 +62,9 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 ### Miền 2 — Dispatch & Operations Service (`:8083`)
 - `GET /api/dispatch/dashboard?status=&hubCode=&search=` — Master Dashboard tổng hợp KPI, đơn hàng, Shipper, Hub (`UC26`).
 - `POST /api/dispatch/assign` — Gán đơn cho Shipper (`CREATED -> WAITING_FOR_PICKUP`) và phát sự kiện `dispatch.status.updated`.
+- `POST /api/dispatch/assign/auto/preview` — Gợi ý gán tự động, không thay đổi dữ liệu. Body `{ "hubCode"?, "trackingCodes"? }` (tối đa 500 mã). Mỗi đơn `CREATED` được ghép với tài xế **cùng bưu cục**, đang `ONLINE`, chưa vượt số đơn tối đa; ưu tiên tài xế ít đơn nhất rồi gần điểm lấy hàng nhất (GPS trong 30 phút, nếu không có thì tính từ bưu cục). Không gán chéo bưu cục. Trả `{ totalOrders, assignable, unassignable, maxActiveOrders, items[{ trackingCode, shipperCode|null, reason, ... }] }` (`ROLE_ADMIN`, `UC26`).
+- `POST /api/dispatch/assign/auto` — Thực hiện gán theo cùng thuật toán (mỗi đơn đi qua luồng gán thường, timeline ghi "Hệ thống tự động điều phối…"); trả thêm `assigned` (`ROLE_ADMIN`).
+- `GET` / `PATCH /api/dispatch/assign/auto/settings` — Đọc / đổi cấu hình `{ "enabled": boolean, "maxActiveOrders": 1..100 }` (mặc định **tắt**, tối đa 20 đơn/tài xế). Khi bật, đơn mới tạo được tự gán ngay khi Dispatch nhận `order.created`, và các đơn đang chờ được gán luôn (`assignedNow`) (`ROLE_ADMIN`).
 - `GET /api/dispatch/shipper/profile` — Thông tin & trạng thái hoạt động Shipper (`UC16`).
 - `PATCH /api/dispatch/shipper/status` — Bật/Tắt Online/Offline (`{ "isOnline": true/false }`).
 - `GET /api/dispatch/shipper/orders?tab=pickup|delivery|history` — Danh sách đơn được gán (`UC17`).
@@ -73,5 +76,5 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 
 ### Miền 3 — Tracking & Notification Service (`:8084`)
 - `GET /api/tracking/{trackingCode}` — Tra cứu công khai từ CQRS Read Model (`200 OK` hoặc `404 Not Found` với `ERR_TRACKING_NOT_FOUND` - `UC11`).
-- `GET /api/tracking/recent/public` — Danh sách tóm tắt các vận đơn gần đây.
+- ~~`GET /api/tracking/recent/public`~~ — Đã gỡ bỏ vì liệt kê vận đơn của người khác cho khách lạ (xem mục UC11 bảo mật trong `TODO_USE_CASES.md`).
 - `GET /api/notifications/my` — Danh sách thông báo biến động trạng thái của người dùng (`UC15`).
