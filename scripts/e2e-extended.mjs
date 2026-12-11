@@ -536,8 +536,11 @@ async function uc25(ctx) {
   const busy = await api(`/api/dispatch/shippers/${ship.code}`, { method: 'PATCH', token: admin, body: { hubCode: 'HUB-Q1' } });
   assert.equal(busy.data.errorCode, 'ERR_SHIPPER_BUSY');
   const spare = await createOrder(shop1);
-  const badAssign = await api('/api/dispatch/assign', { method: 'POST', token: admin, body: { trackingCode: spare.trackingCode, shipperCode: ship.code, hubCode: 'HUB-NOPE' } });
-  assert.equal(badAssign.data.errorCode, 'ERR_HUB_NOT_FOUND');
+  // order.created tới Dispatch (MySQL) có thể chậm hơn Tracking vài chục ms -> chờ Dispatch nhận đơn
+  await eventually(async () => {
+    const badAssign = await api('/api/dispatch/assign', { method: 'POST', token: admin, body: { trackingCode: spare.trackingCode, shipperCode: ship.code, hubCode: 'HUB-NOPE' } });
+    assert.equal(badAssign.data.errorCode, 'ERR_HUB_NOT_FOUND');
+  }, 'Gán vào bưu cục không tồn tại');
   pass('UC25', 'Thống kê & chặn xóa khi đang dùng', `${hubs.data.length} bưu cục; ${hubCode} có tài xế ${ship.code} + đơn -> xóa 409 ERR_HUB_IN_USE, điều chuyển -> ERR_SHIPPER_BUSY`);
 
   await api(`/api/orders/${o.trackingCode}/cancel`, { method: 'POST', token: shop1, body: { reason: 'Dọn dữ liệu E2E' } });
@@ -1279,10 +1282,80 @@ async function uc11Privacy(ctx) {
   pass('UC11', 'Tra cứu công khai không lộ dữ liệu', `${o.trackingCode}: khách vãng lai/shop khác -> PUBLIC (tên "${anon.receiverName}", không COD/hàng hóa/địa chỉ/mã tài xế); chủ đơn, tài xế được gán, Admin -> FULL; header giả bị bỏ; recent/public -> ${recent.http}`);
 }
 
+// ---------------------------------------------------------------------------
+// UC26 mở rộng: Gợi ý / tự động gán đơn (Admin bấm; chế độ tự động hoàn toàn mặc định TẮT)
+// ---------------------------------------------------------------------------
+async function uc26Auto(ctx) {
+  const { admin, shop1, shipper1 } = ctx;
+  const denied = await api('/api/dispatch/assign/auto/preview', { method: 'POST', token: shop1, body: {} });
+  assert.equal(denied.http, 403);
+  const deniedShipper = await api('/api/dispatch/assign/auto/settings', { method: 'PATCH', token: shipper1, body: { enabled: true } });
+  assert.equal(deniedShipper.http, 403);
+  const settings = await api('/api/dispatch/assign/auto/settings', { token: admin });
+  assert.equal(settings.http, 200);
+  assert.equal(settings.data.enabled, false, 'Chế độ tự động hoàn toàn phải mặc định TẮT để giữ luồng UC26 thủ công');
+  const bad = await api('/api/dispatch/assign/auto/settings', { method: 'PATCH', token: admin, body: { maxActiveOrders: 0 } });
+  assert.equal(bad.http, 400);
+  pass('UC26A', 'Phân quyền & cấu hình mặc định', `Shop/Shipper -> 403; mặc định TẮT, tối đa ${settings.data.maxActiveOrders} đơn/tài xế; giới hạn 0 -> 400`);
+
+  // Đơn mới ở CREATED; gợi ý chọn tài xế ONLINE cùng bưu cục, đang giữ ít đơn nhất
+  await api('/api/dispatch/shipper/status', { method: 'PATCH', token: shipper1, body: { isOnline: true } });
+  const o = await createOrder(shop1);
+  const created = await eventually(async () => {
+    const d = await api(`/api/dispatch/dashboard?search=${o.trackingCode}`, { token: admin });
+    assert.equal(d.data.orders[0]?.orderStatus, 'CREATED');
+    return d.data;
+  }, 'Dispatch chưa nhận đơn mới');
+  const order = created.orders[0];
+  const preview = await api('/api/dispatch/assign/auto/preview', { method: 'POST', token: admin, body: { trackingCodes: [o.trackingCode] } });
+  assert.equal(preview.http, 200, preview.body.message);
+  const item = preview.data.items[0];
+  const candidates = created.shippers.filter((s) => s.isOnline && s.hubCode === order.hubCode && s.activeOrdersCount < preview.data.maxActiveOrders);
+  const chosen = created.shippers.find((s) => s.shipperCode === item.shipperCode);
+  assert.ok(chosen, `Phải gợi ý được tài xế: ${item.reason}`);
+  assert.equal(chosen.hubCode, order.hubCode);
+  assert.equal(chosen.isOnline, true);
+  assert.equal(chosen.activeOrdersCount, Math.min(...candidates.map((s) => s.activeOrdersCount)));
+  const still = await api(`/api/dispatch/dashboard?search=${o.trackingCode}`, { token: admin });
+  assert.equal(still.data.orders[0].orderStatus, 'CREATED', 'Xem trước không được thay đổi dữ liệu');
+  pass('UC26A', 'Gợi ý gán', `${o.trackingCode} -> ${item.shipperCode} (${item.reason}); xem trước không đổi trạng thái`);
+
+  const run = await api('/api/dispatch/assign/auto', { method: 'POST', token: admin, body: { trackingCodes: [o.trackingCode] } });
+  assert.equal(run.http, 200, run.body.message);
+  assert.equal(run.data.assigned, 1);
+  await eventually(async () => {
+    const t = await api(`/api/tracking/${o.trackingCode}`, { token: shop1 });
+    assert.equal(t.data.currentStatus, 'WAITING_FOR_PICKUP');
+  }, 'Tracking chưa nhận kết quả tự động gán');
+  pass('UC26A', 'Admin bấm Tự động gán', `${o.trackingCode} -> WAITING_FOR_PICKUP (${item.shipperCode}), đồng bộ Tracking`);
+
+  // Bật chế độ tự động hoàn toàn -> đơn mới được gán ngay; luôn tắt lại khi xong
+  try {
+    const on = await api('/api/dispatch/assign/auto/settings', { method: 'PATCH', token: admin, body: { enabled: true } });
+    assert.equal(on.data.enabled, true);
+    const o2 = await createOrder(shop1);
+    const auto = await eventually(async () => {
+      const d = await api(`/api/dispatch/dashboard?search=${o2.trackingCode}`, { token: admin });
+      assert.equal(d.data.orders[0]?.orderStatus, 'WAITING_FOR_PICKUP');
+      return d.data.orders[0];
+    }, 'Đơn mới chưa được tự động gán');
+    const t = await eventually(async () => {
+      const r = await api(`/api/tracking/${o2.trackingCode}`, { token: admin });
+      assert.ok(r.data.timeline.some((e) => /tự động điều phối/.test(e.description)));
+      return r.data;
+    }, 'Hành trình chưa ghi bước tự động điều phối');
+    pass('UC26A', 'Chế độ tự động khi có đơn mới', `${o2.trackingCode} -> ${auto.assignedShipperCode} ngay khi tạo; hành trình: "${t.timeline.find((e) => /tự động/.test(e.description)).description}"`);
+  } finally {
+    const off = await api('/api/dispatch/assign/auto/settings', { method: 'PATCH', token: admin, body: { enabled: false } });
+    assert.equal(off.data.enabled, false);
+  }
+}
+
 const SUITES = {
   UC10: uc10, UC03: uc03, UC04: uc04, UC05: uc05, UC24: uc24,
   UC25: uc25, UC15: uc15, UC14: uc14, UC13: uc13, UC22: uc22, UC12: uc12, UC23: uc23,
   UC28: uc28, UC07: uc07, UC19: uc19, UC33: uc33, UC32: uc32, UC30: uc30, UC11P: uc11Privacy,
+  UC26A: uc26Auto,
 };
 
 async function main() {
