@@ -48,6 +48,19 @@ export const STATUS_STEPS = [
   { key: 'DELIVERED', label: 'Hoàn tất' },
 ];
 
+export const ROUTE_TYPE_LABELS: Record<string, string> = {
+  INTRA_PROVINCE: 'Nội tỉnh / Nội thành',
+  INTRA_REGION: 'Nội miền',
+  ADJACENT_REGION: 'Cận miền',
+  CROSS_COUNTRY: 'Liên miền Bắc - Nam',
+};
+
+export const REGION_LABELS: Record<string, string> = {
+  NAM: 'Miền Nam',
+  TRUNG: 'Miền Trung & Tây Nguyên',
+  BAC: 'Miền Bắc',
+};
+
 export function formatCurrency(amount: number): string {
   return `${Number(amount || 0).toLocaleString('vi-VN')} đ`;
 }
@@ -66,4 +79,22 @@ export function formatDateTime(iso?: string): string {
   } catch {
     return iso;
   }
+}
+
+export function formatIsoDateVi(isoDate?: string | null): string {
+  if (!isoDate) return '';
+  const parts = isoDate.slice(0, 10).split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+export function formatEtaRange(
+  fromDate?: string | null,
+  toDate?: string | null,
+): string | null {
+  if (!fromDate && !toDate) return null;
+  if (fromDate && toDate) {
+    return `${formatIsoDateVi(fromDate)} - ${formatIsoDateVi(toDate)}`;
+  }
+  return formatIsoDateVi(fromDate || toDate);
 }

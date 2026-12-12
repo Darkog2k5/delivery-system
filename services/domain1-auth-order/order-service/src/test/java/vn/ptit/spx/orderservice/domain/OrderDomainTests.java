@@ -16,8 +16,19 @@ class OrderDomainTests {
         );
         assertEquals(1800, result.volumetricWeightGram());
         assertEquals(2500, result.chargeableWeightGram());
+        assertEquals("INTRA_PROVINCE", result.routeType());
         assertTrue(result.distanceKm() > 8.0);
-        assertTrue(result.shippingFee() > 15_000L);
+        assertEquals(65_000L, result.shippingFee());
+    }
+
+    @Test
+    void calculatesNationwideCrossCountryRouteFeeReasonably() {
+        ShippingFeeCalculator.FeeCalculationResult cross = ShippingFeeCalculator.calculate(
+                "Quận 1", "Hoàn Kiếm - Hà Nội", 2000, null, 25.0, 20.0, 10.0
+        );
+        assertEquals("CROSS_COUNTRY", cross.routeType());
+        assertTrue(cross.distanceKm() > 1100.0);
+        assertTrue(cross.shippingFee() >= 80_000L && cross.shippingFee() <= 200_000L);
     }
 
     @Test

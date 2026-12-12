@@ -21,5 +21,8 @@ public record OrderLabelDto(
         long shippingFee,
         String note,
         String orderStatus,
+        String estimatedDeliveryFrom,
+        String estimatedDeliveryTo,
+        String routeType,
         Instant createdAt
 ) {}

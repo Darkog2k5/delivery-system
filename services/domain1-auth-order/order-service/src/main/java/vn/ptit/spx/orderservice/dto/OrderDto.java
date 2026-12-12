@@ -34,6 +34,9 @@ public record OrderDto(
         String failReason,
         String proofImageUrl,
         String receiverSignature,
+        String estimatedDeliveryFrom,
+        String estimatedDeliveryTo,
+        String routeType,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -47,6 +50,7 @@ public record OrderDto(
                 o.getShippingFee(), o.getCodAmount(), o.getNote(), o.getHubCode(),
                 o.getAssignedShipperCode(), o.getOrderStatus(), o.getDeliveryAttempts(),
                 o.getFailReason(), o.getProofImageUrl(), o.getReceiverSignature(),
+                o.getEstimatedDeliveryFrom(), o.getEstimatedDeliveryTo(), o.getRouteType(),
                 o.getCreatedAt(), o.getUpdatedAt()
         );
     }

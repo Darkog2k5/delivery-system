@@ -22,6 +22,11 @@ if (Test-Path "C:\Program Files\Java\jdk-17\bin\java.exe") {
     $javaExe = "C:\Program Files\Java\jdk-17\bin\java.exe"
 }
 
+$pythonExe = "python"
+if (Test-Path "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe") {
+    $pythonExe = "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe"
+}
+
 $pids = @()
 
 function Start-ManagedProcess {
@@ -51,6 +56,11 @@ function Start-ManagedProcess {
     return @{ name = $Name; pid = $proc.Id }
 }
 
+$pids += Start-ManagedProcess -Name "eta-service" -FilePath $pythonExe `
+    -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8085") `
+    -WorkingDirectory (Join-Path $root "services\domain4-ai-eta\eta-service") `
+    -EnvVars @{ PORT = "8085"; PYTHONIOENCODING = "utf-8" }
+
 $pids += Start-ManagedProcess -Name "user-service" -FilePath $javaExe `
     -ArgumentList @("-Xmx256m", "-jar", (Join-Path $root "services\domain1-auth-order\user-service\target\user-service-1.0.0.jar"), "--spring.profiles.active=local") `
     -WorkingDirectory $root -EnvVars @{ LOCAL_DB_DIR = $dbsDir; SERVER_PORT = "8081" }
@@ -63,6 +73,7 @@ $pids += Start-ManagedProcess -Name "order-service" -FilePath $javaExe `
         RABBITMQ_ENABLED = "false"
         DISPATCH_EVENT_URL = "http://127.0.0.1:8083/api/dispatch/internal/events"
         TRACKING_EVENT_URL = "http://127.0.0.1:8084/api/tracking/internal/events"
+        ETA_PREDICT_URL = "http://127.0.0.1:8085/api/eta/predict"
     }
 
 $pids += Start-ManagedProcess -Name "dispatch-service" -FilePath "node" `
@@ -91,6 +102,7 @@ $pids += Start-ManagedProcess -Name "api-gateway" -FilePath $javaExe `
         ORDER_SERVICE_URL = "http://127.0.0.1:8082"
         DISPATCH_SERVICE_URL = "http://127.0.0.1:8083"
         TRACKING_SERVICE_URL = "http://127.0.0.1:8084"
+        ETA_SERVICE_URL = "http://127.0.0.1:8085"
     }
 
 $pids += Start-ManagedProcess -Name "web-portal" -FilePath "node" `
@@ -101,6 +113,7 @@ $pids += Start-ManagedProcess -Name "web-portal" -FilePath "node" `
 $pids | ConvertTo-Json | Set-Content -Path $pidsFile -Encoding UTF8
 
 $checks = @(
+    @{ name = "eta-service"; url = "http://127.0.0.1:8085/api/eta/health" },
     @{ name = "user-service"; url = "http://127.0.0.1:8081/actuator/health" },
     @{ name = "order-service"; url = "http://127.0.0.1:8082/actuator/health" },
     @{ name = "dispatch-service"; url = "http://127.0.0.1:8083/api/dispatch/health" },
@@ -109,7 +122,7 @@ $checks = @(
     @{ name = "web-portal"; url = "http://127.0.0.1:3000/" }
 )
 
-Write-Output "Waiting for all 6 services to become healthy..."
+Write-Output "Waiting for all 7 FDeli services to become healthy..."
 foreach ($c in $checks) {
     $ok = $false
     for ($i = 0; $i -lt 45; $i++) {
@@ -130,7 +143,7 @@ foreach ($c in $checks) {
     Write-Output "[READY] $($c.name) -> $($c.url)"
 }
 
-Write-Output "ALL_SERVICES_READY | Web Portal: http://localhost:3000 | API Gateway: http://localhost:8080"
+Write-Output "ALL_SERVICES_READY | FDeli Web Portal: http://localhost:3000 | API Gateway: http://localhost:8080"
 
 if ($Wait) {
     try {

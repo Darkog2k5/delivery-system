@@ -94,6 +94,30 @@ export class DispatchOrderEntity {
   @Column({ name: 'cod_collected', type: 'boolean', default: false })
   codCollected: boolean;
 
+  @Column({
+    name: 'estimated_delivery_from',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  estimatedDeliveryFrom: string | null;
+
+  @Column({
+    name: 'estimated_delivery_to',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  estimatedDeliveryTo: string | null;
+
+  @Column({
+    name: 'route_type',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  routeType: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

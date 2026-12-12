@@ -30,12 +30,20 @@ obj/
 # Android / Kotlin / Gradle
 .gradle/
 local.properties
+!clients/android-app/gradle/wrapper/gradle-wrapper.jar
 *.apk
 *.aab
 *.ap_
 captures/
 .cxx/
 .idea/
+
+# Python / AI ETA artifacts (auto-generated on startup / train)
+__pycache__/
+*.pyc
+.pytest_cache/
+services/domain4-ai-eta/eta-service/app/artifacts/
+services/domain4-ai-eta/eta-service/ml/data/
 
 # Environment & Local Runtime Artifacts
 .env

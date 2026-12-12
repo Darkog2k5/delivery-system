@@ -1,25 +1,24 @@
-# Hệ Thống Quản Lý Vận Đơn & Điều Phối Giao Hàng (`SPX-CLONE-2026`)
+# FDeli — Hệ Thống Quản Lý Vận Đơn & Điều Phối Giao Hàng Thông Minh Toàn Quốc
 
-Dự án đồ án tích hợp dùng chung cho 2 học phần tại Học viện Công nghệ Bưu chính Viễn thông (PTIT - Nhóm 24):
-1. **Phát triển phần mềm hướng dịch vụ (SOA / Microservices - INT1448)**
-2. **Quản lý dự án phần mềm (QLDA)**
+Nền tảng quản lý vận đơn, điều phối giao nhận toàn quốc và dự báo khoảng thời gian giao hàng dự kiến bằng Học máy, được xây dựng theo kiến trúc **Polyglot Microservices** với hai ứng dụng khách đối xứng tính năng trên **Web Portal** và **Android Native**.
 
 ---
 
-## 1. Kiến trúc Polyglot Microservices & Polyglot Persistence
+## 1. Kiến trúc 4 Miền Polyglot Microservices & Polyglot Persistence
 
-Hệ thống áp dụng triệt để nguyên lý **3-Domain Modular Microservices**, **Database-per-Service** (0% truy vấn chéo DB), **API Gateway tập trung**, **Choreography SAGA + RabbitMQ**, và **CQRS**:
+Hệ thống tuân thủ nguyên lý **Modular Microservices**, **Database-per-Service** (0% truy vấn chéo CSDL), **API Gateway tập trung (`:8080`)**, **Choreography SAGA + RabbitMQ**, **CQRS**, và **AI Quantile Regression Inference**:
 
-| Thành phần | Miền / Phụ trách | Công nghệ lựa chọn | CSDL riêng (Polyglot) | Cổng mạng |
+| Thành phần | Miền / Phụ trách | Ngăn xếp công nghệ | Lưu trữ độc lập | Cổng mạng |
 | :--- | :--- | :--- | :--- | :---: |
 | **API Gateway** | Cửa ngõ duy nhất & RBAC JWT (`Trần Nguyên An`) | Java 17 · Spring Cloud Gateway | Stateless (JWT) | `:8080` |
-| **User Service** | Miền 1: Tài khoản & Phân quyền (`Trần Nguyên An`) | Java 17 · Spring Boot 3.2 · Spring Security | PostgreSQL 16 (`user_db`) | `:8081` |
-| **Order Service** | Miền 1: Vận đơn, Tính cước Haversine, Tem A6 (`Trần Nguyên An`) | Java 17 · Spring Boot 3.2 · Spring AMQP | PostgreSQL 16 (`order_db`) | `:8082` |
-| **Dispatch Service** | Miền 2: Điều phối, Hub, Shipper (`Đỗ Cao Cường`) | TypeScript · NestJS 10 · TypeORM | MySQL 8.0 (`dispatch_db`) | `:8083` |
+| **User Service** | Miền 1A: Tài khoản & Phân quyền (`Trần Nguyên An`) | Java 17 · Spring Boot 3.2 · Spring Security | PostgreSQL 16 (`user_db`) | `:8081` |
+| **Order Service** | Miền 1B: Vận đơn toàn quốc, Tính cước, Tem A6 (`Trần Nguyên An`) | Java 17 · Spring Boot 3.2 · Spring AMQP | PostgreSQL 16 (`order_db`) | `:8082` |
+| **Dispatch Service** | Miền 2: Điều phối, 8 Hub vùng, Shipper (`Đỗ Cao Cường`) | TypeScript · NestJS 10 · TypeORM | MySQL 8.0 (`dispatch_db`) | `:8083` |
 | **Tracking Service** | Miền 3: Hành trình CQRS & Thông báo (`Phạm Tuấn Kiệt`) | C# · .NET 9 ASP.NET Core Web API | MongoDB 7.0 (`tracking_db`) | `:8084` |
-| **Message Broker** | Hàng đợi sự kiện bất đồng bộ (`spx.events.exchange`) | RabbitMQ 3.13 Management | Persistent Queues | `:5672` / `:15672` |
-| **Web Portal** | Client 1: Shop, Admin Dashboard, Public Track (`Đỗ Cao Cường`) | React 18 · TypeScript · Tailwind · Vite | Browser `localStorage` | `:3000` |
-| **Android App** | Client 2: Tài xế Shipper & Tra cứu công khai (`Phạm Tuấn Kiệt`) | Kotlin Native · Jetpack Compose · Retrofit2 | Android `SharedPreferences` | Mobile |
+| **ETA AI Service** | Miền 4: Dự báo khoảng ngày giao toàn quốc (`Nhóm phát triển`) | Python · FastAPI · Scikit-Learn Quantile GBM | Joblib Model Artifacts (`q10/q50/q90`) | `:8085` |
+| **Message Broker** | Hàng đợi sự kiện bất đồng bộ | RabbitMQ 3.13 Management | Persistent Queues | `:5672` / `:15672` |
+| **Web Portal** | Client 1: Đầy đủ 4 phân hệ trên trình duyệt (`Đỗ Cao Cường`) | React 18 · TypeScript · Tailwind · Vite | Browser `localStorage` | `:3000` |
+| **Android App** | Client 2: Đầy đủ 4 phân hệ đối xứng với Web (`Phạm Tuấn Kiệt`) | Kotlin Native · Jetpack Compose · ML Kit · ZXing | Android `SharedPreferences` | Mobile |
 
 ---
 
@@ -27,9 +26,9 @@ Hệ thống áp dụng triệt để nguyên lý **3-Domain Modular Microservic
 
 ```text
 delivery-system/
-├── docker-compose.yml                  # Mạng spx-network, 4 DB riêng, RabbitMQ, 5 Services, Web Portal
+├── docker-compose.yml                  # Mạng fdeli-network, 4 DB riêng, RabbitMQ, 6 Services, Web Portal
 ├── .env.example                        # Biến môi trường chuẩn
-├── database/seed/                      # Script tham chiếu dữ liệu mẫu 4 CSDL
+├── database/seed/                      # Script tham chiếu dữ liệu mẫu các CSDL
 ├── services/
 │   ├── api-gateway/                    # Spring Cloud Gateway (:8080)
 │   ├── domain1-auth-order/
@@ -37,13 +36,15 @@ delivery-system/
 │   │   └── order-service/              # Spring Boot + PostgreSQL/H2 (:8082)
 │   ├── domain2-dispatch/
 │   │   └── dispatch-service/           # NestJS + MySQL/sql.js + Swagger (:8083)
-│   └── domain3-tracking/
-│       └── tracking-service/           # .NET 9 + MongoDB/File CQRS + Swagger (:8084)
+│   ├── domain3-tracking/
+│   │   └── tracking-service/           # .NET 9 + MongoDB/File CQRS + Swagger (:8084)
+│   └── domain4-ai-eta/
+│       └── eta-service/                # Python FastAPI + Gradient Boosting Quantile Regression (:8085)
 ├── clients/
 │   ├── web-portal/                     # React + Vite + Tailwind + Barcode/QR A6 (:3000)
-│   └── android-app/                    # Kotlin Native + Jetpack Compose + ML Kit Barcode
-├── postman/                            # Postman Collection & Environment (12 Test Cases)
-├── scripts/                            # start-local.ps1, stop-local.ps1, e2e-test.mjs
+│   └── android-app/                    # Kotlin Native + Jetpack Compose + ML Kit + ZXing A6 Print
+├── postman/                            # FDeli Postman Collection & Environment
+├── scripts/                            # start-local.ps1, stop-local.ps1, e2e-test.mjs (14 Test Cases)
 └── docs/                               # ARCHITECTURE_SOA.md, API_CONTRACT.md, DEMO_AND_TEST_REPORT.md
 ```
 
@@ -51,7 +52,7 @@ delivery-system/
 
 ## 3. Tài khoản & Dữ liệu Mẫu Chuẩn (Seed Data)
 
-Mật khẩu chung cho toàn bộ 9 tài khoản mẫu là **`123456`** (hỗ trợ đăng nhập bằng SĐT hoặc Mã tài khoản):
+Mật khẩu chung cho toàn bộ 9 tài khoản mẫu là **`123456`** (hỗ trợ đăng nhập bằng SĐT hoặc Mã tài khoản trên cả Web và Android):
 
 | Vai trò | Mã tài khoản | SĐT | Họ tên / Shop | Hub |
 | :--- | :--- | :--- | :--- | :---: |
@@ -61,35 +62,38 @@ Mật khẩu chung cho toàn bộ 9 tài khoản mẫu là **`123456`** (hỗ tr
 | `ROLE_SHIPPER` | `SHIPPER_03` | `0911000003` | Lê Hoàng Nam | `HUB-TB` |
 | `ROLE_CUSTOMER` | `SHOP_01` .. `SHOP_05` | `0988000001` .. `0988000005` | 5 Shop bán hàng mẫu | — |
 
-- Mã vận đơn tra cứu công khai nổi bật (`TC-06`): **`SPX20260501089`** (và 9 đơn mẫu đủ 7 trạng thái `CREATED`, `WAITING_FOR_PICKUP`, `PICKED_UP`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED`, `FAILED`).
+- Mã vận đơn mẫu tiêu biểu:
+  - **`FDL20260501089`**: Tuyến nội thành TP.HCM (`Quận 1` → `TP. Thủ Đức`, trạng thái `IN_TRANSIT`, 4 mốc hành trình).
+  - **`FDL20260501010`**: Tuyến liên miền Bắc – Nam (`Quận Tân Bình` → `Hoàn Kiếm - Hà Nội`, trạng thái `IN_TRANSIT`).
+  - **`FDL20260501011`**: Tuyến cận miền Trung – Nam (`Hải Châu - Đà Nẵng` → `Ninh Kiều - Cần Thơ`, trạng thái `CREATED`).
+  - Cùng các vận đơn `FDL20260501001` .. `FDL20260501009` bao phủ trọn vẹn 7 trạng thái vòng đời vận đơn.
 
 ---
 
 ## 4. Hướng dẫn Khởi chạy & Kiểm thử
 
-### Cách 1: Chạy toàn bộ hệ thống bằng Docker Compose (Khuyến nghị khi Demo đầy đủ PostgreSQL + MySQL + MongoDB + RabbitMQ)
+### Cách 1: Chạy toàn bộ hệ thống bằng Docker Compose
 ```bash
 docker compose up --build -d
 ```
-- Web Portal: `http://localhost:3000`
+- FDeli Web Portal (mở bằng Chrome): `http://localhost:3000`
 - API Gateway: `http://localhost:8080`
-- RabbitMQ Management UI: `http://localhost:15672` (`spx_user` / `spx_pass_2026`)
+- RabbitMQ Management UI: `http://localhost:15672` (`fdeli_user` / `fdeli_pass_2026`)
 
-### Cách 2: Chạy trực tiếp trên máy cục bộ Windows không cần Docker (`local` profile)
+### Cách 2: Chạy trực tiếp trên Windows không cần Docker (`local` mode)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\start-local.ps1 -ResetData
 node .\scripts\e2e-test.mjs
 powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
 ```
 
-### Cách 3: Mở Android Native App (Kotlin)
+### Cách 3: Mở FDeli Android App trên Android Studio
 1. Mở **Android Studio** -> chọn **Open** thư mục `clients/android-app`.
-2. Mặc định ứng dụng kết nối vào `http://10.0.2.2:8080/` (Emulator trỏ về `localhost:8080` trên máy host), hoặc đổi IP LAN ngay tại màn hình Đăng nhập.
+2. Mặc định ứng dụng kết nối vào `http://10.0.2.2:8080/` (Android Emulator trỏ về `localhost:8080` trên máy host), hoặc nhấn biểu tượng **Cài đặt (⚙️)** ở góc phải trên cùng để đổi IP LAN khi chạy trên điện thoại thật.
 
 ---
 
-## 5. Tài liệu Chi tiết
-- Báo cáo bàn giao & Hướng dẫn ngữ cảnh cho AI Agent: [AGENTS.md](./AGENTS.md)
-- Kiến trúc SOA, DDD, SAGA & CQRS: [ARCHITECTURE_SOA.md](./docs/ARCHITECTURE_SOA.md)
+## 5. Tài liệu Kỹ thuật Chi tiết
+- Kiến trúc hệ thống, DDD, SAGA, CQRS & Mô hình AI ETA: [ARCHITECTURE_SOA.md](./docs/ARCHITECTURE_SOA.md)
 - Đặc tả API Contract & RBAC: [API_CONTRACT.md](./docs/API_CONTRACT.md)
-- Kịch bản Demo & Kết quả Kiểm thử 12 Test Cases: [DEMO_AND_TEST_REPORT.md](./docs/DEMO_AND_TEST_REPORT.md)
+- Kịch bản Trình diễn Demo & Kết quả Kiểm thử 14 Test Cases: [DEMO_AND_TEST_REPORT.md](./docs/DEMO_AND_TEST_REPORT.md)

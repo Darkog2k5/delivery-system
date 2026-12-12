@@ -98,6 +98,15 @@ public class Order {
     @Column(name = "receiver_signature", length = 120)
     private String receiverSignature;
 
+    @Column(name = "estimated_delivery_from", length = 32)
+    private String estimatedDeliveryFrom;
+
+    @Column(name = "estimated_delivery_to", length = 32)
+    private String estimatedDeliveryTo;
+
+    @Column(name = "route_type", length = 32)
+    private String routeType;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -176,6 +185,12 @@ public class Order {
     public void setProofImageUrl(String proofImageUrl) { this.proofImageUrl = proofImageUrl; }
     public String getReceiverSignature() { return receiverSignature; }
     public void setReceiverSignature(String receiverSignature) { this.receiverSignature = receiverSignature; }
+    public String getEstimatedDeliveryFrom() { return estimatedDeliveryFrom; }
+    public void setEstimatedDeliveryFrom(String estimatedDeliveryFrom) { this.estimatedDeliveryFrom = estimatedDeliveryFrom; }
+    public String getEstimatedDeliveryTo() { return estimatedDeliveryTo; }
+    public void setEstimatedDeliveryTo(String estimatedDeliveryTo) { this.estimatedDeliveryTo = estimatedDeliveryTo; }
+    public String getRouteType() { return routeType; }
+    public void setRouteType(String routeType) { this.routeType = routeType; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

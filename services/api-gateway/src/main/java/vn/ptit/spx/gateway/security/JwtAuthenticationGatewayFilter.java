@@ -136,6 +136,9 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
         if (HttpMethod.POST.equals(method) && "/api/orders/calculate-fee".equals(path)) {
             return true;
         }
+        if (path.startsWith("/api/eta/")) {
+            return HttpMethod.GET.equals(method) || (HttpMethod.POST.equals(method) && "/api/eta/predict".equals(path));
+        }
         return false;
     }
 

@@ -1,42 +1,53 @@
 package vn.ptit.spx.android.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
+import vn.ptit.spx.android.data.PublicTrackingSummary
 import vn.ptit.spx.android.data.SpxApiService
 import vn.ptit.spx.android.data.TrackingReadModel
 
-private val SpxOrange = Color(0xFFEE4D2D)
+private val FDeliOrange = Color(0xFFEE4D2D)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PublicTrackingScreen(
     api: SpxApiService,
-    onNavigateToShipperLogin: () -> Unit
+    initialCode: String? = null
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var trackingCode by remember { mutableStateOf("SPX20260501089") }
+    var trackingCode by remember(initialCode) { mutableStateOf(initialCode ?: "FDL20260501089") }
     var trackingResult by remember { mutableStateOf<TrackingReadModel?>(null) }
+    var recentOrders by remember { mutableStateOf<List<PublicTrackingSummary>>(emptyList()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
 
     fun doLookup(code: String) {
         val cleaned = code.trim().uppercase()
         if (cleaned.isEmpty()) return
+        trackingCode = cleaned
         scope.launch {
             loading = true
             errorMsg = null
@@ -46,107 +57,148 @@ fun PublicTrackingScreen(
                     trackingResult = res.body()!!.data
                 } else {
                     trackingResult = null
-                    errorMsg = "Không tìm thấy vận đơn '$cleaned' (Mã ${res.code()})"
+                    errorMsg = "Không tìm thấy vận đơn '$cleaned' (Mã HTTP ${res.code()})"
                 }
             } catch (e: Exception) {
                 trackingResult = null
-                errorMsg = "Lỗi kết nối Gateway: ${e.localizedMessage}"
+                errorMsg = "Lỗi kết nối API Gateway: ${e.localizedMessage}"
             } finally {
                 loading = false
             }
         }
     }
 
-    LaunchedEffect(Unit) {
-        doLookup(trackingCode)
+    LaunchedEffect(initialCode) {
+        doLookup(initialCode ?: trackingCode)
+        try {
+            val recentRes = api.getRecentPublicTracking()
+            if (recentRes.isSuccessful) {
+                recentOrders = recentRes.body()?.data ?: emptyList()
+            }
+        } catch (_: Exception) {
+        }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("SPX Tra Cứu Công Khai (UC11)", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF0F172A),
-                    titleContentColor = Color.White
-                ),
-                actions = {
-                    TextButton(onClick = onNavigateToShipperLogin) {
-                        Icon(Icons.Default.LocalShipping, contentDescription = null, tint = SpxOrange)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tài xế", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .background(Color(0xFFF8FAFC))
-                .padding(16.dp)
-        ) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "Không cần đăng nhập · Nhập mã vận đơn SPX",
-                        fontSize = 12.sp,
+                        "Tra cứu hành trình & ngày giao dự kiến FDeli",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = Color(0xFF0F172A)
+                    )
+                    Text(
+                        "Không cần đăng nhập · Hỗ trợ tra cứu toàn quốc Bắc - Trung - Nam",
+                        fontSize = 11.sp,
                         color = Color(0xFF64748B)
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
                         value = trackingCode,
                         onValueChange = { trackingCode = it },
-                        label = { Text("Mã vận đơn (VD: SPX20260501089)") },
+                        label = { Text("Mã vận đơn FDeli (VD: FDL20260501089)") },
                         singleLine = true,
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                try {
+                                    GmsBarcodeScanning.getClient(context).startScan()
+                                        .addOnSuccessListener { bc ->
+                                            bc.rawValue?.let { raw ->
+                                                val extracted = if (raw.contains("code=")) {
+                                                    raw.substringAfter("code=").substringBefore("&")
+                                                } else raw
+                                                doLookup(extracted)
+                                            }
+                                        }
+                                } catch (_: Exception) {
+                                }
+                            }) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "Quét mã")
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { doLookup(trackingCode) },
-                            enabled = !loading,
-                            colors = ButtonDefaults.buttonColors(containerColor = SpxOrange),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Search, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (loading) "Đang tải..." else "Tra cứu ngay")
-                        }
-                        OutlinedButton(onClick = {
-                            trackingCode = "SPX999"
-                            doLookup("SPX999")
-                        }) {
-                            Text("Thử SPX999")
+                    Button(
+                        onClick = { doLookup(trackingCode) },
+                        enabled = !loading,
+                        colors = ButtonDefaults.buttonColors(containerColor = FDeliOrange),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (loading) "Đang tra cứu..." else "Tra cứu vận đơn")
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "FDL20260501089",
+                            "FDL20260501010",
+                            "FDL20260501011",
+                            "FDL20260501001",
+                            "FDL999"
+                        ).forEach { sample ->
+                            AssistChip(
+                                onClick = { doLookup(sample) },
+                                label = {
+                                    Text(
+                                        sample,
+                                        fontSize = 11.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            )
                         }
                     }
                 }
             }
+        }
 
-            Spacer(Modifier.height(12.dp))
-
-            errorMsg?.let { msg ->
+        errorMsg?.let { msg ->
+            item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1F2)),
-                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFFFECDD3)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = msg,
+                        msg,
                         color = Color(0xFFBE123C),
                         fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
                         modifier = Modifier.padding(14.dp)
                     )
                 }
             }
+        }
 
-            trackingResult?.let { model ->
+        trackingResult?.let { data ->
+            val etaRange = WaybillUiHelper.formatEtaRange(
+                data.estimatedDeliveryFrom,
+                data.estimatedDeliveryTo
+            )
+            val currentIdx = WaybillUiHelper.statusStepIndex(data.currentStatus)
+
+            item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
                     shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -156,67 +208,212 @@ fun PublicTrackingScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                model.trackingCode,
-                                fontWeight = FontWeight.ExtraBold,
+                                data.trackingCode,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
                                 fontSize = 18.sp
                             )
-                            AssistChip(
-                                onClick = {},
-                                label = {
+                            Surface(
+                                color = Color(0xFFFFF3EF),
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Text(
+                                    WaybillUiHelper.statusLabel(data.currentStatus),
+                                    color = FDeliOrange,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        if (etaRange != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Surface(
+                                color = Color(0xFFECFDF5),
+                                border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Schedule,
+                                            contentDescription = null,
+                                            tint = Color(0xFF059669),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            "Dự kiến giao: $etaRange",
+                                            color = Color(0xFF065F46),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    if (!data.routeType.isNullOrBlank()) {
+                                        Text(
+                                            WaybillUiHelper.routeTypeLabel(data.routeType),
+                                            color = Color(0xFF047857),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            WaybillUiHelper.STATUS_STEPS.forEachIndexed { idx, (_, label) ->
+                                val active = data.currentStatus != "FAILED" && idx <= currentIdx
+                                Surface(
+                                    color = if (active) Color(0xFFFFF3EF) else Color(0xFFF1F5F9),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
                                     Text(
-                                        WaybillUiHelper.statusLabel(model.currentStatus),
-                                        fontWeight = FontWeight.Bold
+                                        label,
+                                        color = if (active) FDeliOrange else Color(0xFF94A3B8),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                                     )
                                 }
-                            )
+                            }
                         }
+
+                        Spacer(Modifier.height(10.dp))
                         Text(
-                            "${model.senderDistrict} → ${model.receiverDistrict} · ${model.itemName}",
-                            fontSize = 13.sp,
+                            "${data.senderDistrict} → ${data.receiverDistrict}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            "Gửi: ${data.senderName} · Nhận: ${data.receiverName}",
+                            fontSize = 12.sp,
                             color = Color(0xFF475569)
                         )
                         Text(
-                            "COD: ${WaybillUiHelper.formatVnd(model.codAmount)} · Hub: ${model.hubCode}",
+                            "Kiện hàng: ${data.itemName} · Hub: ${data.hubCode}",
+                            fontSize = 12.sp,
+                            color = Color(0xFF475569)
+                        )
+                        data.assignedShipperName?.let {
+                            Text(
+                                "Tài xế: $it (${data.assignedShipperCode})",
+                                fontSize = 12.sp,
+                                color = Color(0xFF334155),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            "Phí VC: ${WaybillUiHelper.formatVnd(data.shippingFee)} · COD: ${WaybillUiHelper.formatVnd(data.codAmount)}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = SpxOrange
+                            color = FDeliOrange
                         )
-                        if (!model.failReason.isNullOrBlank()) {
+                        data.failReason?.let {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Lý do thất bại: ${model.failReason}",
+                                "Lý do giao thất bại (${data.deliveryAttempts}/3): $it",
                                 fontSize = 12.sp,
-                                color = Color(0xFFBE123C)
+                                color = Color(0xFFBE123C),
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
+            }
 
-                Spacer(Modifier.height(12.dp))
-                Text("Lịch sử hành trình (${model.timeline.size})", fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
+            item {
+                Text(
+                    "Nhật ký hành trình (${data.timeline.size} mốc)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color(0xFF0F172A)
+                )
+            }
 
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(model.timeline) { evt ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+            items(data.timeline) { evt ->
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(evt.title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(evt.description, fontSize = 12.sp, color = Color(0xFF475569))
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${evt.location} · Tác nhân: ${evt.actorCode} · ${evt.occurredAt}",
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (recentOrders.isNotEmpty()) {
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Vận đơn mẫu gần đây trên hệ thống FDeli",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = Color(0xFF0F172A)
+                )
+            }
+            items(recentOrders.take(6)) { item ->
+                val eta = WaybillUiHelper.formatEtaRange(item.estimatedDeliveryFrom, item.estimatedDeliveryTo)
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { doLookup(item.trackingCode) }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                item.trackingCode,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                "${item.senderDistrict} → ${item.receiverDistrict}",
+                                fontSize = 11.sp,
+                                color = Color(0xFF64748B)
+                            )
+                            if (eta != null) {
                                 Text(
-                                    "${evt.title} (${evt.status})",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
-                                )
-                                Text(evt.description, fontSize = 12.sp, color = Color(0xFF334155))
-                                Text(
-                                    "${evt.location} · ${evt.occurredAt}",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF64748B)
+                                    "Dự kiến: $eta",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF047857),
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
+                        Text(
+                            WaybillUiHelper.statusLabel(item.currentStatus),
+                            color = FDeliOrange,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }

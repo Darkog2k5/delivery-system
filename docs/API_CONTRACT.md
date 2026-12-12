@@ -1,6 +1,6 @@
 # Đặc Tả Hợp Đồng Giao Tiếp API (`API_CONTRACT.md`)
 
-Mọi yêu cầu từ **Web Portal (`:3000`)** và **Android App** đều đi qua cửa ngõ duy nhất **API Gateway (`http://localhost:8080`)**.
+Mọi yêu cầu từ **FDeli Web Portal (`:3000`)** và **FDeli Android App** đều đi qua cửa ngõ duy nhất **API Gateway (`http://localhost:8080`)**.
 
 ---
 
@@ -35,6 +35,7 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 | `/api/auth/register`, `/api/auth/login` | `POST` | Public (Không cần Token) | — |
 | `/api/tracking/**` | `GET` | Public (Không cần Token - `UC11`) | — |
 | `/api/orders/locations`, `/api/orders/calculate-fee` | `GET`, `POST` | Public | — |
+| `/api/eta/health`, `/api/eta/locations`, `/api/eta/metrics`, `/api/eta/predict` | `GET`, `POST` | Public | — |
 | `/api/orders`, `/api/orders/my`, `/api/orders/{code}/label` | `POST`, `GET` | `ROLE_CUSTOMER`, `ROLE_ADMIN` | `401` / `403` |
 | `/api/orders` (danh sách toàn hệ thống) | `GET` | `ROLE_ADMIN` | `403 ERR_FORBIDDEN` |
 | `/api/dispatch/assign`, `/api/dispatch/dashboard/**`, `/api/dispatch/shippers`, `/api/dispatch/hubs` | `POST`, `GET` | `ROLE_ADMIN` | `403 ERR_FORBIDDEN` |
@@ -52,15 +53,15 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 - `GET /api/users/shippers` — Danh sách tài xế Shipper (`ROLE_ADMIN`).
 
 ### Miền 1B — Order & Waybill Service (`:8082`)
-- `GET /api/orders/locations` — Danh mục 10 Quận/Huyện kèm tọa độ `(lat, lng)` và `hubCode`.
-- `POST /api/orders/calculate-fee` — Tính khoảng cách Haversine, khối lượng quy đổi `(L*W*H)/5` và tổng cước (`UC08`).
-- `POST /api/orders` — Tạo vận đơn mới mã `SPX...`, trạng thái `CREATED`, bắn sự kiện `order.created` (`UC06`).
+- `GET /api/orders/locations` — Danh mục 28 khu vực Quận/Huyện & Tỉnh/Thành phố toàn quốc kèm `province`, `region` (`BAC | TRUNG | NAM`), tọa độ `(lat, lng)` và `hubCode`.
+- `POST /api/orders/calculate-fee` — Tính khoảng cách Haversine, phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước (`UC08`).
+- `POST /api/orders` — Tạo vận đơn mới mã `FDL...`, tích hợp khoảng ngày giao dự kiến (`estimatedDeliveryFrom`, `estimatedDeliveryTo`, `routeType`), trạng thái `CREATED`, phát sự kiện `order.created` (`UC06`).
 - `GET /api/orders/my` — Danh sách vận đơn của Shop đang đăng nhập.
-- `GET /api/orders/{trackingCode}/label` — Dữ liệu tem nhiệt khổ A6 (`100x150 mm`) chuẩn `CODE128` + QR link tra cứu (`UC09`).
+- `GET /api/orders/{trackingCode}/label` — Dữ liệu tem nhiệt khổ A6 (`100x150 mm`) chuẩn `CODE128` + QR link tra cứu + mốc ngày giao dự kiến (`UC09`).
 - `PATCH /api/orders/{trackingCode}/status` — Cập nhật trạng thái có kiểm tra State Machine (chặn nhảy cóc với `400 Bad Request`).
 
 ### Miền 2 — Dispatch & Operations Service (`:8083`)
-- `GET /api/dispatch/dashboard?status=&hubCode=&search=` — Master Dashboard tổng hợp KPI, đơn hàng, Shipper, Hub (`UC26`).
+- `GET /api/dispatch/dashboard?status=&hubCode=&search=` — Master Dashboard tổng hợp KPI, đơn hàng kèm ETA, Shipper và 8 Hub toàn quốc (`UC26`).
 - `POST /api/dispatch/assign` — Gán đơn cho Shipper (`CREATED -> WAITING_FOR_PICKUP`) và phát sự kiện `dispatch.status.updated`.
 - `GET /api/dispatch/shipper/profile` — Thông tin & trạng thái hoạt động Shipper (`UC16`).
 - `PATCH /api/dispatch/shipper/status` — Bật/Tắt Online/Offline (`{ "isOnline": true/false }`).
@@ -72,6 +73,11 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 - `PATCH /api/dispatch/orders/{code}/status` — Chuyển trạng thái qua State Machine kiểm tra chặt chẽ (`TC-12`).
 
 ### Miền 3 — Tracking & Notification Service (`:8084`)
-- `GET /api/tracking/{trackingCode}` — Tra cứu công khai từ CQRS Read Model (`200 OK` hoặc `404 Not Found` với `ERR_TRACKING_NOT_FOUND` - `UC11`).
-- `GET /api/tracking/recent/public` — Danh sách tóm tắt các vận đơn gần đây.
+- `GET /api/tracking/{trackingCode}` — Tra cứu công khai từ CQRS Read Model trả kèm khoảng ngày giao dự kiến (`200 OK` hoặc `404 Not Found` với `ERR_TRACKING_NOT_FOUND` - `UC11`).
+- `GET /api/tracking/recent/public` — Danh sách tóm tắt các vận đơn gần đây trên hệ thống.
 - `GET /api/notifications/my` — Danh sách thông báo biến động trạng thái của người dùng (`UC15`).
+
+### Miền 4 — AI ETA Prediction Service (`:8085`)
+- `GET /api/eta/health` — Kiểm tra trạng thái hoạt động của dịch vụ và mô hình Quantile GBM.
+- `POST /api/eta/predict` — Dự báo khoảng thời gian giao hàng dự kiến (`minHours`, `medianHours`, `maxHours`, `estimatedDeliveryFrom`, `estimatedDeliveryTo`, `displayRange`, `routeType`, `explanationFactors`) cho cặp địa điểm bất kỳ trên toàn quốc.
+- `GET /api/eta/metrics` — Truy xuất thông tin giải thuật, trích dẫn lý thuyết gốc, thống kê tập dữ liệu 10.000 mẫu và bộ chỉ số đánh giá (`maeHours`, `rmseHours`, `r2Score`, `pinballLoss10/50/90`, `intervalCoverageRate`, `dayWindowCoverageRate`, `featureImportance`).

@@ -12,9 +12,11 @@ class WaybillUiHelperTest {
     }
 
     @Test
-    fun mapsWaybillStatusToVietnamese() {
+    fun mapsWaybillStatusAndEtaDatesToVietnamese() {
         assertEquals("Chờ lấy hàng", WaybillUiHelper.statusLabel("WAITING_FOR_PICKUP"))
         assertEquals("Giao thành công", WaybillUiHelper.statusLabel("DELIVERED"))
         assertEquals("Giao thất bại", WaybillUiHelper.statusLabel("FAILED"))
+        assertEquals("Liên miền Bắc - Nam", WaybillUiHelper.routeTypeLabel("CROSS_COUNTRY"))
+        assertEquals("13/12/2026 - 15/12/2026", WaybillUiHelper.formatEtaRange("2026-12-13", "2026-12-15"))
     }
 }

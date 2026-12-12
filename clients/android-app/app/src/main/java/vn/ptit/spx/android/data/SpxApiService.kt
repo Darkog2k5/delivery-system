@@ -17,13 +17,53 @@ interface SpxApiService {
     @POST("api/auth/register")
     suspend fun register(@Body body: RegisterRequest): Response<StandardApiResponse<AuthData>>
 
+    @GET("api/orders/locations")
+    suspend fun getLocations(): Response<StandardApiResponse<List<DistrictLocation>>>
+
+    @POST("api/orders/calculate-fee")
+    suspend fun calculateFee(@Body body: CalculateFeeRequest): Response<StandardApiResponse<FeeCalculationResult>>
+
+    @POST("api/eta/predict")
+    suspend fun predictEta(@Body body: EtaPredictRequest): Response<StandardApiResponse<EtaPredictionResult>>
+
+    @GET("api/eta/metrics")
+    suspend fun getEtaMetrics(): Response<StandardApiResponse<EtaMetricsData>>
+
+    @POST("api/orders")
+    suspend fun createOrder(@Body body: CreateOrderRequest): Response<StandardApiResponse<OrderItem>>
+
+    @GET("api/orders/my")
+    suspend fun getMyOrders(): Response<StandardApiResponse<List<OrderItem>>>
+
+    @GET("api/orders/{trackingCode}/label")
+    suspend fun getOrderLabel(
+        @Path("trackingCode") trackingCode: String
+    ): Response<StandardApiResponse<OrderLabel>>
+
     @GET("api/tracking/{trackingCode}")
     suspend fun trackOrderPublic(
         @Path("trackingCode") trackingCode: String
     ): Response<StandardApiResponse<TrackingReadModel>>
 
+    @GET("api/tracking/recent/public")
+    suspend fun getRecentPublicTracking(): Response<StandardApiResponse<List<PublicTrackingSummary>>>
+
+    @GET("api/dispatch/dashboard")
+    suspend fun getDispatchDashboard(
+        @Query("status") status: String? = null,
+        @Query("hubCode") hubCode: String? = null,
+        @Query("search") search: String? = null
+    ): Response<StandardApiResponse<DispatchDashboardData>>
+
+    @POST("api/dispatch/assign")
+    suspend fun assignShipper(
+        @Body body: AssignShipperBody
+    ): Response<StandardApiResponse<DispatchOrder>>
+
     @GET("api/dispatch/shipper/profile")
-    suspend fun getShipperProfile(): Response<StandardApiResponse<ShipperProfile>>
+    suspend fun getShipperProfile(
+        @Query("shipperCode") shipperCode: String? = null
+    ): Response<StandardApiResponse<ShipperProfile>>
 
     @PATCH("api/dispatch/shipper/status")
     suspend fun updateShipperStatus(
@@ -32,7 +72,8 @@ interface SpxApiService {
 
     @GET("api/dispatch/shipper/orders")
     suspend fun getShipperOrders(
-        @Query("tab") tab: String? = null
+        @Query("tab") tab: String? = null,
+        @Query("shipperCode") shipperCode: String? = null
     ): Response<StandardApiResponse<List<DispatchOrder>>>
 
     @POST("api/dispatch/orders/{trackingCode}/pickup")
@@ -63,7 +104,7 @@ interface SpxApiService {
 object RetrofitFactory {
     fun create(baseUrl: String, sessionManager: SessionManager): SpxApiService {
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = HttpLoggingInterceptor.Level.BASIC
         }
         val client = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

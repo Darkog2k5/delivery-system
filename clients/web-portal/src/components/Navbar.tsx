@@ -21,7 +21,7 @@ export function Navbar() {
   };
 
   const navLinkClass = (path: string) => {
-    const active = location.pathname === path;
+    const active = location.pathname === path || (path === '/' && location.pathname === '/track');
     return `inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition ${
       active
         ? 'bg-spx-light text-spx-orange'
@@ -38,38 +38,38 @@ export function Navbar() {
               <Package className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-base font-bold tracking-tight text-slate-900">
-                SPX Express <span className="text-spx-orange">Clone</span>
+              <div className="text-base font-black tracking-tight text-slate-900">
+                F<span className="text-spx-orange">Deli</span>
               </div>
               <div className="text-[11px] font-medium text-slate-500">
-                Microservices Logistics Platform
+                Smart Nationwide Logistics
               </div>
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-1">
+          <nav className="hidden md:flex items-center gap-1">
             <Link to="/" className={navLinkClass('/')}>
               <Search className="h-4 w-4" />
-              Tra cứu công khai (UC11)
+              Tra cứu vận đơn
             </Link>
 
             {(!user || user.role === 'ROLE_CUSTOMER' || user.role === 'ROLE_ADMIN') && (
               <Link to="/shop" className={navLinkClass('/shop')}>
                 <Store className="h-4 w-4" />
-                Cổng Shop (UC06–09)
+                Gửi hàng / Shop
               </Link>
             )}
 
             {(!user || user.role === 'ROLE_ADMIN') && (
               <Link to="/admin" className={navLinkClass('/admin')}>
                 <LayoutDashboard className="h-4 w-4" />
-                Điều phối Admin (UC26)
+                Điều phối Admin
               </Link>
             )}
 
             <Link to="/shipper" className={navLinkClass('/shipper')}>
               <Truck className="h-4 w-4" />
-              Shipper Mobile (UC16–21)
+              Tài xế Shipper
             </Link>
           </nav>
         </div>
@@ -103,6 +103,26 @@ export function Navbar() {
             </Link>
           )}
         </div>
+      </div>
+
+      {/* Mobile navigation strip */}
+      <div className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2">
+        <Link to="/" className={navLinkClass('/')}>
+          <Search className="h-3.5 w-3.5" />
+          Tra cứu
+        </Link>
+        <Link to="/shop" className={navLinkClass('/shop')}>
+          <Store className="h-3.5 w-3.5" />
+          Gửi hàng
+        </Link>
+        <Link to="/admin" className={navLinkClass('/admin')}>
+          <LayoutDashboard className="h-3.5 w-3.5" />
+          Điều phối
+        </Link>
+        <Link to="/shipper" className={navLinkClass('/shipper')}>
+          <Truck className="h-3.5 w-3.5" />
+          Tài xế
+        </Link>
       </div>
     </header>
   );

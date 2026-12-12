@@ -23,6 +23,12 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedOrders();
   }
 
+  private isoPlusDays(days: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
   private async seedHubs() {
     const hubs: Partial<HubEntity>[] = [
       {
@@ -57,6 +63,38 @@ export class SeedService implements OnApplicationBootstrap {
         lat: 10.8106,
         lng: 106.7091,
       },
+      {
+        hubCode: 'HUB-HN',
+        hubName: 'Trung tâm Khai thác Miền Bắc - Hà Nội',
+        district: 'Hoàn Kiếm - Hà Nội',
+        address: '75 Đinh Tiên Hoàng, Hoàn Kiếm, Hà Nội',
+        lat: 21.0285,
+        lng: 105.8542,
+      },
+      {
+        hubCode: 'HUB-HP',
+        hubName: 'Bưu cục Duyên hải Bắc Bộ - Hải Phòng',
+        district: 'Hồng Bàng - Hải Phòng',
+        address: '05 Nguyễn Tri Phương, Hồng Bàng, Hải Phòng',
+        lat: 20.8561,
+        lng: 106.6822,
+      },
+      {
+        hubCode: 'HUB-DN',
+        hubName: 'Trung tâm Khai thác Miền Trung - Đà Nẵng',
+        district: 'Hải Châu - Đà Nẵng',
+        address: '271 Nguyễn Văn Linh, Hải Châu, Đà Nẵng',
+        lat: 16.0544,
+        lng: 108.2022,
+      },
+      {
+        hubCode: 'HUB-CT',
+        hubName: 'Trung tâm Khai thác ĐBSCL - Cần Thơ',
+        district: 'Ninh Kiều - Cần Thơ',
+        address: '02 Hòa Bình, Ninh Kiều, Cần Thơ',
+        lat: 10.0452,
+        lng: 105.7469,
+      },
     ];
 
     for (const h of hubs) {
@@ -86,7 +124,7 @@ export class SeedService implements OnApplicationBootstrap {
         hubCode: 'HUB-TD',
         vehiclePlate: '59X2-662.18',
         isOnline: true,
-        activeOrdersCount: 2,
+        activeOrdersCount: 3,
         codHolding: 0,
       },
       {
@@ -110,9 +148,16 @@ export class SeedService implements OnApplicationBootstrap {
   }
 
   private async seedOrders() {
+    const intraFrom = this.isoPlusDays(1);
+    const intraTo = this.isoPlusDays(2);
+    const adjFrom = this.isoPlusDays(2);
+    const adjTo = this.isoPlusDays(4);
+    const crossFrom = this.isoPlusDays(3);
+    const crossTo = this.isoPlusDays(5);
+
     const orders: Partial<DispatchOrderEntity>[] = [
       {
-        trackingCode: 'SPX20260501089',
+        trackingCode: 'FDL20260501089',
         customerCode: 'SHOP_01',
         senderName: 'Shop Thời Trang Sài Gòn',
         senderPhone: '0988000001',
@@ -130,9 +175,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: 'Nguyễn Văn Tài',
         orderStatus: WAYBILL_STATUS.IN_TRANSIT,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501001',
+        trackingCode: 'FDL20260501001',
         customerCode: 'SHOP_01',
         senderName: 'Shop Thời Trang Sài Gòn',
         senderPhone: '0988000001',
@@ -150,9 +198,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: null,
         orderStatus: WAYBILL_STATUS.CREATED,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501002',
+        trackingCode: 'FDL20260501002',
         customerCode: 'SHOP_02',
         senderName: 'Cửa Hàng Điện Tử Minh Anh',
         senderPhone: '0988000002',
@@ -170,9 +221,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: null,
         orderStatus: WAYBILL_STATUS.CREATED,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501003',
+        trackingCode: 'FDL20260501003',
         customerCode: 'SHOP_01',
         senderName: 'Shop Thời Trang Sài Gòn',
         senderPhone: '0988000001',
@@ -190,9 +244,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: 'Nguyễn Văn Tài',
         orderStatus: WAYBILL_STATUS.WAITING_FOR_PICKUP,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501004',
+        trackingCode: 'FDL20260501004',
         customerCode: 'SHOP_03',
         senderName: 'Mỹ Phẩm Lan Chi',
         senderPhone: '0988000003',
@@ -210,9 +267,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: 'Nguyễn Văn Tài',
         orderStatus: WAYBILL_STATUS.WAITING_FOR_PICKUP,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501005',
+        trackingCode: 'FDL20260501005',
         customerCode: 'SHOP_02',
         senderName: 'Cửa Hàng Điện Tử Minh Anh',
         senderPhone: '0988000002',
@@ -230,9 +290,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: 'Trần Minh Tuấn',
         orderStatus: WAYBILL_STATUS.PICKED_UP,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501006',
+        trackingCode: 'FDL20260501006',
         customerCode: 'SHOP_04',
         senderName: 'Gia Dụng Phú Quý',
         senderPhone: '0988000004',
@@ -250,9 +313,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: 'Nguyễn Văn Tài',
         orderStatus: WAYBILL_STATUS.OUT_FOR_DELIVERY,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501007',
+        trackingCode: 'FDL20260501007',
         customerCode: 'SHOP_05',
         senderName: 'Nhà Sách Tri Thức',
         senderPhone: '0988000005',
@@ -270,9 +336,12 @@ export class SeedService implements OnApplicationBootstrap {
         assignedShipperName: 'Nguyễn Văn Tài',
         orderStatus: WAYBILL_STATUS.OUT_FOR_DELIVERY,
         deliveryAttempts: 0,
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501008',
+        trackingCode: 'FDL20260501008',
         customerCode: 'SHOP_01',
         senderName: 'Shop Thời Trang Sài Gòn',
         senderPhone: '0988000001',
@@ -292,9 +361,12 @@ export class SeedService implements OnApplicationBootstrap {
         deliveryAttempts: 1,
         codCollected: true,
         receiverSignature: 'Bùi Thanh Tùng',
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
       },
       {
-        trackingCode: 'SPX20260501009',
+        trackingCode: 'FDL20260501009',
         customerCode: 'SHOP_03',
         senderName: 'Mỹ Phẩm Lan Chi',
         senderPhone: '0988000003',
@@ -313,6 +385,55 @@ export class SeedService implements OnApplicationBootstrap {
         orderStatus: WAYBILL_STATUS.FAILED,
         deliveryAttempts: 1,
         failReason: 'Khách hẹn giao lại vào ngày mai',
+        estimatedDeliveryFrom: intraFrom,
+        estimatedDeliveryTo: intraTo,
+        routeType: 'INTRA_PROVINCE',
+      },
+      {
+        trackingCode: 'FDL20260501010',
+        customerCode: 'SHOP_02',
+        senderName: 'Cửa Hàng Điện Tử Minh Anh',
+        senderPhone: '0988000002',
+        senderAddress: '45 Cộng Hòa',
+        senderDistrict: 'Quận Tân Bình',
+        receiverName: 'Đỗ Hoàng Long',
+        receiverPhone: '0914111333',
+        receiverAddress: '36 Hàng Bài',
+        receiverDistrict: 'Hoàn Kiếm - Hà Nội',
+        itemName: 'Máy tính bảng Đồ họa Pro',
+        shippingFee: 102500,
+        codAmount: 3500000,
+        hubCode: 'HUB-HN',
+        assignedShipperCode: 'SHIPPER_02',
+        assignedShipperName: 'Trần Minh Tuấn',
+        orderStatus: WAYBILL_STATUS.IN_TRANSIT,
+        deliveryAttempts: 0,
+        estimatedDeliveryFrom: crossFrom,
+        estimatedDeliveryTo: crossTo,
+        routeType: 'CROSS_COUNTRY',
+      },
+      {
+        trackingCode: 'FDL20260501011',
+        customerCode: 'SHOP_04',
+        senderName: 'Gia Dụng Phú Quý',
+        senderPhone: '0988000004',
+        senderAddress: '210 Xô Viết Nghệ Tĩnh',
+        senderDistrict: 'Hải Châu - Đà Nẵng',
+        receiverName: 'Phan Thanh Thảo',
+        receiverPhone: '0915222444',
+        receiverAddress: '18 Đại lộ Hòa Bình',
+        receiverDistrict: 'Ninh Kiều - Cần Thơ',
+        itemName: 'Máy pha cà phê Espresso Mini',
+        shippingFee: 94000,
+        codAmount: 1850000,
+        hubCode: 'HUB-DN',
+        assignedShipperCode: null,
+        assignedShipperName: null,
+        orderStatus: WAYBILL_STATUS.CREATED,
+        deliveryAttempts: 0,
+        estimatedDeliveryFrom: adjFrom,
+        estimatedDeliveryTo: adjTo,
+        routeType: 'ADJACENT_REGION',
       },
     ];
 

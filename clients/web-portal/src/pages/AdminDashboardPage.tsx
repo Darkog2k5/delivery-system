@@ -8,16 +8,24 @@ import {
   Building2,
   AlertTriangle,
   ExternalLink,
+  BrainCircuit,
+  CalendarClock,
 } from 'lucide-react';
-import { ApiError, getStoredUser, spxApi } from '../services/api';
-import { DispatchDashboardData } from '../types/api';
-import { ORDER_STATUS_META, formatCurrency, formatDateTime } from '../utils/status';
+import { ApiError, getStoredUser, fdeliApi } from '../services/api';
+import { DispatchDashboardData, EtaMetricsData } from '../types/api';
+import {
+  ORDER_STATUS_META,
+  formatCurrency,
+  formatDateTime,
+  formatEtaRange,
+} from '../utils/status';
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const user = getStoredUser();
 
   const [dashboard, setDashboard] = useState<DispatchDashboardData | null>(null);
+  const [etaMetrics, setEtaMetrics] = useState<EtaMetricsData | null>(null);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [hubFilter, setHubFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -30,12 +38,16 @@ export function AdminDashboardPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await spxApi.getDispatchDashboard({
-        status: statusFilter,
-        hubCode: hubFilter,
-        search: searchTerm,
-      });
+      const [data, metrics] = await Promise.all([
+        fdeliApi.getDispatchDashboard({
+          status: statusFilter,
+          hubCode: hubFilter,
+          search: searchTerm,
+        }),
+        fdeliApi.getEtaMetrics().catch(() => null),
+      ]);
       setDashboard(data);
+      if (metrics) setEtaMetrics(metrics);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) navigate('/login');
@@ -62,9 +74,9 @@ export function AdminDashboardPage() {
     setErrorMsg(null);
     setToastMsg(null);
     try {
-      await spxApi.assignShipper(trackingCode, shipperCode);
+      await fdeliApi.assignShipper(trackingCode, shipperCode);
       setToastMsg(
-        `Đã gán vận đơn ${trackingCode} cho ${shipperCode} và phát sự kiện RabbitMQ sang Tracking Service!`,
+        `Đã gán vận đơn ${trackingCode} cho ${shipperCode} và đồng bộ sự kiện sang Tracking Service!`,
       );
       await loadDashboard();
     } catch (err) {
@@ -78,10 +90,10 @@ export function AdminDashboardPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
             <LayoutDashboard className="h-6 w-6 text-spx-orange" />
-            Master Dashboard Điều Phối Toàn Hệ Thống (UC26)
+            FDeli Master Dashboard Điều Phối Toàn Hệ Thống
           </h1>
           <p className="text-sm text-slate-500">
-            Miền 2: Dispatch &amp; Operations Service (NestJS + MySQL + RabbitMQ · Cổng 8083)
+            Giám sát mạng lưới Hub toàn quốc · Điều phối tài xế · Đánh giá mô hình AI dự báo ETA
           </p>
         </div>
         <button
@@ -141,14 +153,102 @@ export function AdminDashboardPage() {
             </div>
           </div>
 
+          {/* AI ETA Model Evaluation & Feature Importance Panel */}
+          {etaMetrics && (
+            <div className="mt-6 rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                    <BrainCircuit className="h-5 w-5 text-emerald-600" />
+                    Mô Hình AI Dự Báo Thời Gian Giao Hàng ({etaMetrics.algorithm})
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Phạm vi: {etaMetrics.datasetSummary.scope} · Tập huấn luyện:{' '}
+                    {etaMetrics.datasetSummary.totalSamples.toLocaleString('vi-VN')} vận đơn (
+                    {etaMetrics.datasetSummary.locationsCount} điểm khai thác)
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-bold text-emerald-800">
+                    MAE: {etaMetrics.metrics.maeHours} giờ
+                  </span>
+                  <span className="rounded-lg bg-sky-50 border border-sky-200 px-3 py-1.5 font-bold text-sky-800">
+                    RMSE: {etaMetrics.metrics.rmseHours} giờ
+                  </span>
+                  <span className="rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-1.5 font-bold text-indigo-800">
+                    R²: {etaMetrics.metrics.r2Score}
+                  </span>
+                  <span className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 font-bold text-amber-800">
+                    Bao phủ khung ngày: {(etaMetrics.metrics.dayWindowCoverageRate * 100).toFixed(1)}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
+                <div className="lg:col-span-7 space-y-2">
+                  <div className="font-bold text-slate-700">
+                    Mức độ ảnh hưởng của đặc trưng (Feature Importance)
+                  </div>
+                  {etaMetrics.featureImportance.slice(0, 6).map((fi) => (
+                    <div key={fi.feature} className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-slate-700">{fi.label}</span>
+                        <span className="font-mono font-bold text-slate-900">
+                          {fi.percentage}%
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-emerald-500"
+                          style={{ width: `${Math.min(100, Math.max(3, fi.percentage))}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="lg:col-span-5 rounded-xl bg-slate-50 p-4 space-y-2.5">
+                  <div className="font-bold text-slate-800">
+                    Cơ sở lý thuyết &amp; Hàm mất mát Pinball Loss
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-white border border-slate-200 p-2">
+                      <div className="text-[10px] text-slate-400">Pinball q=0.10</div>
+                      <div className="font-mono font-bold text-slate-800">
+                        {etaMetrics.metrics.pinballLoss10}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-white border border-slate-200 p-2">
+                      <div className="text-[10px] text-slate-400">Pinball q=0.50</div>
+                      <div className="font-mono font-bold text-slate-800">
+                        {etaMetrics.metrics.pinballLoss50}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-white border border-slate-200 p-2">
+                      <div className="text-[10px] text-slate-400">Pinball q=0.90</div>
+                      <div className="font-mono font-bold text-slate-800">
+                        {etaMetrics.metrics.pinballLoss90}
+                      </div>
+                    </div>
+                  </div>
+                  <ul className="list-disc pl-4 space-y-1 text-[11px] text-slate-600">
+                    {etaMetrics.theoreticalFoundations.map((ref, idx) => (
+                      <li key={idx}>{ref}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Hubs & Shippers Status */}
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Building2 className="h-4 w-4 text-spx-orange" />
-                Mạng lưới Bưu cục / Hub Trung chuyển ({dashboard.hubs.length})
+                Mạng lưới Bưu cục / Hub Khai thác Toàn quốc ({dashboard.hubs.length})
               </h2>
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs max-h-56 overflow-y-auto">
                 {dashboard.hubs.map((h) => (
                   <div key={h.hubCode} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
                     <div className="font-bold text-slate-900">
@@ -234,7 +334,7 @@ export function AdminDashboardPage() {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && loadDashboard()}
-                    placeholder="Tìm mã vận đơn, tên khách..."
+                    placeholder="Tìm mã FDL..., tên khách..."
                     className="rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs w-64"
                   />
                 </div>
@@ -252,7 +352,7 @@ export function AdminDashboardPage() {
                 <thead>
                   <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
                     <th className="py-2.5 pr-3">Mã vận đơn</th>
-                    <th className="py-2.5 pr-3">Tuyến &amp; Kiện hàng</th>
+                    <th className="py-2.5 pr-3">Tuyến &amp; Dự kiến giao</th>
                     <th className="py-2.5 pr-3">COD</th>
                     <th className="py-2.5 pr-3">Trạng thái</th>
                     <th className="py-2.5 pr-3">Tài xế phụ trách</th>
@@ -266,6 +366,10 @@ export function AdminDashboardPage() {
                     const canAssign =
                       order.orderStatus === 'CREATED' ||
                       (order.orderStatus === 'FAILED' && order.deliveryAttempts < 3);
+                    const etaRange = formatEtaRange(
+                      order.estimatedDeliveryFrom,
+                      order.estimatedDeliveryTo,
+                    );
 
                     return (
                       <tr key={order.trackingCode} className="hover:bg-slate-50/70">
@@ -284,6 +388,12 @@ export function AdminDashboardPage() {
                           <div className="text-[11px] text-slate-500">
                             {order.receiverName} ({order.receiverPhone}) · {order.itemName}
                           </div>
+                          {etaRange && (
+                            <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                              <CalendarClock className="h-3 w-3" />
+                              Dự kiến: {etaRange}
+                            </div>
+                          )}
                           {order.failReason && (
                             <div className="mt-0.5 text-[11px] font-medium text-rose-600">
                               Lý do lỗi: {order.failReason}
@@ -348,9 +458,10 @@ export function AdminDashboardPage() {
                             )}
                             <Link
                               to={`/track?code=${order.trackingCode}`}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
                             >
                               <ExternalLink className="h-3 w-3" />
+                              Xem
                             </Link>
                           </div>
                         </td>

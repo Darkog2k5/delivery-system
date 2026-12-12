@@ -8,20 +8,23 @@ import {
   AlertCircle,
   Truck,
   XCircle,
+  CalendarClock,
 } from 'lucide-react';
-import { spxApi, ApiError } from '../services/api';
+import { fdeliApi, ApiError } from '../services/api';
 import { PublicTrackingSummary, TrackingReadModel } from '../types/api';
 import {
   ORDER_STATUS_META,
+  ROUTE_TYPE_LABELS,
   STATUS_STEPS,
   formatCurrency,
   formatDateTime,
+  formatEtaRange,
 } from '../utils/status';
 
 export function PublicTrackingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCode = searchParams.get('code') || '';
-  const [codeInput, setCodeInput] = useState(initialCode || 'SPX20260501089');
+  const [codeInput, setCodeInput] = useState(initialCode || 'FDL20260501089');
   const [tracking, setTracking] = useState<TrackingReadModel | null>(null);
   const [recentList, setRecentList] = useState<PublicTrackingSummary[]>([]);
   const [loading, setLoading] = useState(false);
@@ -33,14 +36,14 @@ export function PublicTrackingPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const data = await spxApi.trackOrderPublic(trimmed);
+      const data = await fdeliApi.trackOrderPublic(trimmed);
       setTracking(data);
     } catch (err) {
       setTracking(null);
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg('Không thể kết nối tới Tracking Service qua API Gateway');
+        setErrorMsg('Không thể kết nối tới FDeli Tracking Service qua API Gateway');
       }
     } finally {
       setLoading(false);
@@ -48,14 +51,14 @@ export function PublicTrackingPage() {
   };
 
   useEffect(() => {
-    spxApi
+    fdeliApi
       .getRecentPublicTracking()
       .then(setRecentList)
       .catch(() => setRecentList([]));
     if (initialCode) {
       performLookup(initialCode);
     } else {
-      performLookup('SPX20260501089');
+      performLookup('FDL20260501089');
     }
   }, [initialCode]);
 
@@ -84,18 +87,22 @@ export function PublicTrackingPage() {
     ? ORDER_STATUS_META[tracking.currentStatus] || ORDER_STATUS_META.CREATED
     : null;
 
+  const etaRange = tracking
+    ? formatEtaRange(tracking.estimatedDeliveryFrom, tracking.estimatedDeliveryTo)
+    : null;
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-6 sm:p-8 text-white shadow-lg">
         <div className="inline-flex items-center gap-2 rounded-full bg-spx-orange/20 px-3 py-1 text-xs font-semibold text-orange-300">
           <PackageCheck className="h-3.5 w-3.5" />
-          UC11 · Tra cứu hành trình vận đơn công khai (Không cần đăng nhập)
+          FDeli Smart Tracking · Tra cứu hành trình vận đơn toàn quốc
         </div>
         <h1 className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight">
-          Theo dõi hành trình kiện hàng SPX theo thời gian thực
+          Theo dõi hành trình &amp; thời gian giao hàng dự kiến FDeli
         </h1>
         <p className="mt-1.5 text-sm text-slate-300">
-          Dữ liệu được đồng bộ bất đồng bộ qua CQRS Read Model (Miền 3 - .NET 9 &amp; MongoDB).
+          Không cần đăng nhập · Đồng bộ thời gian thực cùng dự báo khoảng ngày giao toàn quốc.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 flex flex-col sm:flex-row gap-3">
@@ -105,7 +112,7 @@ export function PublicTrackingPage() {
               type="text"
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value)}
-              placeholder="Nhập mã vận đơn (VD: SPX20260501089 hoặc thử SPX999)..."
+              placeholder="Nhập mã vận đơn FDeli (VD: FDL20260501089, FDL20260501010 hoặc thử FDL999)..."
               className="w-full rounded-xl border border-slate-700 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-spx-orange focus:outline-none"
             />
           </div>
@@ -120,22 +127,27 @@ export function PublicTrackingPage() {
 
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
           <span className="text-slate-400">Mã tra cứu nhanh:</span>
-          {['SPX20260501089', 'SPX20260501001', 'SPX20260501006', 'SPX20260501009', 'SPX999'].map(
-            (sample) => (
-              <button
-                key={sample}
-                type="button"
-                onClick={() => handleQuickPick(sample)}
-                className={`rounded-lg px-2.5 py-1 font-mono font-semibold transition ${
-                  sample === 'SPX999'
-                    ? 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                    : 'bg-white/10 text-slate-100 hover:bg-white/20'
-                }`}
-              >
-                {sample}
-              </button>
-            ),
-          )}
+          {[
+            'FDL20260501089',
+            'FDL20260501010',
+            'FDL20260501011',
+            'FDL20260501001',
+            'FDL20260501009',
+            'FDL999',
+          ].map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => handleQuickPick(sample)}
+              className={`rounded-lg px-2.5 py-1 font-mono font-semibold transition ${
+                sample === 'FDL999'
+                  ? 'bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
+                  : 'bg-white/10 text-slate-100 hover:bg-white/20'
+              }`}
+            >
+              {sample}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -155,7 +167,7 @@ export function PublicTrackingPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
               <div>
                 <div className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                  Mã vận đơn
+                  Mã vận đơn FDeli
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-3">
                   <span className="font-mono text-2xl font-black text-slate-900">
@@ -182,6 +194,20 @@ export function PublicTrackingPage() {
                 )}
               </div>
             </div>
+
+            {etaRange && (
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-emerald-900">
+                  <CalendarClock className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>Thời gian giao hàng dự kiến: {etaRange}</span>
+                </div>
+                {tracking.routeType && (
+                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                    {ROUTE_TYPE_LABELS[tracking.routeType] || tracking.routeType}
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-6 gap-2">
               {STATUS_STEPS.map((step, idx) => {
@@ -294,11 +320,12 @@ export function PublicTrackingPage() {
       {recentList.length > 0 && (
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="text-sm font-bold text-slate-900">
-            Vận đơn mẫu gần đây trên hệ thống
+            Vận đơn mẫu gần đây trên hệ thống FDeli
           </h3>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
             {recentList.slice(0, 6).map((item) => {
               const meta = ORDER_STATUS_META[item.currentStatus] || ORDER_STATUS_META.CREATED;
+              const itemEta = formatEtaRange(item.estimatedDeliveryFrom, item.estimatedDeliveryTo);
               return (
                 <button
                   key={item.trackingCode}
@@ -309,9 +336,14 @@ export function PublicTrackingPage() {
                     <div className="font-mono text-xs font-bold text-slate-900">
                       {item.trackingCode}
                     </div>
-                    <div className="text-[11px] text-slate-500 truncate max-w-[160px]">
+                    <div className="text-[11px] text-slate-500 truncate max-w-[170px]">
                       {item.senderDistrict} → {item.receiverDistrict}
                     </div>
+                    {itemEta && (
+                      <div className="mt-0.5 text-[10px] font-semibold text-emerald-700">
+                        Dự kiến: {itemEta}
+                      </div>
+                    )}
                   </div>
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.colorClass}`}

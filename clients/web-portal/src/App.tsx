@@ -24,7 +24,7 @@ export function App() {
           </Routes>
         </main>
         <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500 no-print">
-          SPX-CLONE-2026 · PTIT Nhóm 24 · Kiến trúc Microservices 3 Miền (Gateway :8080 · Auth/Order :8081/:8082 · Dispatch :8083 · Tracking :8084)
+          FDeli Smart Logistics · Nền tảng Quản lý Vận đơn &amp; Điều phối Giao hàng Toàn quốc (Gateway :8080 · Auth/Order :8081/:8082 · Dispatch :8083 · Tracking :8084 · AI ETA :8085)
         </footer>
       </div>
     </BrowserRouter>

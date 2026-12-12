@@ -4,13 +4,12 @@ import org.springframework.http.HttpStatus;
 import vn.ptit.spx.orderservice.exception.ApiException;
 
 /**
- * Implements UC08 shipping fee calculation from Section 3.5.2:
+ * Implements nationwide shipping fee calculation:
  * - Haversine distance between pickup and delivery coordinates
  * - Volumetric weight (gram) = ceil((L * W * H) / 5)
  * - Chargeable weight = max(actualWeightGram, volumetricWeightGram)
- * - Fee = 15,000 VND (base <= 2km, <= 500g)
- *       + ceil(max(0, distanceKm - 2)) * 5,000 VND
- *       + ceil(max(0, chargeableWeightGram - 500) / 500.0) * 2,500 VND
+ * - Urban / Short-haul (<= 30 km): 15,000 VND + ceil(max(0, distanceKm - 2)) * 5,000 VND
+ * - Inter-provincial (> 30 km): tiered progressive linehaul brackets + weight surcharge
  */
 public final class ShippingFeeCalculator {
 
@@ -28,7 +27,9 @@ public final class ShippingFeeCalculator {
             long weightSurcharge,
             long shippingFee,
             String originHubCode,
-            String destinationHubCode
+            String destinationHubCode,
+            String routeType,
+            String routeTypeLabel
     ) {}
 
     private ShippingFeeCalculator() {}
@@ -66,12 +67,28 @@ public final class ShippingFeeCalculator {
         LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(receiverDistrict, "receiverDistrict");
 
         double distanceKm = LocationCatalog.haversineKm(origin.lat(), origin.lng(), dest.lat(), dest.lng());
+        String routeType = LocationCatalog.classifyRoute(origin, dest);
+        String routeTypeLabel = LocationCatalog.routeLabel(routeType);
+
         int volumetricWeightGram = (int) Math.ceil((l * w * h) / 5.0);
         int chargeableWeightGram = Math.max(resolvedWeightGram, volumetricWeightGram);
 
-        long distanceSurcharge = distanceKm > 2.0
-                ? (long) Math.ceil(distanceKm - 2.0) * DISTANCE_STEP_FEE
-                : 0L;
+        long distanceSurcharge;
+        if (distanceKm <= 2.0) {
+            distanceSurcharge = 0L;
+        } else if (distanceKm <= 30.0) {
+            // Exact urban formula preserving TC-04 (Quận 1 -> TP. Thủ Đức = 9.91km -> 40,000đ distance surcharge)
+            distanceSurcharge = (long) Math.ceil(distanceKm - 2.0) * DISTANCE_STEP_FEE;
+        } else if (distanceKm <= 300.0) {
+            // Intra-region / nearby province progressive bracket
+            long raw = 20_000L + Math.round((distanceKm - 30.0) * 100.0);
+            distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
+        } else {
+            // Long-haul adjacent-region & cross-country bracket (e.g. HCM <-> Ha Noi ~1143km)
+            long raw = 47_000L + Math.round((distanceKm - 300.0) * 35.0);
+            distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
+        }
+
         long weightSurcharge = chargeableWeightGram > 500
                 ? (long) Math.ceil((chargeableWeightGram - 500) / 500.0) * WEIGHT_STEP_FEE
                 : 0L;
@@ -87,7 +104,9 @@ public final class ShippingFeeCalculator {
                 weightSurcharge,
                 totalFee,
                 origin.hubCode(),
-                dest.hubCode()
+                dest.hubCode(),
+                routeType,
+                routeTypeLabel
         );
     }
 }

@@ -26,6 +26,8 @@ export interface AuthData {
 
 export interface DistrictLocation {
   district: string;
+  province?: string;
+  region?: string;
   lat: number;
   lng: number;
   hubCode: string;
@@ -43,6 +45,64 @@ export interface FeeCalculationResult {
   shippingFee: number;
   originHubCode: string;
   destinationHubCode: string;
+  routeType?: string;
+  routeTypeLabel?: string;
+}
+
+export interface EtaPredictionResult {
+  senderDistrict: string;
+  senderProvince: string;
+  receiverDistrict: string;
+  receiverProvince: string;
+  distanceKm: number;
+  routeType: string;
+  routeTypeLabel: string;
+  originHubCode: string;
+  destinationHubCode: string;
+  chargeableWeightGram: number;
+  minHours: number;
+  medianHours: number;
+  maxHours: number;
+  estimatedDeliveryFrom: string;
+  estimatedDeliveryTo: string;
+  displayRange: string;
+  shortRange: string;
+  confidenceLevel: number;
+  algorithm: string;
+  explanationFactors: string[];
+}
+
+export interface EtaFeatureImportance {
+  feature: string;
+  label: string;
+  importance: number;
+  percentage: number;
+}
+
+export interface EtaMetricsData {
+  modelName: string;
+  algorithm: string;
+  quantiles: number[];
+  theoreticalFoundations: string[];
+  datasetSummary: {
+    totalSamples: number;
+    trainSamples: number;
+    testSamples: number;
+    locationsCount: number;
+    scope: string;
+  };
+  metrics: {
+    maeHours: number;
+    rmseHours: number;
+    r2Score: number;
+    pinballLoss10: number;
+    pinballLoss50: number;
+    pinballLoss90: number;
+    intervalCoverageRate: number;
+    dayWindowCoverageRate: number;
+  };
+  featureImportance: EtaFeatureImportance[];
+  trainedAt: string;
 }
 
 export interface OrderItem {
@@ -74,6 +134,9 @@ export interface OrderItem {
   orderStatus: string;
   deliveryAttempts: number;
   failReason?: string | null;
+  estimatedDeliveryFrom?: string | null;
+  estimatedDeliveryTo?: string | null;
+  routeType?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -97,6 +160,9 @@ export interface OrderLabel {
   shippingFee: number;
   note?: string | null;
   orderStatus: string;
+  estimatedDeliveryFrom?: string | null;
+  estimatedDeliveryTo?: string | null;
+  routeType?: string | null;
   createdAt: string;
 }
 
@@ -123,6 +189,9 @@ export interface DispatchOrder {
   proofImageUrl?: string | null;
   receiverSignature?: string | null;
   codCollected?: boolean;
+  estimatedDeliveryFrom?: string | null;
+  estimatedDeliveryTo?: string | null;
+  routeType?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -187,6 +256,9 @@ export interface TrackingReadModel {
   failReason?: string | null;
   proofImageUrl?: string | null;
   receiverSignature?: string | null;
+  estimatedDeliveryFrom?: string | null;
+  estimatedDeliveryTo?: string | null;
+  routeType?: string | null;
   timeline: TrackingTimelineItem[];
   createdAt: string;
   updatedAt: string;
@@ -198,5 +270,8 @@ export interface PublicTrackingSummary {
   senderDistrict: string;
   receiverDistrict: string;
   itemName: string;
+  estimatedDeliveryFrom?: string | null;
+  estimatedDeliveryTo?: string | null;
+  routeType?: string | null;
   updatedAt: string;
 }

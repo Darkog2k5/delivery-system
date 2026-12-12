@@ -1,27 +1,31 @@
-# Kiến Trúc Hướng Dịch Vụ & Thiết Kế Miền (`ARCHITECTURE_SOA.md`)
+# Kiến Trúc Hệ Thống, Thiết Kế Miền & Mô Hình Dự Báo ETA (`ARCHITECTURE_SOA.md`)
 
-Tài liệu này trình bày kiến trúc Microservices của đồ án **Hệ thống Quản lý Vận đơn và Điều phối Giao hàng (`SPX-CLONE-2026`)**, đáp ứng đầy đủ các chuẩn đầu ra môn *Phát triển phần mềm hướng dịch vụ (INT1448)*.
+Tài liệu này trình bày kiến trúc Microservices 4 miền, cơ chế đồng bộ sự kiện bất đồng bộ và nền tảng lý thuyết của mô hình Học máy dự báo thời gian giao hàng dự kiến trong hệ thống **FDeli**.
 
 ---
 
-## 1. Sơ đồ Kiến trúc Tổng thể (3-Domain Polyglot Microservices)
+## 1. Sơ đồ Kiến trúc Tổng thể (4-Domain Polyglot Microservices)
 
 ```mermaid
 flowchart LR
-    Web["Web Portal :3000<br/>(React + TypeScript + Tailwind)"] --> GW["API Gateway :8080<br/>(Spring Cloud Gateway + JWT RBAC)"]
-    Android["Android Native App<br/>(Kotlin + Jetpack Compose)"] --> GW
+    Web["FDeli Web Portal :3000<br/>(React + TypeScript + Tailwind)<br/>Public / Shop / Admin / Shipper"] --> GW["API Gateway :8080<br/>(Spring Cloud Gateway + JWT RBAC)"]
+    Android["FDeli Android App<br/>(Kotlin + Jetpack Compose + ZXing)<br/>Public / Shop / Admin / Shipper"] --> GW
 
-    GW -->|"Auth / Users"| UserSvc["Domain 1: user-service :8081<br/>(Java 17 Spring Boot)"]
-    GW -->|"Orders / Fee / Label"| OrderSvc["Domain 1: order-service :8082<br/>(Java 17 Spring Boot)"]
-    GW -->|"Dispatch / Shipper Ops"| DispatchSvc["Domain 2: dispatch-service :8083<br/>(TypeScript NestJS)"]
+    GW -->|"Auth / Users"| UserSvc["Domain 1A: user-service :8081<br/>(Java 17 Spring Boot)"]
+    GW -->|"Orders / Fee / Label"| OrderSvc["Domain 1B: order-service :8082<br/>(Java 17 Spring Boot)"]
+    GW -->|"Dispatch / Hubs / Shippers"| DispatchSvc["Domain 2: dispatch-service :8083<br/>(TypeScript NestJS)"]
     GW -->|"Public Tracking / Notify"| TrackSvc["Domain 3: tracking-service :8084<br/>(C# .NET 9 Web API)"]
+    GW -->|"ETA Predict / Metrics"| EtaSvc["Domain 4: eta-service :8085<br/>(Python FastAPI + Quantile GBM)"]
+
+    OrderSvc -.->|"Predict ETA khi tạo đơn"| EtaSvc
 
     UserSvc --> UserDB[("PostgreSQL 16<br/>user_db")]
     OrderSvc --> OrderDB[("PostgreSQL 16<br/>order_db")]
     DispatchSvc --> DispatchDB[("MySQL 8.0<br/>dispatch_db")]
     TrackSvc --> TrackDB[("MongoDB 7.0<br/>tracking_db - CQRS")]
+    EtaSvc --> EtaArtifacts[("Joblib Artifacts<br/>Quantile Models q10/q50/q90")]
 
-    OrderSvc <-->|"order.created / sync"| MQ["RabbitMQ :5672 / :15672<br/>spx.events.exchange"]
+    OrderSvc <-->|"order.created / sync"| MQ["RabbitMQ :5672 / :15672"]
     DispatchSvc <-->|"dispatch.status.updated"| MQ
     MQ -->|"order.#, dispatch.#"| TrackSvc
 ```
@@ -30,92 +34,92 @@ flowchart LR
 
 ## 2. Phân rã Ranh giới Miền (DDD Bounded Contexts)
 
-| Bounded Context | Chủ sở hữu | Dịch vụ & Cổng | Dữ liệu độc lập (Database-per-Service) | Trách nhiệm cốt lõi |
+| Bounded Context | Phụ trách | Dịch vụ & Cổng | Lưu trữ độc lập (Database-per-Service) | Trách nhiệm cốt lõi |
 | :--- | :--- | :--- | :--- | :--- |
-| **Gateway & RBAC** | Trần Nguyên An | `api-gateway` (`:8080`) | Không dùng DB | Định tuyến tập trung, CORS, xác thực chữ ký JWT, chặn phân quyền 3 vai trò (`ROLE_CUSTOMER`, `ROLE_SHIPPER`, `ROLE_ADMIN`), truyền `X-User-*` đã chuẩn hóa xuống downstream. |
-| **Miền 1: Core Auth & Order** | Trần Nguyên An | `user-service` (`:8081`), `order-service` (`:8082`) | PostgreSQL (`user_db`, `order_db`) — ACID | Đăng ký/đăng nhập BCrypt, cấp JWT, tạo vận đơn `SPX...`, tính cước Haversine & khối lượng quy đổi thể tích (`UC08`), sinh dữ liệu tem nhiệt A6 (`UC09`). |
-| **Miền 2: Dispatch & Operations** | Đỗ Cao Cường | `dispatch-service` (`:8083`) | MySQL 8.0 (`dispatch_db`) | Quản lý bưu cục Hub, trạng thái Online/Offline của tài xế (`UC16`), Master Dashboard (`UC26`), gán đơn, kiểm tra quét Barcode (`UC18`), giao thành công/thất bại (`UC20`, `UC21`), bảo vệ vòng đời 7 trạng thái. |
-| **Miền 3: Tracking & Notification** | Phạm Tuấn Kiệt | `tracking-service` (`:8084`) | MongoDB 7.0 (`tracking_db`) | Lắng nghe sự kiện bất đồng bộ, cập nhật CQRS Read Model (`tracking_read_models`) + Event Store (`tracking_events`), phục vụ tra cứu công khai `UC11` tốc độ cao không cần đăng nhập và lưu thông báo `UC15`. |
+| **Gateway & RBAC** | Trần Nguyên An | `api-gateway` (`:8080`) | Stateless | Định tuyến tập trung, CORS, xác thực JWT, phân quyền 3 vai trò (`ROLE_CUSTOMER`, `ROLE_SHIPPER`, `ROLE_ADMIN`), gắn header `X-User-*` xuống downstream. |
+| **Miền 1: Core Auth & Order** | Trần Nguyên An | `user-service` (`:8081`), `order-service` (`:8082`) | PostgreSQL (`user_db`, `order_db`) — ACID | Đăng ký/đăng nhập BCrypt, cấp JWT, danh mục 28 địa điểm toàn quốc, tính cước Haversine theo bậc cự ly (`UC08`), tạo vận đơn `FDL...` tích hợp khoảng ngày giao dự kiến, sinh tem nhiệt A6 (`UC09`). |
+| **Miền 2: Dispatch & Operations** | Đỗ Cao Cường | `dispatch-service` (`:8083`) | MySQL 8.0 (`dispatch_db`) | Quản lý 8 bưu cục Hub toàn quốc, trạng thái Online/Offline tài xế (`UC16`), Master Dashboard (`UC26`), gán đơn, đối chiếu Barcode lấy hàng (`UC18`), giao thành công/thất bại (`UC20`, `UC21`). |
+| **Miền 3: Tracking & Notification** | Phạm Tuấn Kiệt | `tracking-service` (`:8084`) | MongoDB 7.0 (`tracking_db`) | Tiêu thụ sự kiện bất đồng bộ, chiếu dữ liệu vào CQRS Read Model (`tracking_read_models`) kèm mốc giao dự kiến, Event Store (`tracking_events`), phục vụ tra cứu công khai `UC11` và thông báo `UC15`. |
+| **Miền 4: AI ETA Prediction** | Nhóm phát triển | `eta-service` (`:8085`) | Joblib Model & Metrics JSON | Huấn luyện và suy luận thời gian giao hàng dự kiến trên toàn quốc bằng **Gradient Boosting Quantile Regression**, trả về khoảng ngày giao `[từ ngày - đến ngày]` và bộ chỉ số kiểm định mô hình. |
 
 ---
 
-## 3. Vòng Đời 7 Trạng Thái Vận Đơn (State Machine Diagram)
+## 3. Cơ sở Lý thuyết & Giải thuật Dự báo Thời gian Giao hàng (ETA)
+
+### 3.1. Giải thuật: Gradient Boosting Quantile Regression
+Bài toán dự báo thời gian giao hàng toàn quốc sử dụng dữ liệu dạng bảng (*tabular data*) có tính phi tuyến mạnh (bước nhảy thời gian khi qua giờ cắt ca 17h, số lần trung chuyển qua Hub vùng Bắc – Trung – Nam, hàng quá khổ, ngày cao điểm). Hệ thống kết hợp hai nền tảng lý thuyết kinh điển:
+
+1. **Gradient Boosting Machine (GBM):**
+   - *Nguồn trích dẫn:* Jerome H. Friedman (2001), *"Greedy Function Approximation: A Gradient Boosting Machine"*, *The Annals of Statistics*, 29(5), 1189–1232.
+   - *Cơ chế:* Xây dựng hàm dự báo cộng tính $F_M(x) = \sum_{m=1}^{M} \eta \cdot h_m(x)$ từ chuỗi cây quyết định hồi quy $h_m(x)$, trong đó mỗi cây mới học theo hướng gradient âm của hàm mất mát trên phần dư của mô hình trước đó.
+2. **Quantile Regression & Hàm mất mát Pinball Loss:**
+   - *Nguồn trích dẫn:* Roger Koenker & Gilbert Bassett Jr. (1978), *"Regression Quantiles"*, *Econometrica*, 46(1), 33–50.
+   - *Cơ chế:* Thay vì tối ưu sai số bình phương trung bình (MSE) chỉ cho ra một điểm kỳ vọng duy nhất, mô hình tối ưu hàm mất mát bất đối xứng **Pinball Loss** tại mức phân vị $\tau \in (0, 1)$:
+     $$\rho_\tau(y, \hat{y}) = \max\big(\tau(y - \hat{y}),\, (\tau - 1)(y - \hat{y})\big)$$
+
+### 3.2. Quy đổi Khoảng Ngày Giao Dự Kiến `[Từ ngày - Đến ngày]`
+- Hệ thống huấn luyện 3 mô hình độc lập tương ứng với $\tau = 0.10$ (cận dưới sớm nhất $\hat{y}_{0.10}$), $\tau = 0.50$ (trung vị $\hat{y}_{0.50}$) và $\tau = 0.90$ (cận trên an toàn $\hat{y}_{0.90}$).
+- Khoảng $[\hat{y}_{0.10}, \hat{y}_{0.90}]$ bao phủ kỳ vọng 80% phân phối xác suất thời gian giao thực tế, được cộng vào thời điểm đặt hàng theo múi giờ `UTC+7` để sinh ra khoảng ngày lịch trực quan (ví dụ: `Dự kiến nhận: 13/12/2026 - 15/12/2026`).
+- **9 đặc trưng đầu vào ($X$):** `distance_km` (Haversine), `route_type_code` (`0`: Nội tỉnh, `1`: Nội miền, `2`: Cận miền, `3`: Liên miền Bắc–Nam), `same_hub`, `chargeable_weight_gram`, `is_bulky`, `order_hour`, `is_after_cutoff`, `is_weekend`, `is_peak_day`.
+
+### 3.3. Tài liệu Tham khảo Học thuật & Công nghiệp
+1. Jerome H. Friedman (2001), *"Greedy Function Approximation: A Gradient Boosting Machine"*, *The Annals of Statistics*, 29(5), 1189–1232.
+2. Roger Koenker & Gilbert Bassett Jr. (1978), *"Regression Quantiles"*, *Econometrica*, 46(1), 33–50 (https://www.jstor.org/stable/1913643).
+3. Scikit-Learn Documentation — `GradientBoostingRegressor(loss='quantile')`: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingRegressor.html
+4. Yaniv Romano, Evan Patterson & Emmanuel J. Candès (2019), *"Conformalized Quantile Regression"*, *NeurIPS 2019* (https://arxiv.org/abs/1905.03222).
+5. Leye Wu et al. (2023), *"LaDe: The First Comprehensive Last-mile Delivery Dataset from Industry"*, Cainiao AI / Alibaba (https://arxiv.org/abs/2306.10675).
+
+---
+
+## 4. Vòng Đời 7 Trạng Thái Vận Đơn (State Machine)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> CREATED : UC06 Shop tạo đơn
-    CREATED --> WAITING_FOR_PICKUP : UC26 Admin gán Shipper
-    WAITING_FOR_PICKUP --> PICKED_UP : UC18 Shipper quét Barcode lấy hàng
+    [*] --> CREATED : Shop tạo đơn (kèm dự báo ETA)
+    CREATED --> WAITING_FOR_PICKUP : Admin gán Shipper
+    WAITING_FOR_PICKUP --> PICKED_UP : Shipper quét Barcode lấy hàng
     PICKED_UP --> IN_TRANSIT : Luân chuyển qua trạm Hub
     IN_TRANSIT --> OUT_FOR_DELIVERY : Shipper bắt đầu đi giao
-    OUT_FOR_DELIVERY --> DELIVERED : UC20 Giao thành công + COD
-    OUT_FOR_DELIVERY --> FAILED : UC21 Giao thất bại (tối đa 3 lần)
+    OUT_FOR_DELIVERY --> DELIVERED : Giao thành công + thu COD
+    OUT_FOR_DELIVERY --> FAILED : Giao thất bại (tối đa 3 lần)
     FAILED --> WAITING_FOR_PICKUP : Điều phối lấy/giao lại (attempts < 3)
     FAILED --> OUT_FOR_DELIVERY : Shipper giao lại (attempts < 3)
     DELIVERED --> [*]
 ```
 
-- Cả **Miền 1 (`WaybillStateMachine.java`)** và **Miền 2 (`waybill-state-machine.ts`)** đều thực thi kiểm tra chuyển trạng thái nghiêm ngặt, từ chối mọi thao tác nhảy cóc (ví dụ `CREATED -> DELIVERED` tại `TC-12`) với mã HTTP `400 Bad Request` (`ERR_INVALID_STATE_TRANSITION`).
-
 ---
 
-## 4. Biểu đồ Tuần tự (Sequence Diagrams) — Choreography SAGA & CQRS
+## 5. Biểu đồ Tuần tự — Tạo Vận Đơn Tích Hợp Dự Báo ETA & Đồng Bộ SAGA
 
-### 4.1. Luồng Tạo vận đơn (`UC06`) & Đồng bộ liên miền qua RabbitMQ
 ```mermaid
 sequenceDiagram
     actor Shop
-    participant Web as Web Portal (:3000)
+    participant Client as Web Portal / Android App
     participant GW as API Gateway (:8080)
+    participant Eta as ETA AI Service (:8085)
     participant Order as Order Service (:8082)
-    participant MQ as RabbitMQ (spx.events.exchange)
-    participant Dispatch as Dispatch Service (:8083)
-    participant Track as Tracking Service (:8084)
-
-    Shop->>Web: Nhập kiện hàng, nơi gửi/nhận
-    Web->>GW: POST /api/orders/calculate-fee
-    GW->>Order: Forward request
-    Order-->>Web: 200 OK (distanceKm, shippingFee)
-    Shop->>Web: Bấm Tạo vận đơn
-    Web->>GW: POST /api/orders (Bearer JWT)
-    GW->>GW: Verify JWT & Inject X-User-*
-    GW->>Order: POST /api/orders
-    Order->>Order: Lưu OrderDB (status=CREATED)
-    Order->>MQ: Publish event "order.created"
-    Order-->>Web: 201 Created (trackingCode=SPX...)
-    MQ-->>Dispatch: Consume -> Tạo bản ghi DispatchDB
-    MQ-->>Track: Consume -> Tạo CQRS Read Model & Timeline
-```
-
-### 4.2. Luồng Điều phối (`UC26`) -> Shipper Tác nghiệp (`UC16–UC21`) -> Tra cứu Công khai (`UC11`)
-```mermaid
-sequenceDiagram
-    actor Admin
-    actor Shipper
-    actor Receiver
-    participant GW as API Gateway (:8080)
-    participant Dispatch as Dispatch Service (:8083)
     participant MQ as RabbitMQ
-    participant Order as Order Service (:8082)
+    participant Dispatch as Dispatch Service (:8083)
     participant Track as Tracking Service (:8084)
 
-    Admin->>GW: POST /api/dispatch/assign (Bearer ADMIN)
-    GW->>Dispatch: Forward (RBAC = ROLE_ADMIN)
-    Dispatch->>Dispatch: CREATED -> WAITING_FOR_PICKUP
-    Dispatch->>MQ: Publish "dispatch.status.updated"
-    MQ-->>Order: Sync OrderDB status & assignedShipperCode
-    MQ-->>Track: Append timeline & update CQRS Read Model
-    Shipper->>GW: POST /api/dispatch/orders/{code}/pickup (Barcode)
-    GW->>Dispatch: WAITING_FOR_PICKUP -> PICKED_UP
-    Dispatch->>MQ: Publish "dispatch.status.updated"
-    MQ-->>Track: Update CQRS Read Model (PICKED_UP)
-    Receiver->>GW: GET /api/tracking/{code} (Public - No Token)
-    GW->>Track: Query tracking_read_models (MongoDB)
-    Track-->>Receiver: 200 OK + Timeline đầy đủ
+    Shop->>Client: Chọn điểm gửi, điểm nhận toàn quốc & khối lượng
+    par Xem trước cước & ngày giao dự kiến
+        Client->>GW: POST /api/orders/calculate-fee
+        GW->>Order: Tính Haversine & bậc cước
+        Order-->>Client: 200 OK (distanceKm, shippingFee, routeType)
+    and
+        Client->>GW: POST /api/eta/predict
+        GW->>Eta: Suy luận Quantile GBM (q10, q50, q90)
+        Eta-->>Client: 200 OK (estimatedDeliveryFrom..To)
+    end
+    Shop->>Client: Xác nhận Tạo vận đơn
+    Client->>GW: POST /api/orders (Bearer JWT)
+    GW->>Order: Forward kèm X-User-*
+    Order->>Eta: POST /api/eta/predict
+    Eta-->>Order: Khoảng ngày giao dự kiến
+    Order->>Order: Lưu OrderDB (FDL..., status=CREATED, ETA)
+    Order->>MQ: Publish event "order.created"
+    Order-->>Client: 201 Created (FDL...)
+    MQ-->>Dispatch: Tạo bản ghi điều phối DispatchDB
+    MQ-->>Track: Tạo CQRS Read Model & Timeline kèm ETA
 ```
-
----
-
-## 5. Mô hình Triển khai Sẵn sàng & Dự phòng Môi trường
-1. **Docker Mode (`docker-compose.yml`):** Chạy trọn vẹn PostgreSQL x2, MySQL 8, MongoDB 7, RabbitMQ Management, 5 Backend Services và Web Portal Nginx trên mạng `spx-network` với giới hạn RAM tối ưu cho máy cá nhân (`mem_limit` từ 128MB–384MB).
-2. **Local Standalone Mode (`scripts/start-local.ps1`):** Khi máy trạm chưa bật Docker Desktop, các dịch vụ tự động chuyển sang cấu hình lưu trữ cục bộ độc lập (H2 PostgreSQL-mode cho Miền 1, SQLite `sql.js` cho Miền 2, File JSON CQRS Store cho Miền 3) và đồng bộ sự kiện bất đồng bộ qua endpoint nội bộ `/internal/events`.

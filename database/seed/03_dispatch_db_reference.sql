@@ -1,4 +1,4 @@
--- Reference SQL Seed Schema for Domain 2: DispatchDB (MySQL 8.0)
+﻿-- Reference SQL Seed Schema for Domain 2: DispatchDB (MySQL 8.0)
 -- Note: dispatch-service also auto-seeds idempotently via SeedService on startup.
 
 CREATE TABLE IF NOT EXISTS hubs (
@@ -48,3 +48,4 @@ CREATE TABLE IF NOT EXISTS dispatch_orders (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+

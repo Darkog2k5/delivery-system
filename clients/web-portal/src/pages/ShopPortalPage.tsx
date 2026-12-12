@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   PlusCircle,
@@ -7,18 +7,24 @@ import {
   Package,
   ExternalLink,
   AlertCircle,
+  CalendarClock,
+  Sparkles,
 } from 'lucide-react';
-import { ApiError, getStoredUser, spxApi } from '../services/api';
+import { ApiError, getStoredUser, fdeliApi } from '../services/api';
 import {
   DistrictLocation,
+  EtaPredictionResult,
   FeeCalculationResult,
   OrderItem,
   OrderLabel,
 } from '../types/api';
 import {
   ORDER_STATUS_META,
+  REGION_LABELS,
+  ROUTE_TYPE_LABELS,
   formatCurrency,
   formatDateTime,
+  formatEtaRange,
 } from '../utils/status';
 import { ShippingLabelModal } from '../components/ShippingLabelModal';
 
@@ -29,6 +35,7 @@ export function ShopPortalPage() {
   const [locations, setLocations] = useState<DistrictLocation[]>([]);
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [feePreview, setFeePreview] = useState<FeeCalculationResult | null>(null);
+  const [etaPreview, setEtaPreview] = useState<EtaPredictionResult | null>(null);
   const [activeLabel, setActiveLabel] = useState<OrderLabel | null>(null);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -56,28 +63,28 @@ export function ShopPortalPage() {
       navigate('/login');
       return;
     }
-    spxApi.getLocations().then(setLocations).catch(() => {});
+    fdeliApi.getLocations().then(setLocations).catch(() => {});
     fetchOrders();
   }, []);
 
   useEffect(() => {
     if (form.actualWeightGram <= 0) {
       setFeePreview(null);
+      setEtaPreview(null);
       return;
     }
+    const payload = {
+      senderDistrict: form.senderDistrict,
+      receiverDistrict: form.receiverDistrict,
+      actualWeightGram: Number(form.actualWeightGram),
+      lengthCm: Number(form.lengthCm),
+      widthCm: Number(form.widthCm),
+      heightCm: Number(form.heightCm),
+    };
     const timer = setTimeout(() => {
-      spxApi
-        .calculateFee({
-          senderDistrict: form.senderDistrict,
-          receiverDistrict: form.receiverDistrict,
-          actualWeightGram: Number(form.actualWeightGram),
-          lengthCm: Number(form.lengthCm),
-          widthCm: Number(form.widthCm),
-          heightCm: Number(form.heightCm),
-        })
-        .then(setFeePreview)
-        .catch(() => {});
-    }, 250);
+      fdeliApi.calculateFee(payload).then(setFeePreview).catch(() => {});
+      fdeliApi.predictEta(payload).then(setEtaPreview).catch(() => {});
+    }, 220);
     return () => clearTimeout(timer);
   }, [
     form.senderDistrict,
@@ -88,10 +95,33 @@ export function ShopPortalPage() {
     form.heightCm,
   ]);
 
+  const groupedLocations = useMemo(() => {
+    if (locations.length === 0) {
+      return [
+        {
+          region: 'NAM',
+          label: 'Miền Nam',
+          items: [
+            { district: 'Quận 1', province: 'TP. Hồ Chí Minh', lat: 0, lng: 0, hubCode: 'HUB-Q1', hubName: '' },
+            { district: 'TP. Thủ Đức', province: 'TP. Hồ Chí Minh', lat: 0, lng: 0, hubCode: 'HUB-TD', hubName: '' },
+          ] as DistrictLocation[],
+        },
+      ];
+    }
+    const order = ['NAM', 'TRUNG', 'BAC'];
+    return order
+      .map((reg) => ({
+        region: reg,
+        label: REGION_LABELS[reg] || reg,
+        items: locations.filter((l) => (l.region || 'NAM') === reg),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [locations]);
+
   const fetchOrders = async () => {
     setLoadingOrders(true);
     try {
-      const list = await spxApi.getMyOrders();
+      const list = await fdeliApi.getMyOrders();
       setOrders(list);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -108,7 +138,7 @@ export function ShopPortalPage() {
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const created = await spxApi.createOrder({
+      const created = await fdeliApi.createOrder({
         senderName: user?.fullName,
         senderPhone: user?.phone,
         senderAddress: form.senderAddress,
@@ -125,9 +155,12 @@ export function ShopPortalPage() {
         codAmount: Number(form.codAmount),
         note: form.note,
       });
-      setSuccessMsg(`Tạo vận đơn thành công! Mã vận đơn: ${created.trackingCode}`);
+      const etaText = formatEtaRange(created.estimatedDeliveryFrom, created.estimatedDeliveryTo);
+      setSuccessMsg(
+        `Tạo vận đơn thành công! Mã vận đơn: ${created.trackingCode}${etaText ? ` · Dự kiến giao: ${etaText}` : ''}`,
+      );
       await fetchOrders();
-      const label = await spxApi.getOrderLabel(created.trackingCode);
+      const label = await fdeliApi.getOrderLabel(created.trackingCode);
       setActiveLabel(label);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Tạo vận đơn thất bại');
@@ -138,7 +171,7 @@ export function ShopPortalPage() {
 
   const handleOpenLabel = async (trackingCode: string) => {
     try {
-      const label = await spxApi.getOrderLabel(trackingCode);
+      const label = await fdeliApi.getOrderLabel(trackingCode);
       setActiveLabel(label);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : 'Không tải được tem vận đơn');
@@ -152,10 +185,10 @@ export function ShopPortalPage() {
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Cổng Chủ Shop / Người Gửi (Merchant Portal)
+            Cổng Chủ Shop / Người Gửi Hàng FDeli
           </h1>
           <p className="text-sm text-slate-500">
-            UC06 Tạo vận đơn · UC08 Tự động tính cước Haversine · UC09 In tem nhiệt A6
+            Tạo vận đơn toàn quốc · Tự động tính cước · Dự báo khoảng ngày giao dự kiến · In tem nhiệt A6
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -187,7 +220,7 @@ export function ShopPortalPage() {
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <PlusCircle className="h-5 w-5 text-spx-orange" />
-            Tạo vận đơn mới (UC06)
+            Tạo vận đơn mới (Toàn quốc)
           </h2>
 
           <form onSubmit={handleCreateOrder} className="mt-4 space-y-3.5 text-sm">
@@ -201,13 +234,17 @@ export function ShopPortalPage() {
                   onChange={(e) => setForm({ ...form, senderDistrict: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
                 >
-                  {(locations.length > 0
-                    ? locations
-                    : [{ district: 'Quận 1' }, { district: 'TP. Thủ Đức' }]
-                  ).map((loc) => (
-                    <option key={loc.district} value={loc.district}>
-                      {loc.district}
-                    </option>
+                  {groupedLocations.map((grp) => (
+                    <optgroup key={grp.region} label={grp.label}>
+                      {grp.items.map((loc) => (
+                        <option key={loc.district} value={loc.district}>
+                          {loc.district}
+                          {loc.province && !loc.district.includes(loc.province)
+                            ? ` (${loc.province})`
+                            : ''}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>
@@ -256,20 +293,24 @@ export function ShopPortalPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600">
-                  Quận/Huyện giao hàng
+                  Khu vực / Tỉnh thành nhận
                 </label>
                 <select
                   value={form.receiverDistrict}
                   onChange={(e) => setForm({ ...form, receiverDistrict: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
                 >
-                  {(locations.length > 0
-                    ? locations
-                    : [{ district: 'TP. Thủ Đức' }, { district: 'Quận 1' }]
-                  ).map((loc) => (
-                    <option key={loc.district} value={loc.district}>
-                      {loc.district}
-                    </option>
+                  {groupedLocations.map((grp) => (
+                    <optgroup key={grp.region} label={grp.label}>
+                      {grp.items.map((loc) => (
+                        <option key={loc.district} value={loc.district}>
+                          {loc.district}
+                          {loc.province && !loc.district.includes(loc.province)
+                            ? ` (${loc.province})`
+                            : ''}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>
@@ -380,13 +421,37 @@ export function ShopPortalPage() {
               </div>
             </div>
 
-            {/* Live UC08 Fee Breakdown */}
+            {/* Live AI ETA Delivery Date Range Card */}
+            {etaPreview && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
+                    <CalendarClock className="h-4 w-4 text-emerald-600" />
+                    Thời gian giao hàng dự kiến
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <Sparkles className="h-3 w-3" />
+                    {etaPreview.routeTypeLabel}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-base font-black text-emerald-950">
+                  Dự kiến nhận: {etaPreview.displayRange}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-emerald-800">
+                  <span>Ước tính: ~{etaPreview.minHours}h – {etaPreview.maxHours}h</span>
+                  <span>·</span>
+                  <span>Luồng Hub: {etaPreview.originHubCode} → {etaPreview.destinationHubCode}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Live Fee Breakdown */}
             {feePreview && (
               <div className="rounded-xl border border-orange-200 bg-spx-light p-3.5 text-xs">
                 <div className="flex items-center justify-between font-bold text-slate-900">
                   <span className="inline-flex items-center gap-1.5 text-spx-orange">
                     <Calculator className="h-4 w-4" />
-                    Ước tính cước tự động (UC08)
+                    Ước tính cước vận chuyển tự động
                   </span>
                   <span className="text-base font-black text-spx-orange">
                     {formatCurrency(feePreview.shippingFee)}
@@ -453,6 +518,10 @@ export function ShopPortalPage() {
                   {orders.map((order) => {
                     const meta =
                       ORDER_STATUS_META[order.orderStatus] || ORDER_STATUS_META.CREATED;
+                    const etaRange = formatEtaRange(
+                      order.estimatedDeliveryFrom,
+                      order.estimatedDeliveryTo,
+                    );
                     return (
                       <tr key={order.trackingCode} className="hover:bg-slate-50/70">
                         <td className="py-3 pr-3 align-top">
@@ -470,6 +539,15 @@ export function ShopPortalPage() {
                           <div className="text-[11px] text-slate-500">
                             {order.senderDistrict} → {order.receiverDistrict} · {order.itemName}
                           </div>
+                          {etaRange && (
+                            <div className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              <CalendarClock className="h-3 w-3" />
+                              Dự kiến giao: {etaRange}
+                              {order.routeType && ROUTE_TYPE_LABELS[order.routeType]
+                                ? ` (${ROUTE_TYPE_LABELS[order.routeType]})`
+                                : ''}
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 pr-3 align-top whitespace-nowrap">
                           <div className="font-semibold text-slate-800">
@@ -493,14 +571,14 @@ export function ShopPortalPage() {
                               className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
                             >
                               <Printer className="h-3.5 w-3.5" />
-                              In tem A6
+                              Tem A6
                             </button>
                             <Link
                               to={`/track?code=${order.trackingCode}`}
                               className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
                             >
                               <ExternalLink className="h-3 w-3" />
-                              Tracking
+                              Hành trình
                             </Link>
                           </div>
                         </td>

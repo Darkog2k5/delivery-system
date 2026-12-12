@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Phone, UserPlus, LogIn, ShieldCheck } from 'lucide-react';
-import { ApiError, saveAuthSession, spxApi } from '../services/api';
+import { ApiError, saveAuthSession, fdeliApi } from '../services/api';
 
 export function AuthPage() {
   const navigate = useNavigate();
@@ -26,7 +26,7 @@ export function AuthPage() {
     setLoading(true);
     setError(null);
     try {
-      const auth = await spxApi.login(identifier, password);
+      const auth = await fdeliApi.login(identifier, password);
       saveAuthSession(auth);
       redirectByRole(auth.user.role);
     } catch (err) {
@@ -41,7 +41,7 @@ export function AuthPage() {
     setLoading(true);
     setError(null);
     try {
-      const auth = await spxApi.register({
+      const auth = await fdeliApi.register({
         fullName,
         phone,
         password,
@@ -70,11 +70,11 @@ export function AuthPage() {
         <div className="flex items-center gap-2.5 text-spx-orange">
           <ShieldCheck className="h-6 w-6" />
           <h1 className="text-xl font-bold text-slate-900">
-            Cổng Đăng Nhập Tập Trung (JWT RBAC)
+            Đăng Nhập Hệ Thống FDeli (JWT RBAC)
           </h1>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          UC01 &amp; UC02 · Phân quyền tự động theo 3 vai trò qua API Gateway (:8080)
+          Xác thực tập trung &amp; phân quyền tự động theo 3 vai trò qua API Gateway (:8080)
         </p>
 
         <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">

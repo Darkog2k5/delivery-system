@@ -25,6 +25,7 @@ rabbitmq:
 integration:
   dispatch-event-url: ${DISPATCH_EVENT_URL:http://localhost:8083/api/dispatch/internal/events}
   tracking-event-url: ${TRACKING_EVENT_URL:http://localhost:8084/api/tracking/internal/events}
+  eta-predict-url: ${ETA_PREDICT_URL:http://localhost:8085/api/eta/predict}
   public-track-base-url: ${PUBLIC_TRACK_BASE_URL:http://localhost:3000/track}
 
 management:

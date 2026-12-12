@@ -34,6 +34,9 @@ public class TrackingController : ControllerBase
             x.SenderDistrict,
             x.ReceiverDistrict,
             x.ItemName,
+            x.EstimatedDeliveryFrom,
+            x.EstimatedDeliveryTo,
+            x.RouteType,
             x.UpdatedAt
         )).ToList();
         return Ok(ApiResponse<List<PublicTrackingSummary>>.Ok(summaries));

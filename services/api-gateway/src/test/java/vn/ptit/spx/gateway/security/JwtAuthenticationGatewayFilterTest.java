@@ -43,7 +43,22 @@ class JwtAuthenticationGatewayFilterTest {
     @Test
     void allowsPublicTrackingWithoutToken() {
         MockServerWebExchange exchange = MockServerWebExchange.from(
-                MockServerHttpRequest.get("/api/tracking/SPX20260501089").build()
+                MockServerHttpRequest.get("/api/tracking/FDL20260501089").build()
+        );
+        AtomicBoolean called = new AtomicBoolean(false);
+        GatewayFilterChain chain = ex -> {
+            called.set(true);
+            return Mono.empty();
+        };
+
+        filter.filter(exchange, chain).block();
+        assertTrue(called.get());
+    }
+
+    @Test
+    void allowsPublicEtaPredictionWithoutToken() {
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/eta/predict").build()
         );
         AtomicBoolean called = new AtomicBoolean(false);
         GatewayFilterChain chain = ex -> {

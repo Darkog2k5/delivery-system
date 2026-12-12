@@ -7,10 +7,11 @@ import {
   XCircle,
   ArrowRight,
   Power,
+  CalendarClock,
 } from 'lucide-react';
-import { ApiError, getStoredUser, spxApi } from '../services/api';
+import { ApiError, getStoredUser, fdeliApi } from '../services/api';
 import { DispatchOrder, ShipperProfile } from '../types/api';
-import { ORDER_STATUS_META, formatCurrency } from '../utils/status';
+import { ORDER_STATUS_META, formatCurrency, formatEtaRange } from '../utils/status';
 
 export function ShipperCompanionPage() {
   const navigate = useNavigate();
@@ -30,8 +31,8 @@ export function ShipperCompanionPage() {
     try {
       const code = user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined;
       const [p, list] = await Promise.all([
-        spxApi.getShipperProfile(code),
-        spxApi.getShipperOrders(tab, code),
+        fdeliApi.getShipperProfile(code),
+        fdeliApi.getShipperOrders(tab, code),
       ]);
       setProfile(p);
       setOrders(list);
@@ -52,7 +53,7 @@ export function ShipperCompanionPage() {
   const toggleOnline = async () => {
     if (!profile) return;
     try {
-      const updated = await spxApi.setShipperOnline(!profile.isOnline);
+      const updated = await fdeliApi.setShipperOnline(!profile.isOnline);
       setProfile(updated);
       setMsg(`Đã chuyển trạng thái tài xế sang ${updated.isOnline ? 'ONLINE' : 'OFFLINE'}`);
     } catch (err) {
@@ -65,7 +66,7 @@ export function ShipperCompanionPage() {
     setMsg(null);
     try {
       const scanned = barcodeInput[trackingCode] || trackingCode;
-      await spxApi.confirmPickup(trackingCode, scanned);
+      await fdeliApi.confirmPickup(trackingCode, scanned);
       setMsg(`Xác nhận đã lấy hàng thành công: ${trackingCode}`);
       await loadData();
     } catch (err) {
@@ -77,7 +78,7 @@ export function ShipperCompanionPage() {
     setErrMsg(null);
     setMsg(null);
     try {
-      await spxApi.advanceTransit(trackingCode, target);
+      await fdeliApi.advanceTransit(trackingCode, target);
       setMsg(`Đã cập nhật ${trackingCode} -> ${target}`);
       await loadData();
     } catch (err) {
@@ -89,7 +90,7 @@ export function ShipperCompanionPage() {
     setErrMsg(null);
     setMsg(null);
     try {
-      await spxApi.confirmDeliver(order.trackingCode, {
+      await fdeliApi.confirmDeliver(order.trackingCode, {
         receiverSignature: order.receiverName,
         codCollected: true,
       });
@@ -106,7 +107,7 @@ export function ShipperCompanionPage() {
     setErrMsg(null);
     setMsg(null);
     try {
-      await spxApi.reportFailure(failModalCode, failReason);
+      await fdeliApi.reportFailure(failModalCode, failReason);
       setMsg(`Đã ghi nhận giao thất bại cho ${failModalCode}`);
       setFailModalCode(null);
       await loadData();
@@ -119,7 +120,7 @@ export function ShipperCompanionPage() {
     <div className="mx-auto max-w-md px-4 py-7">
       <div className="mb-3 text-center">
         <span className="rounded-full bg-slate-200 px-3 py-1 text-[11px] font-bold text-slate-700">
-          Shipper App Web Companion (UC16–UC21 · Dự phòng Demo R09)
+          FDeli Shipper Workspace · Tác nghiệp Giao Nhận Hiện Trường
         </span>
       </div>
 
@@ -228,6 +229,12 @@ export function ShipperCompanionPage() {
                     <div className="font-bold text-spx-orange mt-1">
                       Thu hộ COD: {formatCurrency(order.codAmount)}
                     </div>
+                    {formatEtaRange(order.estimatedDeliveryFrom, order.estimatedDeliveryTo) && (
+                      <div className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        <CalendarClock className="h-3 w-3" />
+                        Dự kiến giao: {formatEtaRange(order.estimatedDeliveryFrom, order.estimatedDeliveryTo)}
+                      </div>
+                    )}
                   </div>
 
                   {order.orderStatus === 'WAITING_FOR_PICKUP' && (

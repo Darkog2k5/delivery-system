@@ -50,6 +50,9 @@ public class TrackingReadModel
     public string? FailReason { get; set; }
     public string? ProofImageUrl { get; set; }
     public string? ReceiverSignature { get; set; }
+    public string? EstimatedDeliveryFrom { get; set; }
+    public string? EstimatedDeliveryTo { get; set; }
+    public string? RouteType { get; set; }
     public List<TrackingTimelineItem> Timeline { get; set; } = new();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -111,6 +114,9 @@ public class TrackingEventInput
     public string? FailReason { get; set; }
     public string? ProofImageUrl { get; set; }
     public string? ReceiverSignature { get; set; }
+    public string? EstimatedDeliveryFrom { get; set; }
+    public string? EstimatedDeliveryTo { get; set; }
+    public string? RouteType { get; set; }
     public string? Location { get; set; }
     public string? Description { get; set; }
     public string? ActorCode { get; set; }
@@ -123,5 +129,8 @@ public record PublicTrackingSummary(
     string SenderDistrict,
     string ReceiverDistrict,
     string ItemName,
+    string? EstimatedDeliveryFrom,
+    string? EstimatedDeliveryTo,
+    string? RouteType,
     DateTime UpdatedAt
 );

@@ -1,4 +1,4 @@
--- Reference SQL Seed Schema for Domain 1: UserDB (PostgreSQL)
+﻿-- Reference SQL Seed Schema for Domain 1: UserDB (PostgreSQL)
 -- Note: user-service also auto-seeds idempotently via DataSeeder on startup.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -17,3 +17,4 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- Default demo password for all accounts below is: 123456
 -- Accounts: ADMIN_01, SHIPPER_01..03, SHOP_01..05 (9 total)
+

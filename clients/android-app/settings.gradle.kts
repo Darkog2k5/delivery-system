@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SpxShipperApp"
+rootProject.name = "FDeliApp"
 include(":app")

@@ -1,0 +1,418 @@
+package vn.ptit.spx.android.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import vn.ptit.spx.android.data.*
+
+private val FDeliOrange = Color(0xFFEE4D2D)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AdminDashboardScreen(
+    api: SpxApiService,
+    sessionManager: SessionManager,
+    onRequireAdminLogin: () -> Unit,
+    onOpenTracking: (String) -> Unit
+) {
+    val role = sessionManager.getRole()
+    if (sessionManager.getToken().isNullOrBlank() || role != "ROLE_ADMIN") {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF8FAFC))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("FDeli Master Dashboard Điều Phối", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Phân hệ này yêu cầu quyền Quản trị viên (ADMIN_01 / 123456) để giám sát bưu cục Hub toàn quốc, gán tài xế và xem thông số mô hình AI ETA.",
+                fontSize = 13.sp,
+                color = Color(0xFF64748B)
+            )
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onRequireAdminLogin,
+                colors = ButtonDefaults.buttonColors(containerColor = FDeliOrange)
+            ) {
+                Text("Đăng nhập tài khoản Admin")
+            }
+        }
+        return
+    }
+
+    val scope = rememberCoroutineScope()
+    var dashboard by remember { mutableStateOf<DispatchDashboardData?>(null) }
+    var etaMetrics by remember { mutableStateOf<EtaMetricsData?>(null) }
+    var statusFilter by remember { mutableStateOf("ALL") }
+    var searchTerm by remember { mutableStateOf("") }
+    var selectedShipperMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var showAiDetails by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
+    var toastMsg by remember { mutableStateOf<String?>(null) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    fun loadAll() {
+        scope.launch {
+            loading = true
+            errorMsg = null
+            try {
+                val dashRes = api.getDispatchDashboard(
+                    status = statusFilter,
+                    search = searchTerm.takeIf { it.isNotBlank() }
+                )
+                if (dashRes.isSuccessful) {
+                    dashboard = dashRes.body()?.data
+                } else {
+                    errorMsg = dashRes.body()?.message ?: "Không tải được Dashboard"
+                }
+            } catch (e: Exception) {
+                errorMsg = "Lỗi kết nối: ${e.localizedMessage}"
+            } finally {
+                loading = false
+            }
+
+            try {
+                val mRes = api.getEtaMetrics()
+                if (mRes.isSuccessful) etaMetrics = mRes.body()?.data
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    LaunchedEffect(statusFilter) {
+        loadAll()
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAFC))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Master Dashboard Điều Phối", fontWeight = FontWeight.Black, fontSize = 17.sp)
+                    Text("Giám sát Hub toàn quốc · Gán đơn · AI ETA Metrics", fontSize = 11.sp, color = Color(0xFF64748B))
+                }
+                IconButton(onClick = { loadAll() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Đồng bộ")
+                }
+            }
+        }
+
+        errorMsg?.let {
+            item { Text(it, color = Color(0xFFBE123C), fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+        }
+        toastMsg?.let {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFECFDF5)),
+                    border = BorderStroke(1.dp, Color(0xFFA7F3D0))
+                ) {
+                    Text(it, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                }
+            }
+        }
+
+        dashboard?.let { dash ->
+            // KPI Summary
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KpiSmallCard("Tổng đơn", "${dash.summary.totalOrders}", Color(0xFF0F172A), Modifier.weight(1f))
+                        KpiSmallCard("Chờ gán", "${dash.summary.byStatus["CREATED"] ?: 0}", Color(0xFFB45309), Modifier.weight(1f))
+                        KpiSmallCard("Thành công", "${dash.summary.byStatus["DELIVERED"] ?: 0}", Color(0xFF047857), Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KpiSmallCard("Shipper Online", "${dash.summary.onlineShippers}/${dash.summary.totalShippers}", Color(0xFF0369A1), Modifier.weight(1f))
+                        KpiSmallCard("Tổng giá trị COD", WaybillUiHelper.formatVnd(dash.summary.totalCodAmount), FDeliOrange, Modifier.weight(1.4f))
+                    }
+                }
+            }
+
+            // AI ETA Metrics Card
+            etaMetrics?.let { m ->
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, Color(0xFFA7F3D0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Mô hình AI Dự báo ETA", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF065F46))
+                                    Text(m.algorithm, fontSize = 11.sp, color = Color(0xFF475569))
+                                }
+                                TextButton(onClick = { showAiDetails = !showAiDetails }) {
+                                    Text(if (showAiDetails) "Thu gọn" else "Chi tiết", fontSize = 11.sp)
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                MetricBadge("MAE: ${m.metrics.maeHours}h")
+                                MetricBadge("RMSE: ${m.metrics.rmseHours}h")
+                                MetricBadge("R²: ${m.metrics.r2Score}")
+                                MetricBadge("Bao phủ ngày: ${String.format("%.1f", m.metrics.dayWindowCoverageRate * 100)}%")
+                            }
+
+                            if (showAiDetails) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "Tập dữ liệu: ${m.datasetSummary.totalSamples} vận đơn (${m.datasetSummary.scope})",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                m.featureImportance.take(5).forEach { fi ->
+                                    Column(modifier = Modifier.padding(vertical = 2.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(fi.label, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                            Text("${fi.percentage}%", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { (fi.percentage.toFloat() / 100f).coerceIn(0.03f, 1f) },
+                                            color = Color(0xFF10B981),
+                                            trackColor = Color(0xFFE2E8F0),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Hubs & Shippers Overview
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text("Đội ngũ Tài xế (${dash.shippers.size}) & Mạng lưới Hub (${dash.hubs.size})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Spacer(Modifier.height(6.dp))
+                        dash.shippers.forEach { s ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("${s.shipperCode} · ${s.fullName} (${s.hubCode})", fontSize = 12.sp)
+                                Text(
+                                    if (s.isOnline) "ONLINE (${s.activeOrdersCount} đơn)" else "OFFLINE",
+                                    color = if (s.isOnline) Color(0xFF059669) else Color(0xFF64748B),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Status Filter & Search
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("ALL", "CREATED", "WAITING_FOR_PICKUP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED").forEach { st ->
+                            FilterChip(
+                                selected = statusFilter == st,
+                                onClick = { statusFilter = st },
+                                label = { Text(if (st == "ALL") "Tất cả" else WaybillUiHelper.statusLabel(st), fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = searchTerm,
+                            onValueChange = { searchTerm = it },
+                            label = { Text("Tìm mã FDL..., tên khách...") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = { loadAll() },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F172A))
+                        ) {
+                            Text("Lọc")
+                        }
+                    }
+                }
+            }
+
+            // Orders List with Shipper Assignment
+            items(dash.orders) { order ->
+                val canAssign = order.orderStatus == "CREATED" ||
+                    (order.orderStatus == "FAILED" && order.deliveryAttempts < 3)
+                val eta = WaybillUiHelper.formatEtaRange(order.estimatedDeliveryFrom, order.estimatedDeliveryTo)
+                var shipperMenuOpen by remember { mutableStateOf(false) }
+                val chosenShipper = selectedShipperMap[order.trackingCode]
+                    ?: dash.shippers.firstOrNull()?.shipperCode
+                    ?: "SHIPPER_01"
+
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                order.trackingCode,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp
+                            )
+                            Text(
+                                WaybillUiHelper.statusLabel(order.orderStatus),
+                                color = FDeliOrange,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Text("${order.senderDistrict} → ${order.receiverDistrict} (${order.hubCode})", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("Nhận: ${order.receiverName} (${order.receiverPhone}) · ${order.itemName}", fontSize = 12.sp, color = Color(0xFF475569))
+                        if (eta != null) {
+                            Text("Dự kiến giao: $eta", fontSize = 11.sp, color = Color(0xFF047857), fontWeight = FontWeight.Bold)
+                        }
+                        Text(
+                            "COD: ${WaybillUiHelper.formatVnd(order.codAmount)} · Tài xế: ${order.assignedShipperCode ?: "Chưa gán"}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = FDeliOrange
+                        )
+                        order.failReason?.let {
+                            Text("Lỗi: $it", fontSize = 11.sp, color = Color(0xFFBE123C))
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (canAssign) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    OutlinedButton(
+                                        onClick = { shipperMenuOpen = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(chosenShipper, fontSize = 11.sp)
+                                    }
+                                    DropdownMenu(
+                                        expanded = shipperMenuOpen,
+                                        onDismissRequest = { shipperMenuOpen = false }
+                                    ) {
+                                        dash.shippers.forEach { s ->
+                                            DropdownMenuItem(
+                                                text = { Text("${s.shipperCode} - ${s.fullName} (${s.hubCode})", fontSize = 12.sp) },
+                                                onClick = {
+                                                    selectedShipperMap = selectedShipperMap + (order.trackingCode to s.shipperCode)
+                                                    shipperMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            val res = api.assignShipper(AssignShipperBody(order.trackingCode, chosenShipper))
+                                            if (res.isSuccessful) {
+                                                toastMsg = "Đã gán ${order.trackingCode} cho $chosenShipper"
+                                                loadAll()
+                                            } else {
+                                                errorMsg = res.body()?.message ?: "Gán đơn thất bại"
+                                            }
+                                        }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = FDeliOrange)
+                                ) {
+                                    Text("Gán đơn", fontSize = 12.sp)
+                                }
+                            }
+                            OutlinedButton(onClick = { onOpenTracking(order.trackingCode) }) {
+                                Text("Xem", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KpiSmallCard(title: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(title, fontSize = 10.sp, color = Color(0xFF64748B))
+            Text(value, fontSize = 15.sp, fontWeight = FontWeight.Black, color = valueColor)
+        }
+    }
+}
+
+@Composable
+private fun MetricBadge(text: String) {
+    Surface(
+        color = Color(0xFFECFDF5),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            text,
+            color = Color(0xFF065F46),
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}

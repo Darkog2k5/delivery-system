@@ -1,4 +1,4 @@
--- Reference SQL Seed Schema for Domain 1: OrderDB (PostgreSQL)
+﻿-- Reference SQL Seed Schema for Domain 1: OrderDB (PostgreSQL)
 -- Note: order-service also auto-seeds idempotently via DataSeeder on startup.
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -35,3 +35,4 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+

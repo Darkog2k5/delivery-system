@@ -67,6 +67,9 @@ export class DispatchService implements OnModuleInit {
       assignedShipperCode: null,
       assignedShipperName: null,
       deliveryAttempts: 0,
+      estimatedDeliveryFrom: event.estimatedDeliveryFrom ? String(event.estimatedDeliveryFrom) : null,
+      estimatedDeliveryTo: event.estimatedDeliveryTo ? String(event.estimatedDeliveryTo) : null,
+      routeType: event.routeType ? String(event.routeType) : null,
     });
     await this.orderRepo.save(entity);
   }

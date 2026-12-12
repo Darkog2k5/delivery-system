@@ -44,6 +44,9 @@ public class TrackingProjectorService
                 ShippingFee = input.ShippingFee ?? 0,
                 CurrentStatus = string.IsNullOrWhiteSpace(input.OrderStatus) ? "CREATED" : input.OrderStatus,
                 HubCode = input.HubCode ?? "HUB-Q1",
+                EstimatedDeliveryFrom = input.EstimatedDeliveryFrom,
+                EstimatedDeliveryTo = input.EstimatedDeliveryTo,
+                RouteType = input.RouteType,
                 CreatedAt = occurredAt,
                 UpdatedAt = occurredAt,
                 Timeline = new List<TrackingTimelineItem>()
@@ -67,6 +70,12 @@ public class TrackingProjectorService
                 model.ProofImageUrl = input.ProofImageUrl;
             if (input.ReceiverSignature != null)
                 model.ReceiverSignature = input.ReceiverSignature;
+            if (!string.IsNullOrWhiteSpace(input.EstimatedDeliveryFrom))
+                model.EstimatedDeliveryFrom = input.EstimatedDeliveryFrom;
+            if (!string.IsNullOrWhiteSpace(input.EstimatedDeliveryTo))
+                model.EstimatedDeliveryTo = input.EstimatedDeliveryTo;
+            if (!string.IsNullOrWhiteSpace(input.RouteType))
+                model.RouteType = input.RouteType;
             model.UpdatedAt = occurredAt;
         }
 

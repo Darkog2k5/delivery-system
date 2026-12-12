@@ -3,6 +3,8 @@ import {
   DispatchDashboardData,
   DispatchOrder,
   DistrictLocation,
+  EtaMetricsData,
+  EtaPredictionResult,
   FeeCalculationResult,
   OrderItem,
   OrderLabel,
@@ -17,8 +19,8 @@ const GATEWAY_URL = (
   import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8080'
 ).replace(/\/$/, '');
 
-const TOKEN_KEY = 'spx_jwt_token';
-const USER_KEY = 'spx_current_user';
+const TOKEN_KEY = 'fdeli_jwt_token';
+const USER_KEY = 'fdeli_current_user';
 
 export class ApiError extends Error {
   status: number;
@@ -88,7 +90,7 @@ async function request<T>(
   return payload.data;
 }
 
-export const spxApi = {
+export const fdeliApi = {
   gatewayUrl: GATEWAY_URL,
 
   login: (identifier: string, password: string) =>
@@ -136,6 +138,26 @@ export const spxApi = {
       },
       false,
     ),
+
+  predictEta: (body: {
+    senderDistrict: string;
+    receiverDistrict: string;
+    actualWeightGram: number;
+    lengthCm: number;
+    widthCm: number;
+    heightCm: number;
+  }) =>
+    request<EtaPredictionResult>(
+      '/api/eta/predict',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+      false,
+    ),
+
+  getEtaMetrics: () =>
+    request<EtaMetricsData>('/api/eta/metrics', {}, false),
 
   createOrder: (body: {
     senderName?: string;
@@ -254,3 +276,5 @@ export const spxApi = {
       },
     ),
 };
+
+export const spxApi = fdeliApi;

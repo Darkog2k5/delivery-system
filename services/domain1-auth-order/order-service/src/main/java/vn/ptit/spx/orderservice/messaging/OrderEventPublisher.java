@@ -60,6 +60,9 @@ public class OrderEventPublisher {
         payload.put("codAmount", order.getCodAmount());
         payload.put("hubCode", order.getHubCode());
         payload.put("orderStatus", order.getOrderStatus());
+        payload.put("estimatedDeliveryFrom", order.getEstimatedDeliveryFrom());
+        payload.put("estimatedDeliveryTo", order.getEstimatedDeliveryTo());
+        payload.put("routeType", order.getRouteType());
         payload.put("location", order.getSenderDistrict());
         payload.put("description", "Đơn hàng đã được khởi tạo thành công tại " + order.getSenderDistrict());
         payload.put("occurredAt", Instant.now().toString());

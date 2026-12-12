@@ -40,6 +40,10 @@ spring:
           uri: ${TRACKING_SERVICE_URL:http://localhost:8084}
           predicates:
             - Path=/api/tracking/**,/api/notifications/**
+        - id: eta-service
+          uri: ${ETA_SERVICE_URL:http://localhost:8085}
+          predicates:
+            - Path=/api/eta/**
 
 jwt:
   secret: ${JWT_SECRET:SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}

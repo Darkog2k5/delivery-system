@@ -1,6 +1,6 @@
-{
+﻿{
   "info": {
-    "name": "SPX-CLONE-2026 Microservices API Collection",
+    "name": "FDeli Microservices API Collection",
     "description": "Bộ API & 12 Test Cases MVP đi qua cổng API Gateway (:8080) tới 3 miền Polyglot Microservices.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -68,7 +68,7 @@
               { "key": "Authorization", "value": "Bearer {{shopToken}}" }
             ],
             "url": "{{gatewayUrl}}/api/dispatch/assign",
-            "body": { "mode": "raw", "raw": "{\n  \"trackingCode\": \"SPX20260501001\",\n  \"shipperCode\": \"SHIPPER_01\"\n}" }
+            "body": { "mode": "raw", "raw": "{\n  \"trackingCode\": \"FDL20260501001\",\n  \"shipperCode\": \"SHIPPER_01\"\n}" }
           }
         }
       ]
@@ -196,7 +196,7 @@
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Authorization", "value": "Bearer {{shipperToken}}" }
             ],
-            "url": "{{gatewayUrl}}/api/dispatch/orders/SPX20260501007/fail",
+            "url": "{{gatewayUrl}}/api/dispatch/orders/FDL20260501007/fail",
             "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Không liên lạc được với người nhận\"\n}" }
           }
         },
@@ -208,7 +208,7 @@
               { "key": "Content-Type", "value": "application/json" },
               { "key": "Authorization", "value": "Bearer {{adminToken}}" }
             ],
-            "url": "{{gatewayUrl}}/api/dispatch/orders/SPX20260501001/status",
+            "url": "{{gatewayUrl}}/api/dispatch/orders/FDL20260501001/status",
             "body": { "mode": "raw", "raw": "{\n  \"targetStatus\": \"DELIVERED\"\n}" }
           }
         }
@@ -218,14 +218,15 @@
       "name": "Domain 3 - Tracking & Notification Service (:8084 via Gateway :8080)",
       "item": [
         {
-          "name": "TC-06a: Public Tracking Valid Code (SPX20260501089)",
-          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/tracking/SPX20260501089" }
+          "name": "TC-06a: Public Tracking Valid Code (FDL20260501089)",
+          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/tracking/FDL20260501089" }
         },
         {
-          "name": "TC-06b: Public Tracking Invalid Code (SPX999 -> 404)",
-          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/tracking/SPX999" }
+          "name": "TC-06b: Public Tracking Invalid Code (FDL999 -> 404)",
+          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/tracking/FDL999" }
         }
       ]
     }
   ]
 }
+

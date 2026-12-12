@@ -28,7 +28,7 @@ function record(tc, title, detail) {
 }
 
 async function runAll() {
-  console.log(`=== SPX-CLONE-2026 END-TO-END TEST SUITE (12 TEST CASES) ===`);
+  console.log(`=== FDELI END-TO-END TEST SUITE (14 TEST CASES) ===`);
   console.log(`Target API Gateway: ${GATEWAY}\n`);
 
   // TC-01: Register new account & block duplicate phone
@@ -100,7 +100,7 @@ async function runAll() {
   const forbiddenRes = await apiCall('TC-03-rbac-403', '/api/dispatch/assign', {
     method: 'POST',
     headers: { Authorization: `Bearer ${shopToken}` },
-    body: JSON.stringify({ trackingCode: 'SPX20260501001', shipperCode: 'SHIPPER_01' }),
+    body: JSON.stringify({ trackingCode: 'FDL20260501001', shipperCode: 'SHIPPER_01' }),
   });
   assert.equal(forbiddenRes.httpStatus, 403);
   assert.equal(forbiddenRes.body.data.errorCode, 'ERR_FORBIDDEN');
@@ -121,10 +121,10 @@ async function runAll() {
   assert.equal(feeRes.httpStatus, 200);
   assert.equal(feeRes.body.data.volumetricWeightGram, 1800);
   assert.equal(feeRes.body.data.chargeableWeightGram, 2500);
-  assert.ok(feeRes.body.data.shippingFee > 15000);
+  assert.equal(feeRes.body.data.shippingFee, 65000);
   record('TC-04', 'Tính cước tự động Haversine & thể tích', `Distance=${feeRes.body.data.distanceKm}km, Fee=${feeRes.body.data.shippingFee}đ`);
 
-  // TC-05: Shop creates new order (COD = 500,000đ) & retrieves A6 label (UC06 + UC09)
+  // TC-05: Shop creates new order (COD = 500,000đ), receives AI ETA dates & retrieves A6 label (UC06 + UC09)
   const createOrderRes = await apiCall('TC-05-create-order', '/api/orders', {
     method: 'POST',
     headers: { Authorization: `Bearer ${shopToken}` },
@@ -133,21 +133,23 @@ async function runAll() {
       senderDistrict: 'Quận 1',
       receiverName: 'Nguyễn Thị E2E',
       receiverPhone: '0909555666',
-      receiverAddress: '88 Võ Văn Ngân',
-      receiverDistrict: 'TP. Thủ Đức',
-      itemName: 'Áo Khoác E2E Test',
+      receiverAddress: '36 Hàng Bài',
+      receiverDistrict: 'Hoàn Kiếm - Hà Nội',
+      itemName: 'Áo Khoác E2E Liên Miền',
       actualWeightGram: 2500,
       lengthCm: 30,
       widthCm: 20,
       heightCm: 15,
       codAmount: 500000,
-      note: 'Kiểm thử E2E TC-05',
+      note: 'Kiểm thử E2E TC-05 Toàn Quốc',
     }),
   });
   assert.equal(createOrderRes.httpStatus, 201);
   const createdCode = createOrderRes.body.data.trackingCode;
-  assert.ok(createdCode.startsWith('SPX'));
+  assert.ok(createdCode.startsWith('FDL'));
   assert.equal(createOrderRes.body.data.orderStatus, 'CREATED');
+  assert.ok(createOrderRes.body.data.estimatedDeliveryFrom);
+  assert.ok(createOrderRes.body.data.estimatedDeliveryTo);
 
   const labelRes = await apiCall('TC-05-label', `/api/orders/${createdCode}/label`, {
     headers: { Authorization: `Bearer ${shopToken}` },
@@ -155,22 +157,23 @@ async function runAll() {
   assert.equal(labelRes.httpStatus, 200);
   assert.equal(labelRes.body.data.barcodeFormat, 'CODE128');
   assert.equal(labelRes.body.data.paperSizeMm, '100x150');
-  record('TC-05', 'Shop tạo vận đơn mới & sinh tem in A6', `${createdCode} -> 201 Created & Label A6 OK`);
+  assert.ok(labelRes.body.data.estimatedDeliveryFrom);
+  record('TC-05', 'Shop tạo vận đơn mới (kèm dự báo ETA) & sinh tem in A6', `${createdCode} -> ETA ${createOrderRes.body.data.estimatedDeliveryFrom}..${createOrderRes.body.data.estimatedDeliveryTo}`);
 
-  // TC-06: Public tracking without token (SPX20260501089 -> 200, SPX999 -> 404) + newly created order
-  const pubOk = await apiCall('TC-06-public-ok', '/api/tracking/SPX20260501089');
+  // TC-06: Public tracking without token (FDL20260501089 -> 200, FDL999 -> 404) + newly created order
+  const pubOk = await apiCall('TC-06-public-ok', '/api/tracking/FDL20260501089');
   assert.equal(pubOk.httpStatus, 200);
   assert.ok(Array.isArray(pubOk.body.data.timeline) && pubOk.body.data.timeline.length >= 4);
 
-  const pub404 = await apiCall('TC-06-public-404', '/api/tracking/SPX999');
+  const pub404 = await apiCall('TC-06-public-404', '/api/tracking/FDL999');
   assert.equal(pub404.httpStatus, 404);
 
-  // Also ensure created order propagated via SAGA event to Tracking & Dispatch
   await new Promise((r) => setTimeout(r, 300));
   const pubNew = await apiCall('TC-06-new-order-track', `/api/tracking/${createdCode}`);
   assert.equal(pubNew.httpStatus, 200);
   assert.equal(pubNew.body.data.currentStatus, 'CREATED');
-  record('TC-06', 'Tra cứu công khai không cần đăng nhập', 'SPX20260501089 -> 200 OK; SPX999 -> 404 Not Found');
+  assert.equal(pubNew.body.data.estimatedDeliveryFrom, createOrderRes.body.data.estimatedDeliveryFrom);
+  record('TC-06', 'Tra cứu công khai không cần đăng nhập (kèm ETA)', 'FDL20260501089 -> 200 OK; FDL999 -> 404 Not Found');
 
   // TC-07: Admin Master Dashboard & Assign to SHIPPER_01
   const dashRes = await apiCall('TC-07-dashboard', '/api/dispatch/dashboard?status=CREATED', {
@@ -249,8 +252,8 @@ async function runAll() {
   assert.equal(trackAfterDeliver.body.data.currentStatus, 'DELIVERED');
   record('TC-10', 'Shipper xác nhận Giao thành công (UC20)', `${createdCode} -> DELIVERED synced across domains`);
 
-  // TC-11: Shipper reports delivery failure with mandatory reason (SPX20260501007 is OUT_FOR_DELIVERY)
-  const failRes = await apiCall('TC-11-fail', '/api/dispatch/orders/SPX20260501007/fail', {
+  // TC-11: Shipper reports delivery failure with mandatory reason (FDL20260501007 is OUT_FOR_DELIVERY)
+  const failRes = await apiCall('TC-11-fail', '/api/dispatch/orders/FDL20260501007/fail', {
     method: 'POST',
     headers: { Authorization: `Bearer ${shipperToken}` },
     body: JSON.stringify({ reason: 'Không liên lạc được với người nhận' }),
@@ -258,13 +261,13 @@ async function runAll() {
   assert.equal(failRes.httpStatus, 200);
   assert.equal(failRes.body.data.orderStatus, 'FAILED');
   await new Promise((r) => setTimeout(r, 200));
-  const trackAfterFail = await apiCall('TC-11-track-sync', '/api/tracking/SPX20260501007');
+  const trackAfterFail = await apiCall('TC-11-track-sync', '/api/tracking/FDL20260501007');
   assert.equal(trackAfterFail.body.data.currentStatus, 'FAILED');
   assert.equal(trackAfterFail.body.data.failReason, 'Không liên lạc được với người nhận');
-  record('TC-11', 'Shipper báo cáo Giao thất bại kèm lý do (UC21)', 'SPX20260501007 -> FAILED + failReason recorded');
+  record('TC-11', 'Shipper báo cáo Giao thất bại kèm lý do (UC21)', 'FDL20260501007 -> FAILED + failReason recorded');
 
   // TC-12: State Machine skips blocked (CREATED -> DELIVERED returns 400 Bad Request)
-  const skipDispatchRes = await apiCall('TC-12-skip-dispatch', '/api/dispatch/orders/SPX20260501001/status', {
+  const skipDispatchRes = await apiCall('TC-12-skip-dispatch', '/api/dispatch/orders/FDL20260501001/status', {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${adminToken}` },
     body: JSON.stringify({ targetStatus: 'DELIVERED' }),
@@ -272,7 +275,7 @@ async function runAll() {
   assert.equal(skipDispatchRes.httpStatus, 400);
   assert.equal(skipDispatchRes.body.data.errorCode, 'ERR_INVALID_STATE_TRANSITION');
 
-  const skipOrderRes = await apiCall('TC-12-skip-order', '/api/orders/SPX20260501001/status', {
+  const skipOrderRes = await apiCall('TC-12-skip-order', '/api/orders/FDL20260501001/status', {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${adminToken}` },
     body: JSON.stringify({ targetStatus: 'DELIVERED' }),
@@ -281,10 +284,48 @@ async function runAll() {
   assert.equal(skipOrderRes.body.data.errorCode, 'ERR_INVALID_STATE_TRANSITION');
   record('TC-12', 'Chặn cập nhật nhảy cóc trạng thái (CREATED -> DELIVERED)', '400 Bad Request (ERR_INVALID_STATE_TRANSITION) ở cả Miền 1 & Miền 2');
 
+  // TC-13: Nationwide AI ETA Quantile Regression prediction via API Gateway (:8080 -> :8085)
+  const etaIntra = await apiCall('TC-13-eta-intra', '/api/eta/predict', {
+    method: 'POST',
+    body: JSON.stringify({
+      senderDistrict: 'Quận 1',
+      receiverDistrict: 'TP. Thủ Đức',
+      actualWeightGram: 1500,
+      lengthCm: 20,
+      widthCm: 15,
+      heightCm: 10,
+    }),
+  });
+  assert.equal(etaIntra.httpStatus, 200);
+  assert.equal(etaIntra.body.data.routeType, 'INTRA_PROVINCE');
+
+  const etaCross = await apiCall('TC-13-eta-cross', '/api/eta/predict', {
+    method: 'POST',
+    body: JSON.stringify({
+      senderDistrict: 'Quận 1',
+      receiverDistrict: 'Hoàn Kiếm - Hà Nội',
+      actualWeightGram: 1500,
+      lengthCm: 20,
+      widthCm: 15,
+      heightCm: 10,
+    }),
+  });
+  assert.equal(etaCross.httpStatus, 200);
+  assert.equal(etaCross.body.data.routeType, 'CROSS_COUNTRY');
+  assert.ok(etaCross.body.data.medianHours > etaIntra.body.data.medianHours);
+  record('TC-13', 'Dự báo ETA toàn quốc bằng Gradient Boosting Quantile Regression', `Nội thành=${etaIntra.body.data.shortRange} vs Liên miền=${etaCross.body.data.shortRange}`);
+
+  // TC-14: AI ETA Model Metrics & Feature Importance endpoint via API Gateway
+  const metricsRes = await apiCall('TC-14-eta-metrics', '/api/eta/metrics');
+  assert.equal(metricsRes.httpStatus, 200);
+  assert.ok(metricsRes.body.data.metrics.maeHours > 0);
+  assert.ok(Array.isArray(metricsRes.body.data.featureImportance) && metricsRes.body.data.featureImportance.length === 9);
+  record('TC-14', 'Truy xuất thông số đánh giá mô hình AI ETA & Feature Importance', `MAE=${metricsRes.body.data.metrics.maeHours}h, R2=${metricsRes.body.data.metrics.r2Score}`);
+
   const avgMs = Math.round((timings.reduce((s, t) => s + t.elapsedMs, 0) / timings.length) * 100) / 100;
   const maxMs = Math.max(...timings.map((t) => t.elapsedMs));
   console.log(`\n=== SUMMARY ===`);
-  console.log(`Passed Test Cases: ${results.length}/12`);
+  console.log(`Passed Test Cases: ${results.length}/14`);
   console.log(`API Response Time (NFR-01): avg=${avgMs}ms, max=${maxMs}ms (target < 500ms)`);
 }
 

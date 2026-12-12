@@ -27,15 +27,18 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderEventPublisher orderEventPublisher;
+    private final EtaPredictionClient etaPredictionClient;
     private final String publicTrackBaseUrl;
 
     public OrderService(
             OrderRepository orderRepository,
             OrderEventPublisher orderEventPublisher,
+            EtaPredictionClient etaPredictionClient,
             @Value("${integration.public-track-base-url:http://localhost:3000/track}") String publicTrackBaseUrl
     ) {
         this.orderRepository = orderRepository;
         this.orderEventPublisher = orderEventPublisher;
+        this.etaPredictionClient = etaPredictionClient;
         this.publicTrackBaseUrl = publicTrackBaseUrl;
     }
 
@@ -71,6 +74,23 @@ public class OrderService {
         String decodedCustomerName = decodeName(encodedCustomerName, "Shop Khách hàng");
         String resolvedCustomerCode = (customerCode != null && !customerCode.isBlank()) ? customerCode : "SHOP_GUEST";
 
+        double l = req.lengthCm() != null && req.lengthCm() > 0 ? req.lengthCm() : 10.0;
+        double w = req.widthCm() != null && req.widthCm() > 0 ? req.widthCm() : 10.0;
+        double h = req.heightCm() != null && req.heightCm() > 0 ? req.heightCm() : 10.0;
+
+        String resolvedSenderDistrict = LocationCatalog.resolveOrThrow(req.senderDistrict(), "senderDistrict").district();
+        String resolvedReceiverDistrict = LocationCatalog.resolveOrThrow(req.receiverDistrict(), "receiverDistrict").district();
+
+        EtaPredictionClient.EtaWindow eta = etaPredictionClient.predictOrFallback(
+                resolvedSenderDistrict,
+                resolvedReceiverDistrict,
+                fee.actualWeightGram(),
+                l,
+                w,
+                h,
+                fee.routeType()
+        );
+
         Order order = new Order();
         order.setTrackingCode(generateUniqueTrackingCode());
         order.setCustomerCode(resolvedCustomerCode);
@@ -78,16 +98,16 @@ public class OrderService {
         order.setSenderName(req.senderName() != null && !req.senderName().isBlank() ? req.senderName().trim() : decodedCustomerName);
         order.setSenderPhone(req.senderPhone() != null && !req.senderPhone().isBlank() ? req.senderPhone().trim() : (customerPhone != null ? customerPhone : ""));
         order.setSenderAddress(req.senderAddress().trim());
-        order.setSenderDistrict(LocationCatalog.resolveOrThrow(req.senderDistrict(), "senderDistrict").district());
+        order.setSenderDistrict(resolvedSenderDistrict);
         order.setReceiverName(req.receiverName().trim());
         order.setReceiverPhone(req.receiverPhone().trim());
         order.setReceiverAddress(req.receiverAddress().trim());
-        order.setReceiverDistrict(LocationCatalog.resolveOrThrow(req.receiverDistrict(), "receiverDistrict").district());
+        order.setReceiverDistrict(resolvedReceiverDistrict);
         order.setItemName(req.itemName().trim());
         order.setActualWeightGram(fee.actualWeightGram());
-        order.setLengthCm(req.lengthCm() != null && req.lengthCm() > 0 ? req.lengthCm() : 10.0);
-        order.setWidthCm(req.widthCm() != null && req.widthCm() > 0 ? req.widthCm() : 10.0);
-        order.setHeightCm(req.heightCm() != null && req.heightCm() > 0 ? req.heightCm() : 10.0);
+        order.setLengthCm(l);
+        order.setWidthCm(w);
+        order.setHeightCm(h);
         order.setVolumetricWeightGram(fee.volumetricWeightGram());
         order.setChargeableWeightGram(fee.chargeableWeightGram());
         order.setDistanceKm(fee.distanceKm());
@@ -97,6 +117,9 @@ public class OrderService {
         order.setHubCode(fee.originHubCode());
         order.setOrderStatus(WaybillStateMachine.CREATED);
         order.setDeliveryAttempts(0);
+        order.setEstimatedDeliveryFrom(eta.estimatedDeliveryFrom());
+        order.setEstimatedDeliveryTo(eta.estimatedDeliveryTo());
+        order.setRouteType(eta.routeType());
 
         Order saved = orderRepository.save(order);
         orderEventPublisher.publishOrderCreated(saved);
@@ -140,6 +163,9 @@ public class OrderService {
                 o.getShippingFee(),
                 o.getNote(),
                 o.getOrderStatus(),
+                o.getEstimatedDeliveryFrom(),
+                o.getEstimatedDeliveryTo(),
+                o.getRouteType(),
                 o.getCreatedAt()
         );
     }
@@ -202,7 +228,7 @@ public class OrderService {
         String candidate;
         do {
             int random = ThreadLocalRandom.current().nextInt(10000, 99999);
-            candidate = "SPX" + datePart + random;
+            candidate = "FDL" + datePart + random;
         } while (orderRepository.existsByTrackingCodeIgnoreCase(candidate));
         return candidate;
     }

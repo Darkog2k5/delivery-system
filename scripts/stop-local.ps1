@@ -20,7 +20,7 @@ if (Test-Path $pidsFile) {
     Remove-Item $pidsFile -Force -ErrorAction SilentlyContinue
 }
 
-$ports = @(8080, 8081, 8082, 8083, 8084, 3000)
+$ports = @(8080, 8081, 8082, 8083, 8084, 8085, 3000)
 $conns = Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ports -contains $_.LocalPort }
 foreach ($c in $conns) {
     Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue
