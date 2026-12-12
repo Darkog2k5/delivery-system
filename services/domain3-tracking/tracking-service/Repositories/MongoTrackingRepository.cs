@@ -9,6 +9,7 @@ public class MongoTrackingRepository : ITrackingRepository
     private readonly IMongoCollection<TrackingReadModel> _readModels;
     private readonly IMongoCollection<TrackingEventDocument> _events;
     private readonly IMongoCollection<NotificationDocument> _notifications;
+    private readonly IMongoCollection<OutboxMessage> _outbox;
 
     public MongoTrackingRepository(string connectionString, string databaseName)
     {
@@ -17,6 +18,7 @@ public class MongoTrackingRepository : ITrackingRepository
         _readModels = db.GetCollection<TrackingReadModel>("tracking_read_models");
         _events = db.GetCollection<TrackingEventDocument>("tracking_events");
         _notifications = db.GetCollection<NotificationDocument>("notifications");
+        _outbox = db.GetCollection<OutboxMessage>("message_outbox");
     }
 
     public async Task EnsureIndexesAsync()
@@ -31,6 +33,11 @@ public class MongoTrackingRepository : ITrackingRepository
             new CreateIndexOptions { Unique = true }
         );
         await _readModels.Indexes.CreateOneAsync(codeIndex);
+
+        await _notifications.Indexes.CreateOneAsync(new CreateIndexModel<NotificationDocument>(
+            Builders<NotificationDocument>.IndexKeys.Ascending(x => x.TargetUserCode).Descending(x => x.CreatedAt)));
+        await _outbox.Indexes.CreateOneAsync(new CreateIndexModel<OutboxMessage>(
+            Builders<OutboxMessage>.IndexKeys.Ascending(x => x.Status).Ascending(x => x.NextAttemptAt)));
     }
 
     public async Task<TrackingReadModel?> GetByTrackingCodeAsync(string trackingCode)
@@ -88,5 +95,61 @@ public class MongoTrackingRepository : ITrackingRepository
             .SortByDescending(x => x.CreatedAt)
             .Limit(50)
             .ToListAsync();
+    }
+
+    public async Task<long> CountUnreadAsync(string userCode)
+    {
+        return await _notifications.CountDocumentsAsync(x => x.TargetUserCode == userCode && !x.IsRead);
+    }
+
+    public async Task<NotificationDocument?> GetNotificationAsync(string notificationId)
+    {
+        return await _notifications.Find(x => x.NotificationId == notificationId).FirstOrDefaultAsync();
+    }
+
+    public async Task MarkReadAsync(string notificationId, DateTime readAt)
+    {
+        var update = Builders<NotificationDocument>.Update.Set(x => x.IsRead, true).Set(x => x.ReadAt, readAt);
+        await _notifications.UpdateOneAsync(x => x.NotificationId == notificationId && !x.IsRead, update);
+    }
+
+    public async Task<long> MarkAllReadAsync(string userCode, DateTime readAt)
+    {
+        var update = Builders<NotificationDocument>.Update.Set(x => x.IsRead, true).Set(x => x.ReadAt, readAt);
+        var result = await _notifications.UpdateManyAsync(x => x.TargetUserCode == userCode && !x.IsRead, update);
+        return result.ModifiedCount;
+    }
+
+    public async Task InsertOutboxAsync(OutboxMessage message)
+    {
+        await _outbox.InsertOneAsync(message);
+    }
+
+    public async Task<OutboxMessage?> GetOutboxAsync(string messageId)
+    {
+        return await _outbox.Find(x => x.MessageId == messageId).FirstOrDefaultAsync();
+    }
+
+    public async Task UpdateOutboxAsync(OutboxMessage message)
+    {
+        await _outbox.ReplaceOneAsync(x => x.MessageId == message.MessageId, message);
+    }
+
+    public async Task<List<OutboxMessage>> GetDueOutboxAsync(DateTime now, int limit)
+    {
+        return await _outbox.Find(x => x.Status == OutboxStatuses.Pending && x.NextAttemptAt <= now)
+            .SortBy(x => x.NextAttemptAt)
+            .Limit(limit)
+            .ToListAsync();
+    }
+
+    public async Task<List<OutboxMessage>> QueryOutboxAsync(string? channel, string? status, string? trackingCode, int limit)
+    {
+        var b = Builders<OutboxMessage>.Filter;
+        var filter = b.Empty;
+        if (!string.IsNullOrWhiteSpace(channel)) filter &= b.Eq(x => x.Channel, channel);
+        if (!string.IsNullOrWhiteSpace(status)) filter &= b.Eq(x => x.Status, status);
+        if (!string.IsNullOrWhiteSpace(trackingCode)) filter &= b.Eq(x => x.TrackingCode, trackingCode);
+        return await _outbox.Find(filter).SortByDescending(x => x.CreatedAt).Limit(limit).ToListAsync();
     }
 }

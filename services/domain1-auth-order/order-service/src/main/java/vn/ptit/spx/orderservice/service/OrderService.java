@@ -15,6 +15,7 @@ import vn.ptit.spx.orderservice.repository.OrderRepository;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -29,17 +30,20 @@ public class OrderService {
     private final OrderEventPublisher orderEventPublisher;
     private final EtaPredictionClient etaPredictionClient;
     private final String publicTrackBaseUrl;
+    private final FeeConfigService feeConfigService;
 
     public OrderService(
             OrderRepository orderRepository,
             OrderEventPublisher orderEventPublisher,
             EtaPredictionClient etaPredictionClient,
-            @Value("${integration.public-track-base-url:http://localhost:3000/track}") String publicTrackBaseUrl
+            @Value("${integration.public-track-base-url:http://localhost:3000/track}") String publicTrackBaseUrl,
+            FeeConfigService feeConfigService
     ) {
         this.orderRepository = orderRepository;
         this.orderEventPublisher = orderEventPublisher;
         this.etaPredictionClient = etaPredictionClient;
         this.publicTrackBaseUrl = publicTrackBaseUrl;
+        this.feeConfigService = feeConfigService;
     }
 
     public ShippingFeeCalculator.FeeCalculationResult calculateFee(CalculateFeeRequest request) {
@@ -50,7 +54,8 @@ public class OrderService {
                 request.weightKg(),
                 request.lengthCm(),
                 request.widthCm(),
-                request.heightCm()
+                request.heightCm(),
+                feeConfigService.currentRule()
         );
     }
 
@@ -68,7 +73,8 @@ public class OrderService {
                 req.weightKg(),
                 req.lengthCm(),
                 req.widthCm(),
-                req.heightCm()
+                req.heightCm(),
+                feeConfigService.currentRule()
         );
 
         String decodedCustomerName = decodeName(encodedCustomerName, "Shop Khách hàng");
@@ -120,6 +126,8 @@ public class OrderService {
         order.setEstimatedDeliveryFrom(eta.estimatedDeliveryFrom());
         order.setEstimatedDeliveryTo(eta.estimatedDeliveryTo());
         order.setRouteType(eta.routeType());
+        order.setCodStatus(order.getCodAmount() > 0 ? CodStatus.PENDING : CodStatus.NONE);
+        order.setPaymentStatus("UNPAID");
 
         Order saved = orderRepository.save(order);
         orderEventPublisher.publishOrderCreated(saved);
@@ -190,11 +198,68 @@ public class OrderService {
         return OrderDto.from(orderRepository.save(order));
     }
 
+    /**
+     * UC10: Shop hủy vận đơn khi hàng chưa được lấy (CREATED / WAITING_FOR_PICKUP).
+     * Chỉ chủ đơn (Shop) hoặc Quản trị viên được hủy. Sau khi hủy, sự kiện order.cancelled
+     * được phát sang Miền Điều phối và Miền Hành trình (Choreography SAGA).
+     */
+    @Transactional
+    public OrderDto cancelOrder(String trackingCode, CancelOrderRequest req, String actorCode, String actorRole) {
+        Order order = findOrderOrThrow(trackingCode);
+
+        boolean isAdmin = "ROLE_ADMIN".equals(actorRole);
+        boolean isOwner = actorCode != null && actorCode.equalsIgnoreCase(order.getCustomerCode());
+        if (!isAdmin && !isOwner) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Bạn chỉ được hủy vận đơn do chính Shop của mình tạo",
+                    "ERR_NOT_ORDER_OWNER",
+                    "trackingCode");
+        }
+
+        if (WaybillStateMachine.CANCELLED.equals(order.getOrderStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Vận đơn đã được hủy trước đó",
+                    "ERR_ORDER_ALREADY_CANCELLED",
+                    "trackingCode");
+        }
+        if (!WaybillStateMachine.isCancellable(order.getOrderStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Không thể hủy vận đơn ở trạng thái " + order.getOrderStatus()
+                            + ". Chỉ được hủy khi tài xế chưa lấy hàng.",
+                    "ERR_ORDER_NOT_CANCELLABLE",
+                    "trackingCode");
+        }
+
+        String reason = req != null && req.reason() != null && !req.reason().isBlank()
+                ? req.reason().trim()
+                : "Shop chủ động hủy đơn";
+
+        order.setOrderStatus(WaybillStateMachine.CANCELLED);
+        order.setCancelReason(reason);
+        order.setCancelledBy(actorCode != null && !actorCode.isBlank() ? actorCode : "SYSTEM");
+        order.setCancelledAt(Instant.now());
+
+        Order saved = orderRepository.save(order);
+        orderEventPublisher.publishOrderCancelled(saved);
+        return OrderDto.from(saved);
+    }
+
     @Transactional
     public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature) {
         orderRepository.findByTrackingCodeIgnoreCase(trackingCode).ifPresent(order -> {
             if (newStatus != null && !newStatus.isBlank() && !newStatus.equals(order.getOrderStatus())) {
+                if (WaybillStateMachine.CANCELLED.equals(order.getOrderStatus())) {
+                    // SAGA compensation (UC10): Miền Điều phối từ chối hủy vì tài xế đã lấy hàng trước đó
+                    order.setCancelReason(null);
+                    order.setCancelledBy(null);
+                    order.setCancelledAt(null);
+                }
                 order.setOrderStatus(newStatus);
+                // UC12: Shipper giao thành công -> tiền COD đang nằm trong tay tài xế
+                if (WaybillStateMachine.DELIVERED.equals(newStatus) && order.getCodAmount() > 0
+                        && (order.getCodStatus() == null || CodStatus.PENDING.equals(order.getCodStatus()))) {
+                    order.setCodStatus(CodStatus.COLLECTED);
+                }
             }
             if (shipperCode != null && !shipperCode.isBlank()) {
                 order.setAssignedShipperCode(shipperCode);

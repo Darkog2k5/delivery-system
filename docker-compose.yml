@@ -10,6 +10,7 @@ volumes:
   domain1_order_db_data:
   domain2_db_data:
   domain3_db_data:
+  dispatch_uploads:
   rabbitmq_data:
 
 services:
@@ -156,6 +157,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:-fdeli_pg_pass_2026}
       JWT_SECRET: ${JWT_SECRET:-SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      DISPATCH_SHIPPER_SYNC_URL: http://dispatch-service:8083/api/dispatch/internal/shippers
     depends_on:
       user-db:
         condition: service_healthy
@@ -185,6 +187,9 @@ services:
       DISPATCH_EVENT_URL: http://dispatch-service:8083/api/dispatch/internal/events
       TRACKING_EVENT_URL: http://tracking-service:8084/api/tracking/internal/events
       ETA_PREDICT_URL: http://eta-service:8085/api/eta/predict
+      NOTIFICATION_EVENT_URL: http://tracking-service:8084/api/notifications/internal/requests
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
+      SETTLEMENT_AUTO_ENABLED: "true"
     depends_on:
       order-db:
         condition: service_healthy
@@ -219,6 +224,10 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-fdeli_user}:${RABBITMQ_PASS:-fdeli_pass_2026}@rabbitmq:5672
       ORDER_EVENT_URL: http://order-service:8082/api/orders/internal/events
       TRACKING_EVENT_URL: http://tracking-service:8084/api/tracking/internal/events
+      NOTIFICATION_EVENT_URL: http://tracking-service:8084/api/notifications/internal/requests
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - dispatch_uploads:/app/uploads
     depends_on:
       dispatch-db:
         condition: service_healthy
@@ -249,6 +258,9 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USER:-fdeli_user}
       RABBITMQ_PASS: ${RABBITMQ_PASS:-fdeli_pass_2026}
+      USER_CONTACT_URL: http://user-service:8081/api/users/internal
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
+      OUTBOX_INTERVAL_SECONDS: 2
     depends_on:
       tracking-db:
         condition: service_healthy
@@ -277,6 +289,8 @@ services:
       DISPATCH_SERVICE_URL: http://dispatch-service:8083
       TRACKING_SERVICE_URL: http://tracking-service:8084
       ETA_SERVICE_URL: http://eta-service:8085
+      # Chống dò mã vận đơn: số lần tra cứu công khai (chưa đăng nhập) / IP / phút; 0 = tắt
+      PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-30}
     depends_on:
       - user-service
       - order-service

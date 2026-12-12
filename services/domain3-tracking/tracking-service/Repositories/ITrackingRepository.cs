@@ -12,4 +12,14 @@ public interface ITrackingRepository
     Task AppendEventAsync(TrackingEventDocument evt);
     Task InsertNotificationAsync(NotificationDocument notification);
     Task<List<NotificationDocument>> GetNotificationsByUserAsync(string userCode);
+    Task<long> CountUnreadAsync(string userCode);
+    Task<NotificationDocument?> GetNotificationAsync(string notificationId);
+    Task MarkReadAsync(string notificationId, DateTime readAt);
+    Task<long> MarkAllReadAsync(string userCode, DateTime readAt);
+
+    Task InsertOutboxAsync(OutboxMessage message);
+    Task<OutboxMessage?> GetOutboxAsync(string messageId);
+    Task UpdateOutboxAsync(OutboxMessage message);
+    Task<List<OutboxMessage>> GetDueOutboxAsync(DateTime now, int limit);
+    Task<List<OutboxMessage>> QueryOutboxAsync(string? channel, string? status, string? trackingCode, int limit);
 }

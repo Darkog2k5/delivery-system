@@ -252,8 +252,45 @@ async function runAll() {
   assert.equal(trackAfterDeliver.body.data.currentStatus, 'DELIVERED');
   record('TC-10', 'Shipper xác nhận Giao thành công (UC20)', `${createdCode} -> DELIVERED synced across domains`);
 
-  // TC-11: Shipper reports delivery failure with mandatory reason (FDL20260501007 is OUT_FOR_DELIVERY)
-  const failRes = await apiCall('TC-11-fail', '/api/dispatch/orders/FDL20260501007/fail', {
+  // TC-11: Shipper reports delivery failure with mandatory reason.
+  // A fresh order is driven to OUT_FOR_DELIVERY so the suite can be re-run on the same database.
+  const failOrderRes = await apiCall('TC-11-create', '/api/orders', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${shopToken}` },
+    body: JSON.stringify({
+      senderAddress: '120 Lê Lợi',
+      senderDistrict: 'Quận 1',
+      receiverName: 'Huỳnh Ngọc E2E',
+      receiverPhone: '0909888999',
+      receiverAddress: '68 Trần Hưng Đạo',
+      receiverDistrict: 'Quận 5',
+      itemName: 'Sách E2E TC-11',
+      actualWeightGram: 700,
+      lengthCm: 22,
+      widthCm: 16,
+      heightCm: 8,
+      codAmount: 310000,
+    }),
+  });
+  assert.equal(failOrderRes.httpStatus, 201);
+  const failCode = failOrderRes.body.data.trackingCode;
+  await new Promise((r) => setTimeout(r, 300));
+  const steps = [
+    ['/api/dispatch/assign', { trackingCode: failCode, shipperCode: 'SHIPPER_01' }, adminToken],
+    [`/api/dispatch/orders/${failCode}/pickup`, { scannedBarcode: failCode }, shipperToken],
+    [`/api/dispatch/orders/${failCode}/transit`, { targetStatus: 'IN_TRANSIT' }, shipperToken],
+    [`/api/dispatch/orders/${failCode}/transit`, { targetStatus: 'OUT_FOR_DELIVERY' }, shipperToken],
+  ];
+  for (const [path, body, token] of steps) {
+    const stepRes = await apiCall('TC-11-prepare', path, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    assert.equal(stepRes.httpStatus, 200, `TC-11 prepare ${path}: ${stepRes.body.message}`);
+  }
+
+  const failRes = await apiCall('TC-11-fail', `/api/dispatch/orders/${failCode}/fail`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${shipperToken}` },
     body: JSON.stringify({ reason: 'Không liên lạc được với người nhận' }),
@@ -261,10 +298,10 @@ async function runAll() {
   assert.equal(failRes.httpStatus, 200);
   assert.equal(failRes.body.data.orderStatus, 'FAILED');
   await new Promise((r) => setTimeout(r, 200));
-  const trackAfterFail = await apiCall('TC-11-track-sync', '/api/tracking/FDL20260501007');
+  const trackAfterFail = await apiCall('TC-11-track-sync', `/api/tracking/${failCode}`);
   assert.equal(trackAfterFail.body.data.currentStatus, 'FAILED');
   assert.equal(trackAfterFail.body.data.failReason, 'Không liên lạc được với người nhận');
-  record('TC-11', 'Shipper báo cáo Giao thất bại kèm lý do (UC21)', 'FDL20260501007 -> FAILED + failReason recorded');
+  record('TC-11', 'Shipper báo cáo Giao thất bại kèm lý do (UC21)', `${failCode} -> FAILED + failReason recorded`);
 
   // TC-12: State Machine skips blocked (CREATED -> DELIVERED returns 400 Bad Request)
   const skipDispatchRes = await apiCall('TC-12-skip-dispatch', '/api/dispatch/orders/FDL20260501001/status', {

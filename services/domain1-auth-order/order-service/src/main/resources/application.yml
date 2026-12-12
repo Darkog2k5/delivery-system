@@ -27,6 +27,20 @@ integration:
   tracking-event-url: ${TRACKING_EVENT_URL:http://localhost:8084/api/tracking/internal/events}
   eta-predict-url: ${ETA_PREDICT_URL:http://localhost:8085/api/eta/predict}
   public-track-base-url: ${PUBLIC_TRACK_BASE_URL:http://localhost:3000/track}
+  notification-url: ${NOTIFICATION_EVENT_URL:http://localhost:8084/api/notifications/internal/requests}
+  web-base-url: ${WEB_BASE_URL:http://localhost:3000}
+
+# UC29: Kết toán COD tự động hằng ngày (giờ Việt Nam)
+settlement:
+  auto-enabled: ${SETTLEMENT_AUTO_ENABLED:true}
+  cron: ${SETTLEMENT_CRON:0 0 23 * * *}
+
+# UC30: Cổng thanh toán Sandbox (mô phỏng VNPay) - khóa ký HMAC-SHA512 dùng chung giữa merchant và cổng
+payment:
+  sandbox:
+    merchant-code: ${PAYMENT_MERCHANT_CODE:SPXCLONE}
+    secret: ${PAYMENT_SANDBOX_SECRET:SPX-SANDBOX-HASH-SECRET-2026-PTIT-NHOM24}
+    expire-minutes: ${PAYMENT_EXPIRE_MINUTES:15}
 
 management:
   endpoints:

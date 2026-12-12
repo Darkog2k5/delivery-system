@@ -13,6 +13,8 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   AssignShipperDto,
+  AutoAssignDto,
+  AutoAssignSettingsDto,
   DeliverConfirmDto,
   FailDeliveryDto,
   PickupConfirmDto,
@@ -21,11 +23,17 @@ import {
   UpdateOrderStatusDto,
 } from '../dto/dispatch.dto';
 import { DispatchService } from '../services/dispatch.service';
+import { HubService } from '../services/hub.service';
+import { AutoAssignService } from '../services/auto-assign.service';
 
 @ApiTags('Dispatch & Operations (Domain 2)')
 @Controller('api/dispatch')
 export class DispatchController {
-  constructor(private readonly dispatchService: DispatchService) {}
+  constructor(
+    private readonly dispatchService: DispatchService,
+    private readonly hubService: HubService,
+    private readonly autoAssignService: AutoAssignService,
+  ) {}
 
   @Get('health')
   @ApiOperation({ summary: 'Health check for Dispatch Service' })
@@ -44,9 +52,9 @@ export class DispatchController {
   }
 
   @Get('hubs')
-  @ApiOperation({ summary: 'UC25: List Hubs / Sorting Centers' })
+  @ApiOperation({ summary: 'UC25: List Hubs / Sorting Centers (kèm số tài xế & đơn đang xử lý)' })
   listHubs() {
-    return this.dispatchService.listHubs();
+    return this.hubService.listHubsWithStats();
   }
 
   @Get('shippers')
@@ -63,6 +71,38 @@ export class DispatchController {
     @Headers('x-user-code') userCode?: string,
   ) {
     return this.dispatchService.assignShipper(dto, userCode);
+  }
+
+  @Get('assign/auto/settings')
+  @ApiOperation({ summary: 'UC26+: Xem cấu hình tự động gán đơn (Admin)' })
+  getAutoAssignSettings() {
+    return this.autoAssignService.getSettings();
+  }
+
+  @Patch('assign/auto/settings')
+  @ApiOperation({ summary: 'UC26+: Bật/tắt tự động gán khi có đơn mới, đặt giới hạn đơn mỗi tài xế (Admin)' })
+  updateAutoAssignSettings(
+    @Body() dto: AutoAssignSettingsDto,
+    @Headers('x-user-code') userCode?: string,
+  ) {
+    return this.autoAssignService.updateSettings(dto, userCode);
+  }
+
+  @Post('assign/auto/preview')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'UC26+: Xem trước gợi ý gán đơn CREATED (không thay đổi dữ liệu)' })
+  previewAutoAssign(@Body() dto: AutoAssignDto) {
+    return this.autoAssignService.preview(dto || {});
+  }
+
+  @Post('assign/auto')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'UC26+: Admin bấm "Tự động gán" – gán đơn CREATED cho tài xế ONLINE cùng bưu cục, ít đơn nhất, gần nhất' })
+  runAutoAssign(
+    @Body() dto: AutoAssignDto,
+    @Headers('x-user-code') userCode?: string,
+  ) {
+    return this.autoAssignService.run(dto || {}, userCode);
   }
 
   @Get('shipper/profile')
@@ -172,6 +212,8 @@ export class DispatchController {
   async receiveInternalEvent(@Body() event: Record<string, any>) {
     if (event?.eventType === 'order.created') {
       await this.dispatchService.handleOrderCreatedEvent(event);
+    } else if (event?.eventType === 'order.cancelled') {
+      await this.dispatchService.handleOrderCancelledEvent(event);
     }
     return { received: true };
   }

@@ -59,6 +59,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.play.services.code.scanner)
     implementation(libs.zxing.core)
+    implementation(libs.osmdroid)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

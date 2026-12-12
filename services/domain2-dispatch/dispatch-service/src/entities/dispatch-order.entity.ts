@@ -118,6 +118,30 @@ export class DispatchOrderEntity {
   })
   routeType: string | null;
 
+  /** UC22: tiền COD của đơn đã được Shipper nộp và Admin xác nhận. */
+  @Column({ name: 'cod_remitted', type: 'boolean', default: false })
+  codRemitted: boolean;
+
+  /** UC22: phiếu nộp tiền đang chứa đơn này (null = chưa nộp). */
+  @Column({ name: 'remittance_code', type: 'varchar', length: 32, nullable: true })
+  remittanceCode: string | null;
+
+  /** UC19: tọa độ lấy / giao (geocode mô phỏng theo quận + địa chỉ). */
+  @Column({ name: 'sender_lat', type: 'double', nullable: true })
+  senderLat: number | null;
+
+  @Column({ name: 'sender_lng', type: 'double', nullable: true })
+  senderLng: number | null;
+
+  @Column({ name: 'receiver_lat', type: 'double', nullable: true })
+  receiverLat: number | null;
+
+  @Column({ name: 'receiver_lng', type: 'double', nullable: true })
+  receiverLng: number | null;
+
+  @Column({ name: 'delivered_at', type: 'datetime', nullable: true })
+  deliveredAt: Date | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

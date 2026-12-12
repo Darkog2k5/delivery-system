@@ -107,6 +107,51 @@ public class Order {
     @Column(name = "route_type", length = 32)
     private String routeType;
 
+    @Column(name = "cancel_reason", length = 255)
+    private String cancelReason;
+
+    @Column(name = "cancelled_by", length = 32)
+    private String cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    // ---------------- UC14: Shop đánh giá Shipper ----------------
+    @Column(name = "rating_stars")
+    private Integer ratingStars;
+
+    @Column(name = "rating_comment", length = 500)
+    private String ratingComment;
+
+    @Column(name = "rated_at")
+    private Instant ratedAt;
+
+    // ---------------- UC12 / UC22 / UC29: Dòng tiền COD ----------------
+    /** NONE | PENDING | COLLECTED | REMITTED | SETTLED (null với dữ liệu cũ -> suy ra bằng getEffectiveCodStatus). */
+    @Column(name = "cod_status", length = 16)
+    private String codStatus;
+
+    @Column(name = "cod_remittance_code", length = 32)
+    private String codRemittanceCode;
+
+    @Column(name = "settlement_code", length = 40)
+    private String settlementCode;
+
+    // ---------------- UC30: Thanh toán cước trực tuyến ----------------
+    /** UNPAID | PAID (null = UNPAID). */
+    @Column(name = "payment_status", length = 16)
+    private String paymentStatus;
+
+    /** ONLINE (cổng Sandbox) | null. */
+    @Column(name = "payment_method", length = 16)
+    private String paymentMethod;
+
+    @Column(name = "payment_txn_ref", length = 40)
+    private String paymentTxnRef;
+
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -191,6 +236,43 @@ public class Order {
     public void setEstimatedDeliveryTo(String estimatedDeliveryTo) { this.estimatedDeliveryTo = estimatedDeliveryTo; }
     public String getRouteType() { return routeType; }
     public void setRouteType(String routeType) { this.routeType = routeType; }
+    public String getCancelReason() { return cancelReason; }
+    public void setCancelReason(String cancelReason) { this.cancelReason = cancelReason; }
+    public String getCancelledBy() { return cancelledBy; }
+    public void setCancelledBy(String cancelledBy) { this.cancelledBy = cancelledBy; }
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
+    public Integer getRatingStars() { return ratingStars; }
+    public void setRatingStars(Integer ratingStars) { this.ratingStars = ratingStars; }
+    public String getRatingComment() { return ratingComment; }
+    public void setRatingComment(String ratingComment) { this.ratingComment = ratingComment; }
+    public Instant getRatedAt() { return ratedAt; }
+    public void setRatedAt(Instant ratedAt) { this.ratedAt = ratedAt; }
+    public String getCodStatus() { return codStatus; }
+    public void setCodStatus(String codStatus) { this.codStatus = codStatus; }
+    public String getCodRemittanceCode() { return codRemittanceCode; }
+    public void setCodRemittanceCode(String codRemittanceCode) { this.codRemittanceCode = codRemittanceCode; }
+    public String getSettlementCode() { return settlementCode; }
+    public void setSettlementCode(String settlementCode) { this.settlementCode = settlementCode; }
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getPaymentTxnRef() { return paymentTxnRef; }
+    public void setPaymentTxnRef(String paymentTxnRef) { this.paymentTxnRef = paymentTxnRef; }
+    public Instant getPaidAt() { return paidAt; }
+    public void setPaidAt(Instant paidAt) { this.paidAt = paidAt; }
+
+    /** Trạng thái COD thực tế, suy ra cho dữ liệu cũ chưa có cột cod_status. */
+    public String getEffectiveCodStatus() {
+        if (codAmount <= 0) return "NONE";
+        if (codStatus != null) return codStatus;
+        return "DELIVERED".equals(orderStatus) ? "COLLECTED" : "PENDING";
+    }
+
+    public boolean isPaidOnline() {
+        return "PAID".equals(paymentStatus);
+    }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

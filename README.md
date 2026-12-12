@@ -88,8 +88,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
 ```
 
 ### Cách 3: Mở FDeli Android App trên Android Studio
-1. Mở **Android Studio** -> chọn **Open** thư mục `clients/android-app`.
+1. Mở **Android Studio** -> chọn **Open** thư mục `clients/android-app` rồi bấm **Run** (hoặc build APK bằng Docker — xem [clients/android-app/README.md](./clients/android-app/README.md)).
 2. Mặc định ứng dụng kết nối vào `http://10.0.2.2:8080/` (Android Emulator trỏ về `localhost:8080` trên máy host), hoặc nhấn biểu tượng **Cài đặt (⚙️)** ở góc phải trên cùng để đổi IP LAN khi chạy trên điện thoại thật.
+3. Ứng dụng hỗ trợ đầy đủ cả 5 phân hệ đối xứng với Web Portal (Tra cứu công khai + GPS tài xế, Gửi hàng + dự báo ETA + tem A6, Điều phối Admin + chỉ số AI, Tài xế 6 tab, Tài khoản đa vai trò + OTP + Hồ sơ + Thông báo).
 
 ---
 

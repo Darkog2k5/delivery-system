@@ -63,7 +63,12 @@ $pids += Start-ManagedProcess -Name "eta-service" -FilePath $pythonExe `
 
 $pids += Start-ManagedProcess -Name "user-service" -FilePath $javaExe `
     -ArgumentList @("-Xmx256m", "-jar", (Join-Path $root "services\domain1-auth-order\user-service\target\user-service-1.0.0.jar"), "--spring.profiles.active=local") `
-    -WorkingDirectory $root -EnvVars @{ LOCAL_DB_DIR = $dbsDir; SERVER_PORT = "8081" }
+    -WorkingDirectory $root -EnvVars @{
+        LOCAL_DB_DIR = $dbsDir
+        SERVER_PORT = "8081"
+        DISPATCH_SHIPPER_SYNC_URL = "http://127.0.0.1:8083/api/dispatch/internal/shippers"
+        NOTIFICATION_EVENT_URL = "http://127.0.0.1:8084/api/notifications/internal/requests"
+    }
 
 $pids += Start-ManagedProcess -Name "order-service" -FilePath $javaExe `
     -ArgumentList @("-Xmx256m", "-jar", (Join-Path $root "services\domain1-auth-order\order-service\target\order-service-1.0.0.jar"), "--spring.profiles.active=local") `
@@ -73,7 +78,9 @@ $pids += Start-ManagedProcess -Name "order-service" -FilePath $javaExe `
         RABBITMQ_ENABLED = "false"
         DISPATCH_EVENT_URL = "http://127.0.0.1:8083/api/dispatch/internal/events"
         TRACKING_EVENT_URL = "http://127.0.0.1:8084/api/tracking/internal/events"
+        NOTIFICATION_EVENT_URL = "http://127.0.0.1:8084/api/notifications/internal/requests"
         ETA_PREDICT_URL = "http://127.0.0.1:8085/api/eta/predict"
+        WEB_BASE_URL = "http://localhost:3000"
     }
 
 $pids += Start-ManagedProcess -Name "dispatch-service" -FilePath "node" `
@@ -83,15 +90,23 @@ $pids += Start-ManagedProcess -Name "dispatch-service" -FilePath "node" `
         PORT = "8083"
         DB_TYPE = "local"
         LOCAL_DB_DIR = $dbsDir
+        UPLOAD_DIR = (Join-Path $localRoot "proofs")
         RABBITMQ_ENABLED = "false"
         ORDER_EVENT_URL = "http://127.0.0.1:8082/api/orders/internal/events"
         TRACKING_EVENT_URL = "http://127.0.0.1:8084/api/tracking/internal/events"
+        NOTIFICATION_EVENT_URL = "http://127.0.0.1:8084/api/notifications/internal/requests"
     }
 
 $pids += Start-ManagedProcess -Name "tracking-service" -FilePath "dotnet" `
     -ArgumentList @((Join-Path $root "services\domain3-tracking\tracking-service\bin\Release\net9.0\TrackingService.dll")) `
     -WorkingDirectory (Join-Path $root "services\domain3-tracking\tracking-service") `
-    -EnvVars @{ ASPNETCORE_URLS = "http://+:8084"; STORAGE_MODE = "file"; LOCAL_DB_DIR = $dbsDir; RABBITMQ_ENABLED = "false" }
+    -EnvVars @{
+        ASPNETCORE_URLS = "http://+:8084"
+        STORAGE_MODE = "file"
+        LOCAL_DB_DIR = $dbsDir
+        RABBITMQ_ENABLED = "false"
+        USER_CONTACT_URL = "http://127.0.0.1:8081/api/users/internal"
+    }
 
 $pids += Start-ManagedProcess -Name "api-gateway" -FilePath $javaExe `
     -ArgumentList @("-Xmx256m", "-jar", (Join-Path $root "services\api-gateway\target\api-gateway-1.0.0.jar")) `

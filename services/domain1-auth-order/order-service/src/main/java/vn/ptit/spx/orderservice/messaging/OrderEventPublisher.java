@@ -27,17 +27,48 @@ public class OrderEventPublisher {
     private final boolean rabbitEnabled;
     private final String dispatchEventUrl;
     private final String trackingEventUrl;
+    private final String notificationUrl;
 
     public OrderEventPublisher(
             Optional<RabbitTemplate> rabbitTemplate,
             @Value("${rabbitmq.enabled:true}") boolean rabbitEnabled,
             @Value("${integration.dispatch-event-url}") String dispatchEventUrl,
-            @Value("${integration.tracking-event-url}") String trackingEventUrl
+            @Value("${integration.tracking-event-url}") String trackingEventUrl,
+            @Value("${integration.notification-url:http://localhost:8084/api/notifications/internal/requests}") String notificationUrl
     ) {
         this.rabbitTemplate = rabbitTemplate;
         this.rabbitEnabled = rabbitEnabled;
         this.dispatchEventUrl = dispatchEventUrl;
         this.trackingEventUrl = trackingEventUrl;
+        this.notificationUrl = notificationUrl;
+    }
+
+    /**
+     * UC15 / UC32: Yêu cầu Miền 3 gửi thông báo tới một người dùng (in-app, kèm SMS/Email qua outbox nếu có channels).
+     * Dùng cho các nghiệp vụ không gắn với hành trình: kết quả khiếu nại, kết toán COD, thanh toán online.
+     */
+    public void publishNotification(String targetUserCode, String title, String message, String trackingCode,
+                                    String category, java.util.List<String> channels) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("eventId", UUID.randomUUID().toString());
+        payload.put("eventType", "notification.requested");
+        payload.put("targetUserCode", targetUserCode);
+        payload.put("title", title);
+        payload.put("message", message);
+        payload.put("trackingCode", trackingCode);
+        payload.put("category", category);
+        payload.put("channels", channels == null ? java.util.List.of() : channels);
+        payload.put("occurredAt", Instant.now().toString());
+
+        if (rabbitEnabled && rabbitTemplate.isPresent()) {
+            try {
+                rabbitTemplate.get().convertAndSend(RabbitMqConfig.EXCHANGE_NAME, "notification.requested", payload);
+                return;
+            } catch (Exception ex) {
+                log.warn("RabbitMQ publish notification failed, falling back to HTTP: {}", ex.getMessage());
+            }
+        }
+        postHttp(notificationUrl, payload);
     }
 
     public void publishOrderCreated(Order order) {
@@ -67,9 +98,35 @@ public class OrderEventPublisher {
         payload.put("description", "Đơn hàng đã được khởi tạo thành công tại " + order.getSenderDistrict());
         payload.put("occurredAt", Instant.now().toString());
 
+        publish("order.created", payload);
+    }
+
+    /**
+     * UC10: Phát sự kiện hủy đơn để Miền 2 (Điều phối) thu hồi đơn khỏi tài xế
+     * và Miền 3 (Hành trình) ghi nhận mốc "Đơn hàng đã bị hủy".
+     */
+    public void publishOrderCancelled(Order order) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("eventId", UUID.randomUUID().toString());
+        payload.put("eventType", "order.cancelled");
+        payload.put("trackingCode", order.getTrackingCode());
+        payload.put("customerCode", order.getCustomerCode());
+        payload.put("orderStatus", order.getOrderStatus());
+        payload.put("hubCode", order.getHubCode());
+        payload.put("assignedShipperCode", order.getAssignedShipperCode());
+        payload.put("cancelReason", order.getCancelReason());
+        payload.put("location", order.getSenderDistrict());
+        payload.put("description", "Đơn hàng đã bị hủy. Lý do: " + order.getCancelReason());
+        payload.put("actorCode", order.getCancelledBy());
+        payload.put("occurredAt", Instant.now().toString());
+
+        publish("order.cancelled", payload);
+    }
+
+    private void publish(String routingKey, Map<String, Object> payload) {
         if (rabbitEnabled && rabbitTemplate.isPresent()) {
             try {
-                rabbitTemplate.get().convertAndSend(RabbitMqConfig.EXCHANGE_NAME, "order.created", payload);
+                rabbitTemplate.get().convertAndSend(RabbitMqConfig.EXCHANGE_NAME, routingKey, payload);
                 return;
             } catch (Exception ex) {
                 log.warn("RabbitMQ publish failed, falling back to HTTP integration: {}", ex.getMessage());

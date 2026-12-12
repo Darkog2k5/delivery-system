@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.osmdroid.config.Configuration
 import vn.ptit.spx.android.data.RetrofitFactory
 import vn.ptit.spx.android.data.SessionManager
 import vn.ptit.spx.android.ui.*
@@ -34,6 +37,11 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // osmdroid (bản đồ lộ trình UC19 & vị trí tài xế UC31): bắt buộc khai báo User-Agent
+        Configuration.getInstance().apply {
+            load(applicationContext, getSharedPreferences("osmdroid", MODE_PRIVATE))
+            userAgentValue = packageName
+        }
         val sessionManager = SessionManager(applicationContext)
 
         setContent {
@@ -44,9 +52,29 @@ class MainActivity : ComponentActivity() {
                 var currentRole by remember { mutableStateOf(sessionManager.getRole()) }
                 var selectedSection by remember { mutableStateOf("track") }
                 var pendingTrackCode by remember { mutableStateOf<String?>(null) }
+                var overlayScreen by remember { mutableStateOf<String?>(null) }
 
                 var showGatewayDialog by remember { mutableStateOf(false) }
                 var gatewayInput by remember { mutableStateOf(gatewayUrl) }
+
+                when (overlayScreen) {
+                    "profile" -> {
+                        ProfileScreen(
+                            api = api,
+                            sessionManager = sessionManager,
+                            onBack = { overlayScreen = null }
+                        )
+                        return@MaterialTheme
+                    }
+
+                    "notifications" -> {
+                        NotificationsScreen(
+                            api = api,
+                            onBack = { overlayScreen = null }
+                        )
+                        return@MaterialTheme
+                    }
+                }
 
                 Scaffold(
                     topBar = {
@@ -69,6 +97,14 @@ class MainActivity : ComponentActivity() {
                                 titleContentColor = Color.White
                             ),
                             actions = {
+                                if (!currentRole.isNullOrBlank()) {
+                                    IconButton(onClick = { overlayScreen = "notifications" }) {
+                                        Icon(Icons.Default.Notifications, contentDescription = "Thông báo", tint = Color.White)
+                                    }
+                                    IconButton(onClick = { overlayScreen = "profile" }) {
+                                        Icon(Icons.Default.AccountCircle, contentDescription = "Hồ sơ cá nhân", tint = Color.White)
+                                    }
+                                }
                                 IconButton(onClick = {
                                     gatewayInput = gatewayUrl
                                     showGatewayDialog = true
@@ -143,13 +179,21 @@ class MainActivity : ComponentActivity() {
                             "shipper" -> ShipperDashboardScreen(
                                 api = api,
                                 sessionManager = sessionManager,
-                                onRequireShipperLogin = { selectedSection = "auth" }
+                                onRequireShipperLogin = { selectedSection = "auth" },
+                                onLogout = {
+                                    currentRole = null
+                                    selectedSection = "auth"
+                                },
+                                onOpenNotifications = { overlayScreen = "notifications" },
+                                onOpenProfile = { overlayScreen = "profile" }
                             )
 
                             "auth" -> AuthScreen(
                                 api = api,
                                 sessionManager = sessionManager,
                                 currentRole = currentRole,
+                                onOpenProfile = { overlayScreen = "profile" },
+                                onOpenNotifications = { overlayScreen = "notifications" },
                                 onAuthChanged = { newRole ->
                                     currentRole = newRole
                                     selectedSection = when (newRole) {

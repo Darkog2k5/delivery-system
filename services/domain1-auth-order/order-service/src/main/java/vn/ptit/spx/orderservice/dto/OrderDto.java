@@ -37,6 +37,16 @@ public record OrderDto(
         String estimatedDeliveryFrom,
         String estimatedDeliveryTo,
         String routeType,
+        String cancelReason,
+        String cancelledBy,
+        Instant cancelledAt,
+        Integer ratingStars,
+        String ratingComment,
+        String codStatus,
+        String settlementCode,
+        String paymentStatus,
+        String paymentMethod,
+        Instant paidAt,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -51,6 +61,9 @@ public record OrderDto(
                 o.getAssignedShipperCode(), o.getOrderStatus(), o.getDeliveryAttempts(),
                 o.getFailReason(), o.getProofImageUrl(), o.getReceiverSignature(),
                 o.getEstimatedDeliveryFrom(), o.getEstimatedDeliveryTo(), o.getRouteType(),
+                o.getCancelReason(), o.getCancelledBy(), o.getCancelledAt(),
+                o.getRatingStars(), o.getRatingComment(), o.getEffectiveCodStatus(), o.getSettlementCode(),
+                o.isPaidOnline() ? "PAID" : "UNPAID", o.getPaymentMethod(), o.getPaidAt(),
                 o.getCreatedAt(), o.getUpdatedAt()
         );
     }

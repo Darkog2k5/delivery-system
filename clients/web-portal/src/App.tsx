@@ -5,6 +5,11 @@ import { AuthPage } from './pages/AuthPage';
 import { ShopPortalPage } from './pages/ShopPortalPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ShipperCompanionPage } from './pages/ShipperCompanionPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AdminUsersPage } from './pages/AdminUsersPage';
+import { AdminOperationsPage } from './pages/AdminOperationsPage';
+import { ShopFinancePage } from './pages/ShopFinancePage';
+import { PaymentSandboxPage } from './pages/PaymentSandboxPage';
 
 export function App() {
   return (
@@ -20,6 +25,11 @@ export function App() {
             <Route path="/shop" element={<ShopPortalPage />} />
             <Route path="/admin" element={<AdminDashboardPage />} />
             <Route path="/shipper" element={<ShipperCompanionPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/admin/users" element={<AdminUsersPage />} />
+            <Route path="/admin/ops" element={<AdminOperationsPage />} />
+            <Route path="/shop/finance" element={<ShopFinancePage />} />
+            <Route path="/payment/sandbox" element={<PaymentSandboxPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

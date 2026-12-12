@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import vn.ptit.spx.android.data.PublicTrackingSummary
 import vn.ptit.spx.android.data.SpxApiService
 import vn.ptit.spx.android.data.TrackingReadModel
+import vn.ptit.spx.android.data.errorMessage
 
 private val FDeliOrange = Color(0xFFEE4D2D)
 
@@ -57,7 +58,11 @@ fun PublicTrackingScreen(
                     trackingResult = res.body()!!.data
                 } else {
                     trackingResult = null
-                    errorMsg = "Không tìm thấy vận đơn '$cleaned' (Mã HTTP ${res.code()})"
+                    errorMsg = when (res.code()) {
+                        404 -> "Không tìm thấy vận đơn '$cleaned'"
+                        429 -> res.errorMessage("Bạn tra cứu quá nhiều lần, vui lòng thử lại sau")
+                        else -> res.errorMessage("Không tra cứu được vận đơn")
+                    }
                 }
             } catch (e: Exception) {
                 trackingResult = null
@@ -288,41 +293,57 @@ fun PublicTrackingScreen(
                                 }
                             }
                         }
-
                         Spacer(Modifier.height(10.dp))
+                        val isPublic = WaybillUiHelper.isPublicView(data.detailLevel)
                         Text(
-                            "${data.senderDistrict} → ${data.receiverDistrict}",
+                            "${data.senderDistrict.orEmpty()} → ${data.receiverDistrict.orEmpty()}",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
-                        Text(
-                            "Gửi: ${data.senderName} · Nhận: ${data.receiverName}",
-                            fontSize = 12.sp,
-                            color = Color(0xFF475569)
-                        )
-                        Text(
-                            "Kiện hàng: ${data.itemName} · Hub: ${data.hubCode}",
-                            fontSize = 12.sp,
-                            color = Color(0xFF475569)
-                        )
-                        data.assignedShipperName?.let {
+                        if (!isPublic && (!data.senderName.isNullOrBlank() || !data.receiverName.isNullOrBlank())) {
                             Text(
-                                "Tài xế: $it (${data.assignedShipperCode})",
+                                "Gửi: ${data.senderName.orEmpty()} · Nhận: ${data.receiverName.orEmpty()}",
+                                fontSize = 12.sp,
+                                color = Color(0xFF475569)
+                            )
+                        } else if (!data.receiverName.isNullOrBlank()) {
+                            Text("Người nhận: ${data.receiverName}", fontSize = 12.sp, color = Color(0xFF475569))
+                        }
+                        if (!isPublic && !data.itemName.isNullOrBlank()) {
+                            Text(
+                                "Kiện hàng: ${data.itemName} · Hub: ${data.hubCode.orEmpty()}",
+                                fontSize = 12.sp,
+                                color = Color(0xFF475569)
+                            )
+                        }
+                        if (!data.assignedShipperName.isNullOrBlank()) {
+                            Text(
+                                "Tài xế: ${data.assignedShipperName}" +
+                                    (if (!data.assignedShipperCode.isNullOrBlank()) " (${data.assignedShipperCode})" else ""),
                                 fontSize = 12.sp,
                                 color = Color(0xFF334155),
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Text(
-                            "Phí VC: ${WaybillUiHelper.formatVnd(data.shippingFee)} · COD: ${WaybillUiHelper.formatVnd(data.codAmount)}",
+                            if (isPublic) "Bưu cục: ${data.hubCode.orEmpty()}"
+                            else "Phí VC: ${WaybillUiHelper.formatVnd(data.shippingFee)} · COD: ${WaybillUiHelper.formatVnd(data.codAmount)}",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = FDeliOrange
                         )
-                        data.failReason?.let {
+                        if (isPublic) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Lý do giao thất bại (${data.deliveryAttempts}/3): $it",
+                                "Bản tra cứu công khai: thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.",
+                                fontSize = 11.sp,
+                                color = Color(0xFF0369A1)
+                            )
+                        }
+                        data.failReason?.takeIf { it.isNotBlank() }?.let { reason ->
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Lý do giao thất bại (${data.deliveryAttempts}/3): $reason",
                                 fontSize = 12.sp,
                                 color = Color(0xFFBE123C),
                                 fontWeight = FontWeight.SemiBold
@@ -332,27 +353,34 @@ fun PublicTrackingScreen(
                 }
             }
 
+            if (data.currentStatus == "OUT_FOR_DELIVERY") {
+                item {
+                    ShipperLiveLocationCard(api = api, trackingCode = data.trackingCode)
+                }
+            }
+
+            val timeline = data.timeline.orEmpty()
             item {
                 Text(
-                    "Nhật ký hành trình (${data.timeline.size} mốc)",
+                    "Nhật ký hành trình (${timeline.size} mốc)",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = Color(0xFF0F172A)
                 )
             }
 
-            items(data.timeline) { evt ->
+            items(timeline) { evt ->
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text(evt.title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text(evt.description, fontSize = 12.sp, color = Color(0xFF475569))
+                        Text("${evt.title} (${evt.status})", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(evt.description.orEmpty(), fontSize = 12.sp, color = Color(0xFF475569))
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${evt.location} · Tác nhân: ${evt.actorCode} · ${evt.occurredAt}",
+                            "${evt.location.orEmpty()} · ${WaybillUiHelper.formatDateTime(evt.occurredAt)}",
                             fontSize = 11.sp,
                             color = Color(0xFF94A3B8)
                         )

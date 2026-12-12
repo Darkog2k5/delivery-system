@@ -27,12 +27,16 @@ data class UserDto(
     val phone: String,
     val role: String,
     val hubCode: String?,
-    val defaultAddress: String? = null
+    val email: String? = null,
+    val defaultAddress: String? = null,
+    /** UC24: PENDING | APPROVED | REJECTED (chỉ với tài xế). */
+    val approvalStatus: String? = null
 )
 
 data class AuthData(
-    val accessToken: String,
-    val tokenType: String,
+    /** null khi tài xế vừa đăng ký và đang chờ Admin duyệt (UC24). */
+    val accessToken: String?,
+    val tokenType: String?,
     val expiresInMs: Long,
     val user: UserDto
 )
@@ -208,6 +212,38 @@ data class OrderLabel(
     val createdAt: String? = null
 )
 
+// ---------------- UC03: quên mật khẩu ----------------
+data class ForgotPasswordBody(val identifier: String)
+data class ForgotPasswordResult(
+    val maskedPhone: String?,
+    val deliveryChannel: String?,
+    val expiresInSeconds: Long,
+    val maxAttempts: Int,
+    /** Chỉ có ở môi trường demo (chưa tích hợp nhà mạng SMS). */
+    val demoOtp: String?
+)
+data class ResetPasswordBody(val identifier: String, val otp: String, val newPassword: String)
+
+// ---------------- UC04: hồ sơ cá nhân ----------------
+data class UpdateProfileBody(val fullName: String, val email: String?, val defaultAddress: String?)
+data class ChangePasswordBody(val currentPassword: String, val newPassword: String)
+
+// ---------------- UC31: vị trí tài xế khi tra cứu ----------------
+data class GeoPointDto(val lat: Double, val lng: Double)
+data class DestinationDto(val lat: Double, val lng: Double, val district: String?)
+data class PublicShipperLocation(
+    val trackingCode: String,
+    val orderStatus: String?,
+    val destination: DestinationDto?,
+    val available: Boolean,
+    val reason: String?,
+    val shipperName: String?,
+    val position: GeoPointDto?,
+    val updatedAt: String?,
+    val distanceKm: Double?,
+    val etaMinutes: Int?
+)
+
 data class ShipperProfile(
     val shipperCode: String,
     val fullName: String,
@@ -270,31 +306,38 @@ data class DispatchOrder(
     val estimatedDeliveryFrom: String? = null,
     val estimatedDeliveryTo: String? = null,
     val routeType: String? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    /** UC33: đường dẫn ảnh minh chứng (cần JWT để tải) */
+    val proofImageUrl: String? = null
 )
 
 data class TrackingTimelineItem(
-    val eventId: String,
+    val eventId: String?,
     val status: String,
     val title: String,
-    val description: String,
-    val location: String,
-    val actorCode: String,
+    val description: String?,
+    val location: String?,
+    val actorCode: String?,
     val hubCode: String?,
     val occurredAt: String
 )
 
+/**
+ * Hành trình vận đơn. Người không có quyền (chưa đăng nhập, không phải tài xế được gán)
+ * nhận bản rút gọn: detailLevel = "PUBLIC", các trường nhạy cảm để trống/0.
+ */
 data class TrackingReadModel(
     val trackingCode: String,
-    val senderName: String,
-    val senderDistrict: String,
-    val receiverName: String,
-    val receiverDistrict: String,
-    val itemName: String,
+    val senderName: String?,
+    val senderDistrict: String?,
+    val receiverName: String?,
+    val receiverDistrict: String?,
+    val receiverPhone: String?,
+    val itemName: String?,
     val codAmount: Long,
     val shippingFee: Long,
     val currentStatus: String,
-    val hubCode: String,
+    val hubCode: String?,
     val assignedShipperCode: String?,
     val assignedShipperName: String?,
     val deliveryAttempts: Int,
@@ -302,8 +345,9 @@ data class TrackingReadModel(
     val estimatedDeliveryFrom: String? = null,
     val estimatedDeliveryTo: String? = null,
     val routeType: String? = null,
-    val timeline: List<TrackingTimelineItem> = emptyList(),
-    val updatedAt: String
+    val timeline: List<TrackingTimelineItem>? = emptyList(),
+    val updatedAt: String? = null,
+    val detailLevel: String? = null
 )
 
 data class PublicTrackingSummary(
@@ -322,9 +366,140 @@ data class ShipperStatusBody(val isOnline: Boolean)
 data class PickupConfirmBody(val scannedBarcode: String, val note: String? = null)
 data class TransitUpdateBody(val targetStatus: String, val note: String? = null)
 data class DeliverConfirmBody(
-    val proofImageUrl: String,
+    val proofImageUrl: String?,
     val receiverSignature: String,
-    val codCollected: Boolean = true,
+    val codCollected: Boolean? = true,
     val note: String? = null
 )
 data class FailDeliveryBody(val reason: String)
+
+// ---------------- UC15: thông báo ----------------
+data class NotificationItem(
+    val notificationId: String,
+    val targetUserCode: String?,
+    val trackingCode: String?,
+    val title: String,
+    val message: String,
+    val category: String?,
+    val isRead: Boolean,
+    val readAt: String?,
+    val createdAt: String
+)
+
+data class UnreadCount(val unread: Int)
+data class ReadAllResult(val updated: Int)
+
+// ---------------- UC22: nộp COD ----------------
+data class CodPendingOrder(
+    val trackingCode: String,
+    val receiverName: String?,
+    val codAmount: Long,
+    val deliveredAt: String?
+)
+
+data class CodRemittance(
+    val remittanceCode: String,
+    val shipperCode: String,
+    val shipperName: String?,
+    val hubCode: String?,
+    val amount: Long,
+    val orderCount: Int,
+    val trackingCodes: List<String>?,
+    val status: String,
+    val note: String?,
+    val submittedAt: String,
+    val reviewedBy: String?,
+    val reviewedAt: String?,
+    val reviewNote: String?
+)
+
+data class ShipperCodOverview(
+    val shipperCode: String,
+    val codHolding: Long,
+    val pendingAmount: Long,
+    val pendingOrders: List<CodPendingOrder>,
+    val activeRemittance: CodRemittance?,
+    val history: List<CodRemittance>
+)
+
+data class RemitCodBody(val note: String?)
+
+// ---------------- UC23: thu nhập ----------------
+data class ShipperDayStat(
+    val date: String,
+    val pickups: Int,
+    val delivered: Int,
+    val failed: Int,
+    val codCollected: Long,
+    val earnings: Long,
+    val successRate: Double
+)
+
+data class ShipperStatsTotals(
+    val pickups: Int,
+    val delivered: Int,
+    val failed: Int,
+    val codCollected: Long,
+    val earnings: Long,
+    val successRate: Double,
+    val averageEarningPerDay: Double
+)
+
+data class ShipperStats(
+    val shipperCode: String,
+    val days: Int,
+    val from: String,
+    val to: String,
+    val today: ShipperDayStat,
+    val totals: ShipperStatsTotals,
+    val daily: List<ShipperDayStat>
+)
+
+// ---------------- UC19 / UC31: lộ trình & vị trí ----------------
+data class RouteOrigin(
+    val lat: Double,
+    val lng: Double,
+    val source: String,
+    val label: String?
+)
+
+data class RouteStop(
+    val lat: Double,
+    val lng: Double,
+    val sequence: Int,
+    val trackingCode: String,
+    val contactName: String?,
+    val contactPhone: String?,
+    val address: String?,
+    val district: String?,
+    val codAmount: Long,
+    val legDistanceKm: Double,
+    val cumulativeDistanceKm: Double,
+    val etaMinutes: Int,
+    val navigationUrl: String?
+)
+
+data class OptimizedRoute(
+    val type: String,
+    val shipperCode: String,
+    val origin: RouteOrigin,
+    val stops: List<RouteStop>,
+    val totalStops: Int,
+    val totalDistanceKm: Double,
+    val naiveDistanceKm: Double,
+    val savedPercent: Double,
+    val estimatedDurationMinutes: Int,
+    val totalCodAmount: Long,
+    val googleMapsUrl: String?,
+    val algorithm: String?
+)
+
+data class LocationBody(val lat: Double, val lng: Double, val accuracy: Double?)
+data class LocationAck(val lat: Double, val lng: Double, val updatedAt: String?)
+
+// ---------------- UC33: ảnh minh chứng ----------------
+data class ProofUploadResult(
+    val trackingCode: String,
+    val proofImageUrl: String,
+    val sizeBytes: Long
+)

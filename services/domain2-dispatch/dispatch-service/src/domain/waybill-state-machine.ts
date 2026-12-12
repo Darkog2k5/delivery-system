@@ -8,21 +8,28 @@ export const WAYBILL_STATUS = {
   OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
   DELIVERED: 'DELIVERED',
   FAILED: 'FAILED',
+  CANCELLED: 'CANCELLED',
 } as const;
 
 export type WaybillStatus = (typeof WAYBILL_STATUS)[keyof typeof WAYBILL_STATUS];
 
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  CREATED: ['WAITING_FOR_PICKUP'],
-  WAITING_FOR_PICKUP: ['PICKED_UP'],
+  CREATED: ['WAITING_FOR_PICKUP', 'CANCELLED'],
+  WAITING_FOR_PICKUP: ['PICKED_UP', 'CANCELLED'],
   PICKED_UP: ['IN_TRANSIT'],
   IN_TRANSIT: ['OUT_FOR_DELIVERY'],
   OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED'],
   FAILED: ['WAITING_FOR_PICKUP', 'OUT_FOR_DELIVERY'],
   DELIVERED: [],
+  CANCELLED: [],
 };
 
 export class WaybillStateMachine {
+  /** UC10: chỉ hủy được khi hàng chưa được tài xế lấy. */
+  static canCancel(currentStatus: string): boolean {
+    return (ALLOWED_TRANSITIONS[currentStatus] || []).includes(WAYBILL_STATUS.CANCELLED);
+  }
+
   static validateTransition(
     currentStatus: string,
     targetStatus: string,

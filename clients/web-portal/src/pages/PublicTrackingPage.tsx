@@ -9,9 +9,11 @@ import {
   Truck,
   XCircle,
   CalendarClock,
+  Lock,
 } from 'lucide-react';
 import { fdeliApi, ApiError } from '../services/api';
 import { PublicTrackingSummary, TrackingReadModel } from '../types/api';
+import { ShipperLiveLocation } from '../components/ShipperLiveLocation';
 import {
   ORDER_STATUS_META,
   ROUTE_TYPE_LABELS,
@@ -19,6 +21,7 @@ import {
   formatCurrency,
   formatDateTime,
   formatEtaRange,
+  isInterruptedStatus,
 } from '../utils/status';
 
 export function PublicTrackingPage() {
@@ -29,18 +32,21 @@ export function PublicTrackingPage() {
   const [recentList, setRecentList] = useState<PublicTrackingSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [rateLimited, setRateLimited] = useState(false);
 
   const performLookup = async (code: string) => {
     const trimmed = code.trim().toUpperCase();
     if (!trimmed) return;
     setLoading(true);
     setErrorMsg(null);
+    setRateLimited(false);
     try {
       const data = await fdeliApi.trackOrderPublic(trimmed);
       setTracking(data);
     } catch (err) {
       setTracking(null);
       if (err instanceof ApiError) {
+        setRateLimited(err.status === 429);
         setErrorMsg(err.message);
       } else {
         setErrorMsg('Không thể kết nối tới FDeli Tracking Service qua API Gateway');
@@ -83,6 +89,7 @@ export function PublicTrackingPage() {
     }
   };
 
+  const isFull = !!tracking && tracking.detailLevel !== 'PUBLIC';
   const statusMeta = tracking
     ? ORDER_STATUS_META[tracking.currentStatus] || ORDER_STATUS_META.CREATED
     : null;
@@ -155,7 +162,7 @@ export function PublicTrackingPage() {
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-800">
           <XCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
           <div>
-            <h3 className="text-sm font-bold">Không tìm thấy thông tin vận đơn</h3>
+            <h3 className="text-sm font-bold">{rateLimited ? 'Tạm thời bị giới hạn tra cứu' : 'Không tìm thấy thông tin vận đơn'}</h3>
             <p className="mt-0.5 text-sm">{errorMsg}</p>
           </div>
         </div>
@@ -188,7 +195,8 @@ export function PublicTrackingPage() {
                   <div>
                     Tài xế:{' '}
                     <span className="font-semibold text-slate-900">
-                      {tracking.assignedShipperName} ({tracking.assignedShipperCode})
+                      {tracking.assignedShipperName}
+                      {tracking.assignedShipperCode ? ` (${tracking.assignedShipperCode})` : ''}
                     </span>
                   </div>
                 )}
@@ -211,7 +219,7 @@ export function PublicTrackingPage() {
 
             <div className="mt-6 grid grid-cols-2 sm:grid-cols-6 gap-2">
               {STATUS_STEPS.map((step, idx) => {
-                const isFailed = tracking.currentStatus === 'FAILED';
+                const isFailed = isInterruptedStatus(tracking.currentStatus);
                 const completed = !isFailed && idx <= statusMeta.stepIndex;
                 const active = idx === statusMeta.stepIndex;
                 return (
@@ -233,7 +241,17 @@ export function PublicTrackingPage() {
               })}
             </div>
 
-            {tracking.failReason && (
+            {tracking.currentStatus === 'CANCELLED' && (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-700">
+                <XCircle className="h-4 w-4 shrink-0 text-slate-500" />
+                <span>
+                  <strong>Vận đơn đã bị hủy.</strong>{' '}
+                  {tracking.timeline.find((t) => t.status === 'CANCELLED')?.description}
+                </span>
+              </div>
+            )}
+
+            {tracking.failReason && tracking.currentStatus !== 'CANCELLED' && (
               <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
                 <span>
@@ -243,6 +261,17 @@ export function PublicTrackingPage() {
               </div>
             )}
 
+            {!isFull && (
+              <div className="mt-6 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-800">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Bạn đang xem bản tra cứu công khai: thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.
+                  Shop chủ đơn đăng nhập để xem đầy đủ.
+                </span>
+              </div>
+            )}
+
+            {isFull ? (
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-xl bg-slate-50 p-4 text-sm">
               <div>
                 <div className="text-xs font-semibold text-slate-500">Hành trình tuyến</div>
@@ -270,6 +299,23 @@ export function PublicTrackingPage() {
                 </div>
               </div>
             </div>
+            ) : (
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 text-sm">
+              <div>
+                <div className="text-xs font-semibold text-slate-500">Hành trình tuyến</div>
+                <div className="mt-1 font-bold text-slate-900">
+                  {tracking.senderDistrict} → {tracking.receiverDistrict}
+                </div>
+                <div className="text-xs text-slate-500">Người nhận: {tracking.receiverName}</div>
+              </div>
+              <div>
+                <div className="text-xs font-semibold text-slate-500">Cập nhật lần cuối</div>
+                <div className="mt-1 font-bold text-slate-900">{formatDateTime(tracking.updatedAt)}</div>
+              </div>
+            </div>
+            )}
+
+            <ShipperLiveLocation trackingCode={tracking.trackingCode} status={tracking.currentStatus} />
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -284,7 +330,7 @@ export function PublicTrackingPage() {
                   <span
                     className={`absolute -left-[27px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full ring-4 ring-white ${
                       index === 0
-                        ? evt.status === 'FAILED'
+                        ? isInterruptedStatus(evt.status)
                           ? 'bg-rose-500'
                           : 'bg-spx-orange'
                         : 'bg-slate-300'
@@ -306,9 +352,11 @@ export function PublicTrackingPage() {
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3" /> {evt.location}
                     </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Truck className="h-3 w-3" /> Tác nhân: {evt.actorCode}
-                    </span>
+                    {evt.actorCode && (
+                      <span className="inline-flex items-center gap-1">
+                        <Truck className="h-3 w-3" /> Tác nhân: {evt.actorCode}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

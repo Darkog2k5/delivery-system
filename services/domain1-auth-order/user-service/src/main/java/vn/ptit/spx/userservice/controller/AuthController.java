@@ -9,24 +9,55 @@ import vn.ptit.spx.userservice.dto.AuthResponse;
 import vn.ptit.spx.userservice.dto.LoginRequest;
 import vn.ptit.spx.userservice.dto.RegisterRequest;
 import vn.ptit.spx.userservice.dto.UserDto;
+import vn.ptit.spx.userservice.dto.AccountDtos.ForgotPasswordRequest;
+import vn.ptit.spx.userservice.dto.AccountDtos.ForgotPasswordResponse;
+import vn.ptit.spx.userservice.dto.AccountDtos.ResetPasswordRequest;
 import vn.ptit.spx.userservice.exception.ApiException;
 import vn.ptit.spx.userservice.service.AuthService;
+import vn.ptit.spx.userservice.service.PasswordResetService;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
         AuthResponse result = authService.register(request);
+        String message = result.accessToken() == null
+                ? "Đăng ký thành công. Hồ sơ tài xế đang chờ Quản trị viên duyệt"
+                : "Đăng ký tài khoản thành công";
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created("Đăng ký tài khoản thành công", result));
+                .body(ApiResponse.created(message, result));
+    }
+
+    /** UC03 bước 1: yêu cầu mã OTP khôi phục mật khẩu. */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<ForgotPasswordResponse>> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request
+    ) {
+        ForgotPasswordResponse result = passwordResetService.requestOtp(request.identifier());
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Đã gửi mã OTP tới số điện thoại " + result.maskedPhone(), result));
+    }
+
+    /** UC03 bước 2: xác thực OTP và đặt mật khẩu mới. */
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request
+    ) {
+        passwordResetService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Đặt lại mật khẩu thành công. Vui lòng đăng nhập bằng mật khẩu mới", Map.of("reset", true)));
     }
 
     @PostMapping("/login")

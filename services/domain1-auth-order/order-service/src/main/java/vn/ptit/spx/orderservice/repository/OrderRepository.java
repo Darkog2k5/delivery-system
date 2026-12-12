@@ -11,4 +11,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     boolean existsByTrackingCodeIgnoreCase(String trackingCode);
     List<Order> findByCustomerCodeOrderByCreatedAtDesc(String customerCode);
     List<Order> findAllByOrderByCreatedAtDesc();
+    List<Order> findByOrderStatusAndSettlementCodeIsNull(String orderStatus);
+    List<Order> findByTrackingCodeIn(List<String> trackingCodes);
+    List<Order> findByCreatedAtBetween(java.time.Instant from, java.time.Instant to);
+    List<Order> findByAssignedShipperCodeIsNotNullAndRatingStarsIsNotNull();
 }

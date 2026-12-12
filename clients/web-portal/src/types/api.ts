@@ -15,10 +15,47 @@ export interface UserInfo {
   role: UserRole;
   hubCode?: string | null;
   defaultAddress?: string | null;
+  active?: boolean;
+  lockReason?: string | null;
+  approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  approvalNote?: string | null;
+  createdAt?: string;
+}
+
+export interface ForgotPasswordResult {
+  maskedPhone: string;
+  deliveryChannel: string;
+  expiresInSeconds: number;
+  maxAttempts: number;
+  demoOtp?: string | null;
+}
+
+export type AddressType = 'PICKUP' | 'DELIVERY';
+
+export interface AddressBookEntry {
+  id: number;
+  addressType: AddressType;
+  label: string;
+  contactName: string;
+  contactPhone: string;
+  addressLine: string;
+  district: string;
+  isDefault: boolean;
+}
+
+export interface AddressInput {
+  addressType: AddressType;
+  label: string;
+  contactName: string;
+  contactPhone: string;
+  addressLine: string;
+  district: string;
+  isDefault?: boolean;
 }
 
 export interface AuthData {
-  accessToken: string;
+  /** null khi Shipper vừa đăng ký và đang chờ Admin duyệt (UC24). */
+  accessToken: string | null;
   tokenType: string;
   expiresInMs: number;
   user: UserInfo;
@@ -43,6 +80,8 @@ export interface FeeCalculationResult {
   distanceSurcharge: number;
   weightSurcharge: number;
   shippingFee: number;
+  surchargeFee?: number;
+  feeConfigVersion?: number;
   originHubCode: string;
   destinationHubCode: string;
   routeType?: string;
@@ -137,6 +176,16 @@ export interface OrderItem {
   estimatedDeliveryFrom?: string | null;
   estimatedDeliveryTo?: string | null;
   routeType?: string | null;
+  cancelReason?: string | null;
+  cancelledBy?: string | null;
+  cancelledAt?: string | null;
+  ratingStars?: number | null;
+  ratingComment?: string | null;
+  codStatus?: 'NONE' | 'PENDING' | 'COLLECTED' | 'REMITTED' | 'SETTLED' | string;
+  settlementCode?: string | null;
+  paymentStatus?: 'PAID' | 'UNPAID' | string;
+  paymentMethod?: string | null;
+  paidAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -212,6 +261,11 @@ export interface HubInfo {
   hubName: string;
   district: string;
   address: string;
+  lat?: number;
+  lng?: number;
+  shipperCount?: number;
+  onlineShippers?: number;
+  activeOrders?: number;
 }
 
 export interface DispatchDashboardData {
@@ -245,6 +299,7 @@ export interface TrackingReadModel {
   senderDistrict: string;
   receiverName: string;
   receiverDistrict: string;
+  receiverPhone?: string | null;
   itemName: string;
   codAmount: number;
   shippingFee: number;
@@ -262,6 +317,8 @@ export interface TrackingReadModel {
   timeline: TrackingTimelineItem[];
   createdAt: string;
   updatedAt: string;
+  /** FULL: chủ đơn / tài xế được gán / Admin; PUBLIC: bản rút gọn cho người khác */
+  detailLevel?: 'FULL' | 'PUBLIC';
 }
 
 export interface PublicTrackingSummary {

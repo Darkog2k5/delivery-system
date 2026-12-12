@@ -12,7 +12,13 @@ import {
   CalendarClock,
 } from 'lucide-react';
 import { ApiError, getStoredUser, fdeliApi } from '../services/api';
-import { DispatchDashboardData, EtaMetricsData } from '../types/api';
+import {
+  DispatchDashboardData,
+  DispatchOrder,
+  EtaMetricsData,
+  ShipperProfile,
+} from '../types/api';
+import { AutoAssignPanel } from '../components/admin/AutoAssignPanel';
 import {
   ORDER_STATUS_META,
   formatCurrency,
@@ -68,9 +74,29 @@ export function AdminDashboardPage() {
     loadDashboard();
   }, [statusFilter, hubFilter]);
 
-  const handleAssign = async (trackingCode: string) => {
-    const shipperCode =
-      selectedShipper[trackingCode] || dashboard?.shippers[0]?.shipperCode || 'SHIPPER_01';
+  /** Tài xế mặc định cho đơn: cùng bưu cục, ưu tiên ONLINE rồi ít đơn đang giữ nhất. */
+  const defaultShipperFor = (order: DispatchOrder): string => {
+    const shippers = dashboard?.shippers ?? [];
+    const best = (list: ShipperProfile[]) =>
+      [...list].sort(
+        (a, b) =>
+          Number(b.isOnline) - Number(a.isOnline) ||
+          a.activeOrdersCount - b.activeOrdersCount ||
+          a.shipperCode.localeCompare(b.shipperCode),
+      )[0];
+    return (best(shippers.filter((s) => s.hubCode === order.hubCode)) || best(shippers))?.shipperCode || '';
+  };
+
+  const shipperLabel = (s: ShipperProfile) =>
+    `${s.shipperCode} · ${s.isOnline ? 'ONLINE' : 'offline'} · ${s.activeOrdersCount} đơn`;
+
+  const handleAssign = async (order: DispatchOrder) => {
+    const trackingCode = order.trackingCode;
+    const shipperCode = selectedShipper[trackingCode] || defaultShipperFor(order);
+    if (!shipperCode) {
+      setErrorMsg('Chưa có tài xế nào trong hệ thống để gán');
+      return;
+    }
     setErrorMsg(null);
     setToastMsg(null);
     try {
@@ -266,7 +292,7 @@ export function AdminDashboardPage() {
                 Đội ngũ Tài xế Shipper ({dashboard.summary.onlineShippers}/
                 {dashboard.summary.totalShippers} Online)
               </h2>
-              <div className="mt-3 space-y-2 text-xs">
+              <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
                 {dashboard.shippers.map((s) => (
                   <div
                     key={s.shipperCode}
@@ -294,6 +320,12 @@ export function AdminDashboardPage() {
               </div>
             </div>
           </div>
+
+          <AutoAssignPanel
+            hubFilter={hubFilter}
+            pendingCount={dashboard.summary.byStatus.CREATED || 0}
+            onAssigned={loadDashboard}
+          />
 
           {/* Filter Bar & Master Orders Table */}
           <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -430,9 +462,7 @@ export function AdminDashboardPage() {
                               <>
                                 <select
                                   value={
-                                    selectedShipper[order.trackingCode] ||
-                                    dashboard.shippers[0]?.shipperCode ||
-                                    'SHIPPER_01'
+                                    selectedShipper[order.trackingCode] || defaultShipperFor(order)
                                   }
                                   onChange={(e) =>
                                     setSelectedShipper({
@@ -440,16 +470,29 @@ export function AdminDashboardPage() {
                                       [order.trackingCode]: e.target.value,
                                     })
                                   }
-                                  className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium"
+                                  className="max-w-[230px] rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium"
                                 >
-                                  {dashboard.shippers.map((s) => (
-                                    <option key={s.shipperCode} value={s.shipperCode}>
-                                      {s.shipperCode} ({s.hubCode})
-                                    </option>
-                                  ))}
+                                  <optgroup label={`Cùng bưu cục ${order.hubCode}`}>
+                                    {dashboard.shippers
+                                      .filter((s) => s.hubCode === order.hubCode)
+                                      .map((s) => (
+                                        <option key={s.shipperCode} value={s.shipperCode}>
+                                          {shipperLabel(s)}
+                                        </option>
+                                      ))}
+                                  </optgroup>
+                                  <optgroup label="Bưu cục khác">
+                                    {dashboard.shippers
+                                      .filter((s) => s.hubCode !== order.hubCode)
+                                      .map((s) => (
+                                        <option key={s.shipperCode} value={s.shipperCode}>
+                                          {shipperLabel(s)} ({s.hubCode})
+                                        </option>
+                                      ))}
+                                  </optgroup>
                                 </select>
                                 <button
-                                  onClick={() => handleAssign(order.trackingCode)}
+                                  onClick={() => handleAssign(order)}
                                   className="rounded-lg bg-spx-orange px-2.5 py-1 text-[11px] font-bold text-white hover:bg-spx-dark"
                                 >
                                   Gán đơn

@@ -1,9 +1,14 @@
 package vn.ptit.spx.android.ui
 
 import java.text.NumberFormat
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 object WaybillUiHelper {
+    private val VN = Locale("vi", "VN")
+    private val VN_ZONE: TimeZone = TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
+
     val STATUS_STEPS = listOf(
         "CREATED" to "1. Tạo đơn",
         "WAITING_FOR_PICKUP" to "2. Chờ lấy",
@@ -32,6 +37,7 @@ object WaybillUiHelper {
         "OUT_FOR_DELIVERY" -> "Đang đi giao"
         "DELIVERED" -> "Giao thành công"
         "FAILED" -> "Giao thất bại"
+        "CANCELLED" -> "Đã hủy"
         else -> status
     }
 
@@ -77,7 +83,72 @@ object WaybillUiHelper {
     }
 
     fun formatVnd(amount: Long): String {
-        val formatter = NumberFormat.getInstance(Locale("vi", "VN"))
+        val formatter = NumberFormat.getInstance(VN)
         return "${formatter.format(amount)} đ"
+    }
+
+    /** 3.256 -> "3,26 km"; dưới 1 km hiển thị mét. */
+    fun formatKm(km: Double): String =
+        if (km < 1.0) "${Math.round(km * 1000)} m" else String.format(VN, "%.2f km", km)
+
+    /** 75 -> "1 giờ 15 phút". */
+    fun formatDuration(minutes: Int): String = when {
+        minutes < 60 -> "$minutes phút"
+        minutes % 60 == 0 -> "${minutes / 60} giờ"
+        else -> "${minutes / 60} giờ ${minutes % 60} phút"
+    }
+
+    fun formatPercent(value: Double): String = String.format(VN, "%.1f%%", value)
+
+    /** Số trên chuông thông báo. */
+    fun badgeText(unread: Int): String? = when {
+        unread <= 0 -> null
+        unread > 99 -> "99+"
+        else -> unread.toString()
+    }
+
+    fun remittanceStatusLabel(status: String): String = when (status) {
+        "SUBMITTED" -> "Chờ bưu cục xác nhận"
+        "CONFIRMED" -> "Đã xác nhận"
+        "REJECTED" -> "Bị từ chối"
+        else -> status
+    }
+
+    /** Bản tra cứu rút gọn (người không có quyền xem đầy đủ). */
+    fun isPublicView(detailLevel: String?): Boolean = detailLevel.equals("PUBLIC", ignoreCase = true)
+
+    /**
+     * ISO-8601 UTC ("2026-12-09T13:24:46.973Z", có/không phần lẻ giây) -> "20:24 09/12/2026" giờ Việt Nam.
+     * Không dùng java.time để chạy được từ Android 7 (minSdk 24) mà không cần desugaring.
+     */
+    fun formatDateTime(iso: String?): String {
+        if (iso.isNullOrBlank() || iso.length < 19) return iso ?: ""
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            val date = parser.parse(iso.substring(0, 19)) ?: return iso
+            SimpleDateFormat("HH:mm dd/MM/yyyy", VN).apply { timeZone = VN_ZONE }.format(date)
+        } catch (_: Exception) {
+            iso
+        }
+    }
+
+    /** "2026-12-09" -> "09/12". */
+    fun shortDate(isoDate: String): String {
+        val parts = isoDate.take(10).split("-")
+        return if (parts.size == 3) "${parts[2]}/${parts[1]}" else isoDate
+    }
+
+    /**
+     * Kích thước ảnh sau khi thu nhỏ để cạnh dài nhất ≤ maxEdge (giữ tỉ lệ, không phóng to).
+     * Ảnh camera 12MP nặng vài MB – thu về ~1600px để luôn dưới giới hạn 5MB của server.
+     */
+    fun scaledSize(width: Int, height: Int, maxEdge: Int = 1600): Pair<Int, Int> {
+        if (width <= 0 || height <= 0) return 0 to 0
+        val longest = maxOf(width, height)
+        if (longest <= maxEdge) return width to height
+        val ratio = maxEdge.toDouble() / longest
+        return maxOf(1, Math.round(width * ratio).toInt()) to maxOf(1, Math.round(height * ratio).toInt())
     }
 }

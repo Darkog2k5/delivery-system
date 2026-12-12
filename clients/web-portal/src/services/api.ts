@@ -1,5 +1,8 @@
 import {
+  AddressBookEntry,
+  AddressInput,
   AuthData,
+  ForgotPasswordResult,
   DispatchDashboardData,
   DispatchOrder,
   DistrictLocation,
@@ -47,16 +50,19 @@ export function getStoredUser(): UserInfo | null {
 }
 
 export function saveAuthSession(auth: AuthData) {
+  if (!auth.accessToken) return;
   localStorage.setItem(TOKEN_KEY, auth.accessToken);
   localStorage.setItem(USER_KEY, JSON.stringify(auth.user));
+  window.dispatchEvent(new Event('spx-auth-changed'));
 }
 
 export function clearAuthSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  window.dispatchEvent(new Event('spx-auth-changed'));
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit = {},
   withAuth = true,
@@ -81,12 +87,44 @@ async function request<T>(
   const payload = (await res.json()) as StandardResponse<T>;
   if (!res.ok) {
     const errData = (payload?.data || {}) as Record<string, any>;
+    // UC24: tài khoản bị Admin khóa trong lúc đang đăng nhập → đăng xuất ngay
+    if (withAuth && errData.errorCode === 'ERR_ACCOUNT_LOCKED') {
+      clearAuthSession();
+    }
     throw new ApiError(
       payload?.status || res.status,
       payload?.message || 'Yêu cầu thất bại',
       errData.errorCode,
     );
   }
+  return payload.data;
+}
+
+/** Gọi API trả về dữ liệu nhị phân/văn bản (ảnh minh chứng, file CSV mẫu) kèm JWT. */
+export async function requestRaw(path: string, options: RequestInit = {}): Promise<Response> {
+  const headers: Record<string, string> = { ...((options.headers as Record<string, string>) || {}) };
+  const token = getStoredToken();
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await fetch(`${GATEWAY_URL}${path}`, { ...options, headers });
+  if (!res.ok) {
+    let message = 'Yêu cầu thất bại';
+    let errorCode: string | undefined;
+    try {
+      const payload = (await res.json()) as StandardResponse<Record<string, any>>;
+      message = payload?.message || message;
+      errorCode = payload?.data?.errorCode;
+    } catch {
+      /* không phải JSON */
+    }
+    throw new ApiError(res.status, message, errorCode);
+  }
+  return res;
+}
+
+/** Upload multipart (không đặt Content-Type để trình duyệt tự gắn boundary). */
+export async function requestForm<T>(path: string, form: FormData): Promise<T> {
+  const res = await requestRaw(path, { method: 'POST', body: form });
+  const payload = (await res.json()) as StandardResponse<T>;
   return payload.data;
 }
 
@@ -118,6 +156,70 @@ export const fdeliApi = {
       },
       false,
     ),
+
+  // ---------------- UC03: Quên mật khẩu ----------------
+  forgotPassword: (identifier: string) =>
+    request<ForgotPasswordResult>(
+      '/api/auth/forgot-password',
+      { method: 'POST', body: JSON.stringify({ identifier }) },
+      false,
+    ),
+
+  resetPassword: (identifier: string, otp: string, newPassword: string) =>
+    request<{ reset: boolean }>(
+      '/api/auth/reset-password',
+      { method: 'POST', body: JSON.stringify({ identifier, otp, newPassword }) },
+      false,
+    ),
+
+  // ---------------- UC04: Hồ sơ cá nhân ----------------
+  getMe: () => request<UserInfo>('/api/auth/me'),
+
+  updateProfile: (body: { fullName: string; email?: string; defaultAddress?: string }) =>
+    request<AuthData>('/api/users/me', { method: 'PUT', body: JSON.stringify(body) }),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ changed: boolean }>('/api/users/me/password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+
+  // ---------------- UC05: Sổ địa chỉ ----------------
+  listAddresses: () => request<AddressBookEntry[]>('/api/users/me/addresses'),
+
+  createAddress: (body: AddressInput) =>
+    request<AddressBookEntry>('/api/users/me/addresses', { method: 'POST', body: JSON.stringify(body) }),
+
+  updateAddress: (id: number, body: AddressInput) =>
+    request<AddressBookEntry>(`/api/users/me/addresses/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+
+  setDefaultAddress: (id: number) =>
+    request<AddressBookEntry>(`/api/users/me/addresses/${id}/default`, { method: 'PATCH' }),
+
+  deleteAddress: (id: number) =>
+    request<{ deleted: boolean }>(`/api/users/me/addresses/${id}`, { method: 'DELETE' }),
+
+  // ---------------- UC24: Quản trị người dùng ----------------
+  searchUsers: (params: { role?: string; status?: string; keyword?: string }) => {
+    const q = new URLSearchParams();
+    if (params.role) q.set('role', params.role);
+    if (params.status) q.set('status', params.status);
+    if (params.keyword) q.set('keyword', params.keyword);
+    const qs = q.toString();
+    return request<UserInfo[]>(`/api/users${qs ? `?${qs}` : ''}`);
+  },
+
+  updateUserStatus: (userCode: string, active: boolean, reason?: string) =>
+    request<UserInfo>(`/api/users/${encodeURIComponent(userCode)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active, reason }),
+    }),
+
+  reviewShipper: (userCode: string, approved: boolean, note?: string, hubCode?: string) =>
+    request<UserInfo>(`/api/users/${encodeURIComponent(userCode)}/approval`, {
+      method: 'PATCH',
+      body: JSON.stringify({ approved, note, hubCode }),
+    }),
 
   getLocations: () =>
     request<DistrictLocation[]>('/api/orders/locations', {}, false),
@@ -183,6 +285,12 @@ export const fdeliApi = {
 
   getMyOrders: () => request<OrderItem[]>('/api/orders/my'),
 
+  cancelOrder: (trackingCode: string, reason: string) =>
+    request<OrderItem>(`/api/orders/${encodeURIComponent(trackingCode)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
   getOrderLabel: (trackingCode: string) =>
     request<OrderLabel>(`/api/orders/${encodeURIComponent(trackingCode)}/label`),
 
@@ -190,7 +298,7 @@ export const fdeliApi = {
     request<TrackingReadModel>(
       `/api/tracking/${encodeURIComponent(trackingCode)}`,
       {},
-      false,
+      true, // có token: chủ đơn / tài xế được gán / Admin nhận bản đầy đủ; không có: bản rút gọn
     ),
 
   getRecentPublicTracking: () =>
@@ -257,7 +365,7 @@ export const fdeliApi = {
 
   confirmDeliver: (
     trackingCode: string,
-    payload: { receiverSignature?: string; codCollected?: boolean; note?: string },
+    payload: { receiverSignature?: string; codCollected?: boolean; note?: string; proofImageUrl?: string },
   ) =>
     request<DispatchOrder>(
       `/api/dispatch/orders/${encodeURIComponent(trackingCode)}/deliver`,

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusCircle,
   Calculator,
@@ -9,9 +9,15 @@ import {
   AlertCircle,
   CalendarClock,
   Sparkles,
+  Ban,
+  BookUser,
+  CreditCard,
+  MessageSquareWarning,
+  Star,
 } from 'lucide-react';
 import { ApiError, getStoredUser, fdeliApi } from '../services/api';
 import {
+  AddressBookEntry,
   DistrictLocation,
   EtaPredictionResult,
   FeeCalculationResult,
@@ -19,6 +25,7 @@ import {
   OrderLabel,
 } from '../types/api';
 import {
+  CANCELLABLE_STATUSES,
   ORDER_STATUS_META,
   REGION_LABELS,
   ROUTE_TYPE_LABELS,
@@ -27,6 +34,17 @@ import {
   formatEtaRange,
 } from '../utils/status';
 import { ShippingLabelModal } from '../components/ShippingLabelModal';
+import { ComplaintModal, RatingModal } from '../components/shop/ShopModals';
+import { extApi } from '../services/extendedApi';
+import type { PackageTemplate } from '../types/extended';
+
+const COD_STATUS_LABEL: Record<string, string> = {
+  PENDING: 'COD chờ thu',
+  COLLECTED: 'Shipper đã thu',
+  REMITTED: 'Đã nộp về bưu cục',
+  SETTLED: 'Đã đối soát',
+};
+const COMPLAINABLE = ['WAITING_FOR_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'];
 
 export function ShopPortalPage() {
   const navigate = useNavigate();
@@ -41,6 +59,18 @@ export function ShopPortalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('Khách hàng đổi ý, không mua nữa');
+  const [cancelling, setCancelling] = useState(false);
+  const [ratingOrder, setRatingOrder] = useState<OrderItem | null>(null);
+  const [complaintOrder, setComplaintOrder] = useState<OrderItem | null>(null);
+  const [payingCode, setPayingCode] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<PackageTemplate[]>([]);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // UC05: sổ địa chỉ để chọn nhanh người gửi / người nhận
+  const [addressBook, setAddressBook] = useState<AddressBookEntry[]>([]);
+  const [senderContact, setSenderContact] = useState<{ name?: string; phone?: string }>({});
 
   const [form, setForm] = useState({
     senderAddress: user?.defaultAddress || '120 Lê Lợi',
@@ -65,7 +95,73 @@ export function ShopPortalPage() {
     }
     fdeliApi.getLocations().then(setLocations).catch(() => {});
     fetchOrders();
+    if (user.role === 'ROLE_CUSTOMER') extApi.templates().then(setTemplates).catch(() => {});
+    // UC30: quay về từ cổng thanh toán Sandbox
+    const paymentResult = searchParams.get('payment');
+    const txnRef = searchParams.get('txnRef');
+    if (paymentResult && txnRef) {
+      extApi
+        .paymentStatus(txnRef)
+        .then((p) =>
+          p.status === 'SUCCESS'
+            ? setSuccessMsg(`Thanh toán online thành công ${formatCurrency(p.amount)} cho vận đơn ${p.trackingCode} (mã GD ${p.gatewayTransactionNo}).`)
+            : setErrorMsg(`Thanh toán vận đơn ${p.trackingCode} chưa thành công: ${p.message || p.status}`),
+        )
+        .catch(() => {})
+        .finally(() => setSearchParams({}, { replace: true }));
+    }
+    fdeliApi
+      .listAddresses()
+      .then((list) => {
+        setAddressBook(list);
+        const pickup = list.find((a) => a.addressType === 'PICKUP' && a.isDefault);
+        if (pickup) applyAddress(pickup);
+      })
+      .catch(() => {});
   }, []);
+
+  const applyAddress = (a: AddressBookEntry) => {
+    if (a.addressType === 'PICKUP') {
+      setSenderContact({ name: a.contactName, phone: a.contactPhone });
+      setForm((f) => ({ ...f, senderAddress: a.addressLine, senderDistrict: a.district }));
+    } else {
+      setForm((f) => ({
+        ...f,
+        receiverName: a.contactName,
+        receiverPhone: a.contactPhone,
+        receiverAddress: a.addressLine,
+        receiverDistrict: a.district,
+      }));
+    }
+  };
+
+  const addressPicker = (type: 'PICKUP' | 'DELIVERY') => {
+    const list = addressBook.filter((a) => a.addressType === type);
+    if (list.length === 0) return null;
+    return (
+      <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
+        <BookUser className="h-4 w-4 shrink-0 text-spx-orange" />
+        <select
+          defaultValue=""
+          onChange={(e) => {
+            const picked = list.find((a) => String(a.id) === e.target.value);
+            if (picked) applyAddress(picked);
+          }}
+          className="w-full bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+        >
+          <option value="" disabled>
+            {type === 'PICKUP' ? 'Chọn địa chỉ lấy hàng từ sổ địa chỉ…' : 'Chọn người nhận từ sổ địa chỉ…'}
+          </option>
+          {list.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.label} — {a.contactName}, {a.addressLine}, {a.district}
+              {a.isDefault ? ' (mặc định)' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  };
 
   useEffect(() => {
     if (form.actualWeightGram <= 0) {
@@ -118,6 +214,34 @@ export function ShopPortalPage() {
       .filter((g) => g.items.length > 0);
   }, [locations]);
 
+  // UC30: tạo giao dịch và chuyển sang cổng thanh toán Sandbox
+  const handlePayOnline = async (trackingCode: string) => {
+    setErrorMsg(null);
+    setPayingCode(trackingCode);
+    try {
+      const payment = await extApi.createPayment(trackingCode);
+      window.location.href = payment.paymentUrl;
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Không tạo được giao dịch thanh toán');
+      setPayingCode(null);
+    }
+  };
+
+  const applyTemplate = (id: string) => {
+    const t = templates.find((x) => String(x.id) === id);
+    if (!t) return;
+    setForm((f) => ({
+      ...f,
+      itemName: t.itemName,
+      actualWeightGram: t.weightGram,
+      lengthCm: t.lengthCm,
+      widthCm: t.widthCm,
+      heightCm: t.heightCm,
+      codAmount: t.codAmount ?? f.codAmount,
+      note: t.note ?? f.note,
+    }));
+  };
+
   const fetchOrders = async () => {
     setLoadingOrders(true);
     try {
@@ -139,8 +263,8 @@ export function ShopPortalPage() {
     setSuccessMsg(null);
     try {
       const created = await fdeliApi.createOrder({
-        senderName: user?.fullName,
-        senderPhone: user?.phone,
+        senderName: senderContact.name || user?.fullName,
+        senderPhone: senderContact.phone || user?.phone,
         senderAddress: form.senderAddress,
         senderDistrict: form.senderDistrict,
         receiverName: form.receiverName,
@@ -169,6 +293,25 @@ export function ShopPortalPage() {
     }
   };
 
+  const handleCancelSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    setCancelling(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      await fdeliApi.cancelOrder(cancelTarget, cancelReason);
+      setSuccessMsg(`Đã hủy vận đơn ${cancelTarget}. Hệ thống đã thu hồi đơn khỏi tài xế.`);
+      setCancelTarget(null);
+      await fetchOrders();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : 'Hủy vận đơn thất bại');
+      setCancelTarget(null);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const handleOpenLabel = async (trackingCode: string) => {
     try {
       const label = await fdeliApi.getOrderLabel(trackingCode);
@@ -178,7 +321,9 @@ export function ShopPortalPage() {
     }
   };
 
-  const totalCod = orders.reduce((sum, o) => sum + Number(o.codAmount || 0), 0);
+  const totalCod = orders
+    .filter((o) => o.orderStatus !== 'CANCELLED')
+    .reduce((sum, o) => sum + Number(o.codAmount || 0), 0);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
@@ -224,6 +369,16 @@ export function ShopPortalPage() {
           </h2>
 
           <form onSubmit={handleCreateOrder} className="mt-4 space-y-3.5 text-sm">
+            {addressBook.length === 0 && (
+              <div className="text-[11px] text-slate-500">
+                Mẹo: lưu địa chỉ quen trong{' '}
+                <Link to="/profile" className="font-semibold text-spx-orange hover:underline">
+                  Sổ địa chỉ (UC05)
+                </Link>{' '}
+                để chọn nhanh khi tạo đơn.
+              </div>
+            )}
+            {addressPicker('PICKUP')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600">
@@ -263,6 +418,7 @@ export function ShopPortalPage() {
               </div>
             </div>
 
+            {addressPicker('DELIVERY')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-600">
@@ -327,6 +483,24 @@ export function ShopPortalPage() {
                 />
               </div>
             </div>
+
+            {templates.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu (UC07)</label>
+                <select
+                  defaultValue=""
+                  onChange={(e) => applyTemplate(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                >
+                  <option value="">— Chọn mẫu hàng —</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {t.itemName} · {t.weightGram}g
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-semibold text-slate-600">
@@ -556,6 +730,14 @@ export function ShopPortalPage() {
                           <div className="font-bold text-spx-orange">
                             COD: {formatCurrency(order.codAmount)}
                           </div>
+                          {order.codAmount > 0 && order.codStatus && COD_STATUS_LABEL[order.codStatus] && (
+                            <div className="text-[10px] text-slate-500">{COD_STATUS_LABEL[order.codStatus]}</div>
+                          )}
+                          {order.paymentStatus === 'PAID' && (
+                            <span className="mt-0.5 inline-block rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Đã TT online
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 pr-3 align-top whitespace-nowrap">
                           <span
@@ -563,9 +745,17 @@ export function ShopPortalPage() {
                           >
                             {meta.label}
                           </span>
+                          {order.orderStatus === 'CANCELLED' && order.cancelReason && (
+                            <div
+                              className="mt-1 max-w-[160px] whitespace-normal text-[10px] text-slate-500"
+                              title={order.cancelReason}
+                            >
+                              Lý do: {order.cancelReason}
+                            </div>
+                          )}
                         </td>
-                        <td className="py-3 text-right align-top">
-                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <td className="w-[210px] min-w-[210px] py-3 text-right align-top">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleOpenLabel(order.trackingCode)}
                               className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
@@ -580,6 +770,50 @@ export function ShopPortalPage() {
                               <ExternalLink className="h-3 w-3" />
                               Hành trình
                             </Link>
+                            {order.paymentStatus !== 'PAID' && order.orderStatus !== 'CANCELLED' && !order.settlementCode && (
+                              <button
+                                onClick={() => handlePayOnline(order.trackingCode)}
+                                disabled={payingCode === order.trackingCode}
+                                title="Thanh toán cước online qua cổng Sandbox (UC30)"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
+                              >
+                                <CreditCard className="h-3 w-3" />
+                                Thanh toán
+                              </button>
+                            )}
+                            {order.orderStatus === 'DELIVERED' && order.assignedShipperCode && (
+                              order.ratingStars ? (
+                                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-500" title={order.ratingComment || ''}>
+                                  {order.ratingStars}<Star className="h-3 w-3 fill-amber-400" />
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => setRatingOrder(order)}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-200 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-50"
+                                >
+                                  <Star className="h-3 w-3" />
+                                  Đánh giá
+                                </button>
+                              )
+                            )}
+                            {COMPLAINABLE.includes(order.orderStatus) && (
+                              <button
+                                onClick={() => setComplaintOrder(order)}
+                                title="Khiếu nại / yêu cầu bồi thường (UC13)"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                              >
+                                <MessageSquareWarning className="h-3 w-3" />
+                              </button>
+                            )}
+                            {CANCELLABLE_STATUSES.includes(order.orderStatus) && (
+                              <button
+                                onClick={() => setCancelTarget(order.trackingCode)}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                              >
+                                <Ban className="h-3 w-3" />
+                                Hủy đơn
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -593,6 +827,71 @@ export function ShopPortalPage() {
       </div>
 
       <ShippingLabelModal label={activeLabel} onClose={() => setActiveLabel(null)} />
+
+      {ratingOrder && (
+        <RatingModal
+          order={ratingOrder}
+          onClose={() => setRatingOrder(null)}
+          onDone={(text) => {
+            setRatingOrder(null);
+            setSuccessMsg(text);
+            fetchOrders();
+          }}
+        />
+      )}
+      {complaintOrder && (
+        <ComplaintModal
+          order={complaintOrder}
+          onClose={() => setComplaintOrder(null)}
+          onDone={(text) => {
+            setComplaintOrder(null);
+            setSuccessMsg(text);
+          }}
+        />
+      )}
+
+      {/* UC10: Cancel order confirmation */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <form
+            onSubmit={handleCancelSubmit}
+            className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Ban className="h-4 w-4 text-rose-600" />
+              Hủy vận đơn {cancelTarget} (UC10)
+            </h3>
+            <p className="text-xs text-slate-500">
+              Chỉ hủy được khi tài xế chưa lấy hàng. Nếu đơn đã được gán tài xế, hệ thống sẽ tự
+              thu hồi đơn khỏi danh sách lấy hàng của tài xế.
+            </p>
+            <label className="block text-xs font-semibold text-slate-600">Lý do hủy</label>
+            <textarea
+              rows={3}
+              maxLength={255}
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 p-2.5 text-xs"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold"
+              >
+                Không hủy
+              </button>
+              <button
+                type="submit"
+                disabled={cancelling}
+                className="rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-bold text-white disabled:opacity-60"
+              >
+                {cancelling ? 'Đang hủy...' : 'Xác nhận hủy đơn'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
