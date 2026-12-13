@@ -53,8 +53,12 @@ class WaybillUiHelperTest {
     @Test
     fun detectsPublicTrackingView() {
         assertTrue(WaybillUiHelper.isPublicView("PUBLIC"))
+        assertTrue(WaybillUiHelper.isPublicView("PUBLIC_VERIFIED"))
         assertFalse(WaybillUiHelper.isPublicView("FULL"))
         assertFalse(WaybillUiHelper.isPublicView(null))
+        assertTrue(WaybillUiHelper.isPhoneVerifiedView("PUBLIC_VERIFIED"))
+        assertFalse(WaybillUiHelper.isPhoneVerifiedView("PUBLIC"))
+        assertFalse(WaybillUiHelper.isPhoneVerifiedView(null))
     }
 
     @Test

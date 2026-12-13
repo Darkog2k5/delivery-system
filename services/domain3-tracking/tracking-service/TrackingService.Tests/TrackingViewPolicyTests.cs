@@ -56,15 +56,16 @@ public class TrackingViewPolicyTests
         Assert.Equal("PUBLIC", pub.DetailLevel);
         Assert.Equal("OUT_FOR_DELIVERY", pub.CurrentStatus);
         Assert.Equal(3, pub.Timeline.Count);
-        Assert.Equal("Lan (N. T.)", pub.ReceiverName);
-        Assert.Equal("Tài (N. V.)", pub.AssignedShipperName);
-        Assert.Equal("090****777", pub.ReceiverPhone);
+        // Chỉ có mã vận đơn → không thấy bất kỳ tên người hay SĐT nào (kể cả bản che)
+        Assert.Equal(string.Empty, pub.ReceiverName);
+        Assert.Null(pub.AssignedShipperName);
+        Assert.Null(pub.ReceiverPhone);
         Assert.Equal(0, pub.CodAmount);
         Assert.Equal(0, pub.ShippingFee);
         Assert.Null(pub.AssignedShipperCode);
         Assert.Null(pub.ProofImageUrl);
         Assert.Null(pub.ReceiverSignature);
-        foreach (var secret in new[] { "SHOP_01", "SHIPPER_01", "Shop Thời Trang", "Nguyễn Thị Lan", "Nguyễn Văn Tài", "Thuốc", "Võ Văn Ngân", "Lê Lợi", "0909888777", "500000" })
+        foreach (var secret in new[] { "SHOP_01", "SHIPPER_01", "Shop Thời Trang", "Nguyễn Thị Lan", "Nguyễn Văn Tài", "Thuốc", "Võ Văn Ngân", "Lê Lợi", "0909888777", "777", "500000" })
             Assert.DoesNotContain(secret, json);
 
         Assert.Equal("TP. Thủ Đức", pub.Timeline[0].Location);
@@ -73,6 +74,66 @@ public class TrackingViewPolicyTests
         // bản gốc không bị sửa
         Assert.Equal("Nguyễn Thị Lan", full.ReceiverName);
         Assert.Equal(500000, full.CodAmount);
+    }
+
+    [Fact]
+    public void VerifiedPublicView_ShowsMaskedNamesOnly()
+    {
+        var pub = TrackingViewPolicy.ToPublic(Sample(), phoneVerified: true);
+        var json = JsonSerializer.Serialize(pub);
+
+        Assert.Equal("PUBLIC_VERIFIED", pub.DetailLevel);
+        Assert.Equal("Lan (N. T.)", pub.ReceiverName);
+        Assert.Equal("Tài (N. V.)", pub.AssignedShipperName);
+        Assert.Equal("090****777", pub.ReceiverPhone);
+        Assert.Equal(0, pub.CodAmount);
+        Assert.Null(pub.AssignedShipperCode);
+        foreach (var secret in new[] { "SHOP_01", "SHIPPER_01", "Nguyễn Thị Lan", "Nguyễn Văn Tài", "Thuốc", "Võ Văn Ngân", "0909888777", "500000" })
+            Assert.DoesNotContain(secret, json);
+    }
+
+    [Theory]
+    [InlineData("8777", true)]
+    [InlineData(" 8777 ", true)]
+    [InlineData("8778", false)]
+    [InlineData("777", false)]
+    [InlineData("98777", false)]
+    [InlineData("87a7", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void ReceiverPhoneMatches_ComparesLastFourDigits(string? input, bool expected)
+    {
+        Assert.Equal(expected, TrackingViewPolicy.ReceiverPhoneMatches(Sample(), input));
+    }
+
+    [Fact]
+    public void ReceiverPhoneMatches_IgnoresFormattingAndRejectsMissingPhone()
+    {
+        var m = Sample();
+        m.ReceiverPhone = "+84 909.888.777";
+        Assert.True(TrackingViewPolicy.ReceiverPhoneMatches(m, "8777"));
+        m.ReceiverPhone = null;
+        Assert.False(TrackingViewPolicy.ReceiverPhoneMatches(m, "8777"));
+    }
+
+    [Fact]
+    public void PhoneVerificationGuard_LocksAfterMaxFailuresThenExpires()
+    {
+        var now = new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc);
+        var guard = new PhoneVerificationGuard(() => now);
+
+        for (var i = 1; i < PhoneVerificationGuard.MaxFailures; i++)
+        {
+            Assert.Equal(PhoneVerificationGuard.MaxFailures - i, guard.RegisterFailure("FDL1"));
+            Assert.Equal(0, guard.LockedSeconds("FDL1"));
+        }
+        Assert.Equal(0, guard.RegisterFailure("fdl1"));
+        Assert.True(guard.LockedSeconds("FDL1") > 0);
+        Assert.Equal(0, guard.LockedSeconds("FDL2"));
+
+        now = now.Add(PhoneVerificationGuard.Window);
+        Assert.Equal(0, guard.LockedSeconds("FDL1"));
+        Assert.Equal(PhoneVerificationGuard.MaxFailures - 1, guard.RegisterFailure("FDL1"));
     }
 
     [Fact]
