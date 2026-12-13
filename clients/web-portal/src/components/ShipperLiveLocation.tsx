@@ -35,7 +35,7 @@ export function ShipperLiveLocation({ trackingCode, status }: { trackingCode: st
       { ...loc.destination, label: `Điểm giao (${loc.destination.district})`, text: '⌂', color: '#0f172a' },
     ];
     if (loc.available && loc.position) {
-      list.push({ ...loc.position, label: `Tài xế ${loc.shipperName}`, text: '🛵', color: '#EE4D2D' });
+      list.push({ ...loc.position, label: 'Tài xế', text: '🛵', color: '#EE4D2D' });
     }
     return list;
   }, [loc]);
@@ -50,7 +50,7 @@ export function ShipperLiveLocation({ trackingCode, status }: { trackingCode: st
         </div>
         {loc.available ? (
           <div className="text-xs text-slate-600">
-            <b>{loc.shipperName}</b> cách điểm giao khoảng <b>{loc.distanceKm} km</b> · dự kiến <b>{loc.etaMinutes} phút</b> · cập nhật {fmtTime(loc.updatedAt)}
+            Tài xế cách điểm giao khoảng <b>{loc.distanceKm} km</b> · dự kiến <b>{loc.etaMinutes} phút</b> · cập nhật {fmtTime(loc.updatedAt)}
           </div>
         ) : (
           <div className="text-xs text-slate-500">{loc.reason}</div>

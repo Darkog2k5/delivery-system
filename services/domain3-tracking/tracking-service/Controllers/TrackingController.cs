@@ -11,11 +11,13 @@ public class TrackingController : ControllerBase
 {
     private readonly ITrackingRepository _repo;
     private readonly TrackingProjectorService _projector;
+    private readonly PhoneVerificationGuard _phoneGuard;
 
-    public TrackingController(ITrackingRepository repo, TrackingProjectorService projector)
+    public TrackingController(ITrackingRepository repo, TrackingProjectorService projector, PhoneVerificationGuard phoneGuard)
     {
         _repo = repo;
         _projector = projector;
+        _phoneGuard = phoneGuard;
     }
 
     [HttpGet("health")]
@@ -44,13 +46,16 @@ public class TrackingController : ControllerBase
 
     /// <summary>
     /// Tra cứu theo mã. Công khai, nhưng chỉ Admin / Shop chủ đơn / tài xế được gán (Gateway gắn X-User-*)
-    /// mới nhận bản đầy đủ; người khác nhận bản rút gọn (TrackingViewPolicy).
+    /// mới nhận bản đầy đủ; người khác nhận bản rút gọn (TrackingViewPolicy). Người nhận gửi kèm
+    /// header X-Receiver-Phone-Last4 (4 số cuối SĐT người nhận) để thấy thêm tên viết tắt (PUBLIC_VERIFIED).
+    /// Gửi qua header thay vì query string để 4 số không nằm trong access log / lịch sử trình duyệt.
     /// </summary>
     [HttpGet("{trackingCode}")]
     public async Task<IActionResult> TrackByCode(
         string trackingCode,
         [FromHeader(Name = "X-User-Code")] string? userCode = null,
-        [FromHeader(Name = "X-User-Role")] string? userRole = null)
+        [FromHeader(Name = "X-User-Role")] string? userRole = null,
+        [FromHeader(Name = "X-Receiver-Phone-Last4")] string? phoneLast4 = null)
     {
         var model = await _repo.GetByTrackingCodeAsync(trackingCode);
         if (model == null)
@@ -61,10 +66,37 @@ public class TrackingController : ControllerBase
                 new { errorCode = "ERR_TRACKING_NOT_FOUND", trackingCode }
             ));
         }
-        var view = TrackingViewPolicy.CanSeeFull(model, userCode, userRole)
-            ? TrackingViewPolicy.ToFull(model)
-            : TrackingViewPolicy.ToPublic(model);
-        return Ok(ApiResponse<TrackingReadModel>.Ok(view));
+        if (TrackingViewPolicy.CanSeeFull(model, userCode, userRole))
+        {
+            return Ok(ApiResponse<TrackingReadModel>.Ok(TrackingViewPolicy.ToFull(model)));
+        }
+        if (string.IsNullOrWhiteSpace(phoneLast4))
+        {
+            return Ok(ApiResponse<TrackingReadModel>.Ok(TrackingViewPolicy.ToPublic(model)));
+        }
+
+        var key = model.TrackingCode;
+        var locked = _phoneGuard.LockedSeconds(key);
+        if (locked > 0)
+        {
+            Response.Headers.RetryAfter = locked.ToString();
+            return StatusCode(429, ApiResponse<object>.Error(
+                429,
+                $"Nhập sai số điện thoại quá nhiều lần. Vui lòng thử lại sau {Math.Ceiling(locked / 60.0)} phút",
+                new { errorCode = "ERR_PHONE_VERIFY_LOCKED", retryAfterSeconds = locked }));
+        }
+        if (!TrackingViewPolicy.ReceiverPhoneMatches(model, phoneLast4))
+        {
+            var remaining = _phoneGuard.RegisterFailure(key);
+            return StatusCode(403, ApiResponse<object>.Error(
+                403,
+                remaining > 0
+                    ? $"4 số cuối điện thoại người nhận không đúng. Còn {remaining} lần thử"
+                    : $"4 số cuối điện thoại người nhận không đúng. Đã tạm khóa xác minh {PhoneVerificationGuard.Window.TotalMinutes:0} phút",
+                new { errorCode = "ERR_PHONE_VERIFY_FAILED", remainingAttempts = remaining }));
+        }
+        _phoneGuard.Reset(key);
+        return Ok(ApiResponse<TrackingReadModel>.Ok(TrackingViewPolicy.ToPublic(model, phoneVerified: true)));
     }
 
     [HttpPost("internal/events")]

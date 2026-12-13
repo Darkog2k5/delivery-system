@@ -32,6 +32,7 @@ else
 
 builder.Services.AddHttpClient<IContactResolver, HttpContactResolver>();
 builder.Services.AddSingleton<SimulatedMessageSender>();
+builder.Services.AddSingleton<PhoneVerificationGuard>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<OutboxProcessor>();
 builder.Services.AddScoped<TrackingProjectorService>();
