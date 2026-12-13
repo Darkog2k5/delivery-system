@@ -114,8 +114,12 @@ object WaybillUiHelper {
         else -> status
     }
 
-    /** Bản tra cứu rút gọn (người không có quyền xem đầy đủ). */
-    fun isPublicView(detailLevel: String?): Boolean = detailLevel.equals("PUBLIC", ignoreCase = true)
+    /** Bản tra cứu rút gọn (người không có quyền xem đầy đủ), kể cả khi đã xác minh SĐT người nhận. */
+    fun isPublicView(detailLevel: String?): Boolean =
+        detailLevel.equals("PUBLIC", ignoreCase = true) || isPhoneVerifiedView(detailLevel)
+
+    /** Bản công khai sau khi nhập đúng 4 số cuối SĐT người nhận (thấy tên viết tắt người nhận / tài xế). */
+    fun isPhoneVerifiedView(detailLevel: String?): Boolean = detailLevel.equals("PUBLIC_VERIFIED", ignoreCase = true)
 
     /**
      * ISO-8601 UTC ("2026-12-09T13:24:46.973Z", có/không phần lẻ giây) -> "20:24 09/12/2026" giờ Việt Nam.

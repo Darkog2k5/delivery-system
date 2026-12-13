@@ -7,12 +7,13 @@ import assert from 'node:assert/strict';
 const GATEWAY = process.env.API_GATEWAY_URL || 'http://localhost:8080';
 const results = [];
 
-async function api(path, { method = 'GET', token, body } = {}) {
+async function api(path, { method = 'GET', token, body, headers = {} } = {}) {
   const res = await fetch(`${GATEWAY}${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -1030,7 +1031,7 @@ async function uc19(ctx) {
   const pub = await api(`/api/dispatch/public/orders/${orders[0].trackingCode}/shipper-location`);
   assert.equal(pub.http, 200);
   assert.equal(pub.data.available, true);
-  assert.ok(pub.data.shipperName && pub.data.shipperName !== ship.fullName, 'tên tài xế phải được rút gọn');
+  assert.ok(!('shipperName' in pub.data), 'vị trí công khai không được kèm tên tài xế (chỉ hiện sau khi xác minh SĐT)');
   assert.ok(pub.data.distanceKm > 0 && pub.data.etaMinutes >= 1);
   assert.ok(!('phone' in pub.data) && !('shipperCode' in pub.data));
   const created = await createOrder(shop1);
@@ -1040,7 +1041,7 @@ async function uc19(ctx) {
     return r;
   }, 'Dispatch chưa nhận order.created');
   assert.equal(notYet.data.available, false);
-  pass('UC31', 'Vị trí tài xế trên trang tra cứu công khai', `${orders[0].trackingCode}: "${pub.data.shipperName}" cách ${pub.data.distanceKm} km, ~${pub.data.etaMinutes} phút (không cần đăng nhập); đơn chưa giao -> ẩn`);
+  pass('UC31', 'Vị trí tài xế trên trang tra cứu công khai', `${orders[0].trackingCode}: tài xế (ẩn tên) cách ${pub.data.distanceKm} km, ~${pub.data.etaMinutes} phút (không cần đăng nhập); đơn chưa giao -> ẩn`);
 }
 
 // ---------------------------------------------------------------------------
@@ -1119,8 +1120,10 @@ async function uc32(ctx) {
   assert.ok(box.every((m) => m.recipient === '0912345678' && m.providerMessageId.startsWith('SMS-')));
   assert.ok(box.some((m) => m.body.includes('dang duoc giao')) && box.some((m) => m.body.includes('da giao thanh cong')));
   const pub = await api(`/api/tracking/${o.trackingCode}`);
-  assert.equal(pub.data.receiverPhone, '091****678');
-  pass('UC32', 'SMS cho người nhận khi đi giao / đã giao', `${o.trackingCode}: 2 SMS -> 0912345678 SENT (${box.map((m) => m.providerMessageId).join(', ')}); tra cứu công khai che SĐT 091****678`);
+  assert.equal(pub.data.receiverPhone, null, 'chỉ có mã vận đơn thì không thấy SĐT (kể cả bản che)');
+  const pubVerified = await api(`/api/tracking/${o.trackingCode}`, { headers: { 'X-Receiver-Phone-Last4': '5678' } });
+  assert.equal(pubVerified.data.receiverPhone, '091****678');
+  pass('UC32', 'SMS cho người nhận khi đi giao / đã giao', `${o.trackingCode}: 2 SMS -> 0912345678 SENT (${box.map((m) => m.providerMessageId).join(', ')}); tra cứu công khai ẩn SĐT, xác minh 4 số cuối -> 091****678`);
 
   const bad = await createOrder(shop1, { receiverPhone: '0999999999' });
   await assign(admin, bad.trackingCode, ship.code);
@@ -1254,14 +1257,32 @@ async function uc11Privacy(ctx) {
   const anon = await view(null);
   assert.equal(anon.detailLevel, 'PUBLIC');
   const anonJson = JSON.stringify(anon);
-  for (const secret of ['Trần Thị Bảo Mật', '0912000111', 'Đường Riêng Tư', 'Thuốc kê đơn', '777000', 'SHOP_01', ship.code, ship.fullName, '120 Lê Lợi']) {
+  for (const secret of ['Trần Thị Bảo Mật', 'Mật (', '0912000111', '091****111', 'Đường Riêng Tư', 'Thuốc kê đơn', '777000', 'SHOP_01', ship.code, ship.fullName, '120 Lê Lợi']) {
     assert.ok(!anonJson.includes(secret), `bản công khai không được chứa "${secret}"`);
   }
-  assert.equal(anon.receiverName, 'Mật (T. T. B.)');
-  assert.equal(anon.receiverPhone, '091****111');
+  assert.equal(anon.receiverName, '', 'chỉ có mã vận đơn thì không thấy tên người nhận');
+  assert.equal(anon.receiverPhone, null);
+  assert.equal(anon.assignedShipperName, null, 'chỉ có mã vận đơn thì không thấy tên tài xế');
   assert.equal(anon.codAmount, 0);
   assert.equal(anon.assignedShipperCode, null);
   assert.ok(anon.timeline.length >= 4 && anon.timeline.every((t) => t.actorCode === ''), 'timeline công khai không có mã tác nhân');
+
+  // Người nhận xác minh bằng 4 số cuối SĐT → thấy tên viết tắt; nhập sai → 403, sai quá 5 lần → khóa 429
+  const verify = (last4) => api(`/api/tracking/${o.trackingCode}`, { headers: { 'X-Receiver-Phone-Last4': last4 } });
+  const wrong = await verify('9999');
+  assert.equal(wrong.http, 403);
+  assert.equal(wrong.data.errorCode, 'ERR_PHONE_VERIFY_FAILED');
+  const verified = await verify('0111');
+  assert.equal(verified.http, 200);
+  assert.equal(verified.data.detailLevel, 'PUBLIC_VERIFIED');
+  assert.equal(verified.data.receiverName, 'Mật (T. T. B.)');
+  assert.equal(verified.data.receiverPhone, '091****111');
+  assert.equal(verified.data.codAmount, 0);
+  assert.equal(verified.data.assignedShipperCode, null);
+  for (let i = 0; i < 5; i++) await verify('1234');
+  const locked = await verify('0111');
+  assert.equal(locked.http, 429, 'sai quá 5 lần phải khóa xác minh kể cả khi sau đó nhập đúng');
+  assert.equal(locked.data.errorCode, 'ERR_PHONE_VERIFY_LOCKED');
 
   const owner = await view(shop1);
   assert.equal(owner.detailLevel, 'FULL');
@@ -1280,7 +1301,7 @@ async function uc11Privacy(ctx) {
   const recentRes = await api('/api/tracking/recent/public');
   assert.equal(recentRes.http, 200, 'API tóm tắt vận đơn mẫu FDeli hoạt động');
   assert.ok(Array.isArray(recentRes.data) && recentRes.data.every((x) => !x.receiverPhone && !x.receiverName && !x.codAmount), 'recent/public không được lộ thông tin nhạy cảm');
-  pass('UC11', 'Tra cứu công khai không lộ dữ liệu', `${o.trackingCode}: khách vãng lai/shop khác -> PUBLIC (tên "${anon.receiverName}", không COD/hàng hóa/địa chỉ/mã tài xế); chủ đơn, tài xế được gán, Admin -> FULL; header giả bị bỏ; recent/public chỉ trả tóm tắt an toàn`);
+  pass('UC11', 'Tra cứu công khai không lộ dữ liệu', `${o.trackingCode}: khách vãng lai/shop khác -> PUBLIC (không tên người, SĐT, COD/hàng hóa/địa chỉ/mã tài xế); đúng 4 số cuối SĐT -> PUBLIC_VERIFIED (tên "${verified.data.receiverName}"), sai 5 lần -> khóa; chủ đơn, tài xế được gán, Admin -> FULL; header giả bị bỏ; recent/public chỉ trả tóm tắt an toàn`);
 }
 
 // ---------------------------------------------------------------------------

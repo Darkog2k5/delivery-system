@@ -169,7 +169,8 @@ export class ShipperInsightsService {
     return {
       ...base,
       available: true,
-      shipperName: maskName(shipper.fullName),
+      // Không trả tên tài xế: endpoint công khai chỉ cần mã vận đơn, còn tên (kể cả viết tắt) chỉ hiện
+      // sau khi người nhận xác minh 4 số cuối SĐT ở Tracking Service.
       position,
       updatedAt: shipper.lastLocationAt,
       distanceKm: round2(distanceKm),

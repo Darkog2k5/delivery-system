@@ -33,6 +33,9 @@ export function PublicTrackingPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rateLimited, setRateLimited] = useState(false);
+  const [phoneLast4, setPhoneLast4] = useState('');
+  const [verifying, setVerifying] = useState(false);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
 
   const performLookup = async (code: string) => {
     const trimmed = code.trim().toUpperCase();
@@ -40,6 +43,8 @@ export function PublicTrackingPage() {
     setLoading(true);
     setErrorMsg(null);
     setRateLimited(false);
+    setPhoneLast4('');
+    setVerifyError(null);
     try {
       const data = await fdeliApi.trackOrderPublic(trimmed);
       setTracking(data);
@@ -89,7 +94,28 @@ export function PublicTrackingPage() {
     }
   };
 
-  const isFull = !!tracking && tracking.detailLevel !== 'PUBLIC';
+  const handleVerifyPhone = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tracking || !/^\d{4}$/.test(phoneLast4)) {
+      setVerifyError('Vui lòng nhập đúng 4 chữ số cuối số điện thoại người nhận');
+      return;
+    }
+    setVerifying(true);
+    setVerifyError(null);
+    try {
+      const data = await fdeliApi.trackOrderPublic(tracking.trackingCode, phoneLast4);
+      setTracking(data);
+    } catch (err) {
+      setVerifyError(
+        err instanceof ApiError ? err.message : 'Không thể kết nối tới FDeli Tracking Service qua API Gateway',
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const isFull = !!tracking && (tracking.detailLevel ?? 'FULL') === 'FULL';
+  const isVerified = tracking?.detailLevel === 'PUBLIC_VERIFIED';
   const statusMeta = tracking
     ? ORDER_STATUS_META[tracking.currentStatus] || ORDER_STATUS_META.CREATED
     : null;
@@ -262,12 +288,42 @@ export function PublicTrackingPage() {
             )}
 
             {!isFull && (
-              <div className="mt-6 flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-800">
-                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Bạn đang xem bản tra cứu công khai: thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.
-                  Shop chủ đơn đăng nhập để xem đầy đủ.
-                </span>
+              <div className="mt-6 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-800">
+                <div className="flex items-start gap-2">
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {isVerified
+                      ? 'Đã xác minh người nhận: hiển thị tên viết tắt của người nhận và tài xế. Thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết vẫn được ẩn.'
+                      : 'Bạn đang xem bản tra cứu công khai: tên người nhận, tài xế, thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.'}{' '}
+                    Shop chủ đơn đăng nhập để xem đầy đủ.
+                  </span>
+                </div>
+                {!isVerified && (
+                  <form onSubmit={handleVerifyPhone} className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 pl-5">
+                    <label htmlFor="phone-last4" className="font-semibold text-sky-900">
+                      Bạn là người nhận? Nhập 4 số cuối SĐT người nhận:
+                    </label>
+                    <input
+                      id="phone-last4"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={4}
+                      value={phoneLast4}
+                      onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                      placeholder="••••"
+                      className="w-24 rounded-lg border border-sky-300 bg-white px-3 py-1.5 text-center font-mono text-sm font-bold tracking-[0.3em] text-slate-900 focus:border-spx-orange focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={verifying || phoneLast4.length !== 4}
+                      className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-sky-800 transition disabled:opacity-50"
+                    >
+                      {verifying ? 'Đang xác minh...' : 'Xác minh'}
+                    </button>
+                  </form>
+                )}
+                {verifyError && <p className="mt-2 pl-5 font-semibold text-rose-700">{verifyError}</p>}
               </div>
             )}
 
@@ -306,7 +362,12 @@ export function PublicTrackingPage() {
                 <div className="mt-1 font-bold text-slate-900">
                   {tracking.senderDistrict} → {tracking.receiverDistrict}
                 </div>
-                <div className="text-xs text-slate-500">Người nhận: {tracking.receiverName}</div>
+                {tracking.receiverName && (
+                  <div className="text-xs text-slate-500">
+                    Người nhận: {tracking.receiverName}
+                    {tracking.receiverPhone ? ` · ${tracking.receiverPhone}` : ''}
+                  </div>
+                )}
               </div>
               <div>
                 <div className="text-xs font-semibold text-slate-500">Cập nhật lần cuối</div>

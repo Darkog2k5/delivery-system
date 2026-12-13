@@ -317,8 +317,12 @@ export interface TrackingReadModel {
   timeline: TrackingTimelineItem[];
   createdAt: string;
   updatedAt: string;
-  /** FULL: chủ đơn / tài xế được gán / Admin; PUBLIC: bản rút gọn cho người khác */
-  detailLevel?: 'FULL' | 'PUBLIC';
+  /**
+   * FULL: chủ đơn / tài xế được gán / Admin;
+   * PUBLIC_VERIFIED: khách vãng lai đã nhập đúng 4 số cuối SĐT người nhận (thấy tên viết tắt);
+   * PUBLIC: chỉ có mã vận đơn (không thấy tên người, SĐT).
+   */
+  detailLevel?: 'FULL' | 'PUBLIC_VERIFIED' | 'PUBLIC';
 }
 
 export interface PublicTrackingSummary {

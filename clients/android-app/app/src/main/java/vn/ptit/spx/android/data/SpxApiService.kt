@@ -69,7 +69,9 @@ interface SpxApiService {
 
     @GET("api/tracking/{trackingCode}")
     suspend fun trackOrderPublic(
-        @Path("trackingCode") trackingCode: String
+        @Path("trackingCode") trackingCode: String,
+        /** 4 số cuối SĐT người nhận (null = không gửi header) → bản PUBLIC_VERIFIED có tên viết tắt. */
+        @Header("X-Receiver-Phone-Last4") receiverPhoneLast4: String? = null
     ): Response<StandardApiResponse<TrackingReadModel>>
 
     @GET("api/tracking/recent/public")
