@@ -15,16 +15,20 @@ import vn.ptit.spx.orderservice.repository.OrderRepository;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 public class OrderService {
 
     private static final DateTimeFormatter DATE_PREFIX = DateTimeFormatter.ofPattern("yyyyMMdd");
+    /** Bỏ 0/O và 1/I/L để khách đọc mã qua điện thoại không bị nhầm. 31^8 ≈ 8,5 × 10^11 mã mỗi ngày. */
+    static final String TRACKING_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    static final int TRACKING_RANDOM_LENGTH = 8;
+    private static final SecureRandom TRACKING_RANDOM = new SecureRandom();
 
     private final OrderRepository orderRepository;
     private final OrderEventPublisher orderEventPublisher;
@@ -292,10 +296,18 @@ public class OrderService {
         String datePart = LocalDate.now().format(DATE_PREFIX);
         String candidate;
         do {
-            int random = ThreadLocalRandom.current().nextInt(10000, 99999);
-            candidate = "FDL" + datePart + random;
+            candidate = "FDL" + datePart + randomTrackingSuffix();
         } while (orderRepository.existsByTrackingCodeIgnoreCase(candidate));
         return candidate;
+    }
+
+    /** Phần ngẫu nhiên khó đoán của mã vận đơn: không thể quét lần lượt các mã trên trang tra cứu công khai. */
+    static String randomTrackingSuffix() {
+        StringBuilder sb = new StringBuilder(TRACKING_RANDOM_LENGTH);
+        for (int i = 0; i < TRACKING_RANDOM_LENGTH; i++) {
+            sb.append(TRACKING_ALPHABET.charAt(TRACKING_RANDOM.nextInt(TRACKING_ALPHABET.length())));
+        }
+        return sb.toString();
     }
 
     private String decodeName(String value, String fallback) {
