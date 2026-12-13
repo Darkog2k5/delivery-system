@@ -71,7 +71,7 @@ describe('UC31 – GPS & vị trí tài xế khi tra cứu', () => {
     await insights.updateLocation('SHIPPER_01', { lat: 10.8, lng: 106.72 });
     const live = (await insights.getPublicShipperLocation('OUT')) as any;
     expect(live.available).toBe(true);
-    expect(live.shipperName).toBe('Tài (N. V.)');
+    expect(live.shipperName).toBeUndefined(); // tên tài xế chỉ hiện sau khi xác minh SĐT ở Tracking
     expect(live.distanceKm).toBeGreaterThan(0);
     expect(live.etaMinutes).toBeGreaterThanOrEqual(1);
 

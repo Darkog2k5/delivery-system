@@ -148,7 +148,6 @@ export interface PublicShipperLocation {
   destination: GeoPoint & { district: string };
   available: boolean;
   reason?: string;
-  shipperName?: string;
   position?: GeoPoint;
   updatedAt?: string;
   distanceKm?: number;

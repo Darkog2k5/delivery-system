@@ -5,13 +5,32 @@ namespace TrackingService.Services;
 /// <summary>
 /// Quyết định mức chi tiết hành trình trả về cho người tra cứu.
 /// - FULL: Admin, Shop chủ đơn, tài xế đang được gán đơn (đã đăng nhập, Gateway gắn X-User-*).
-/// - PUBLIC: mọi người khác (kể cả chưa đăng nhập) – chỉ thấy trạng thái, quận/bưu cục và thời gian;
-///   không lộ mã khách hàng, tên shop, họ tên đầy đủ, hàng hóa, tiền COD/cước, địa chỉ chi tiết.
+/// - PUBLIC_VERIFIED: người tra cứu nhập đúng 4 số cuối SĐT người nhận – thấy thêm tên viết tắt
+///   của người nhận / tài xế và SĐT đã che.
+/// - PUBLIC: chỉ có mã vận đơn – chỉ thấy trạng thái, quận/bưu cục, thời gian và ngày giao dự kiến;
+///   không lộ tên người nhận, tên tài xế, SĐT, mã khách hàng, tên shop, hàng hóa, tiền COD/cước, địa chỉ chi tiết.
 /// </summary>
 public static class TrackingViewPolicy
 {
     public const string Full = "FULL";
+    public const string PublicVerified = "PUBLIC_VERIFIED";
     public const string Public = "PUBLIC";
+
+    /// <summary>
+    /// So khớp 4 số cuối SĐT người nhận (bỏ qua khoảng trắng, dấu chấm, +84...). Sai định dạng hoặc
+    /// đơn không có SĐT → false.
+    /// </summary>
+    public static bool ReceiverPhoneMatches(TrackingReadModel model, string? last4)
+    {
+        if (string.IsNullOrWhiteSpace(last4)) return false;
+        var input = last4.Trim();
+        if (input.Length != 4 || !input.All(char.IsAsciiDigit)) return false;
+        var digits = new string((model.ReceiverPhone ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+        if (digits.Length < 4) return false;
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.ASCII.GetBytes(digits[^4..]),
+            System.Text.Encoding.ASCII.GetBytes(input));
+    }
 
     public static bool CanSeeFull(TrackingReadModel model, string? userCode, string? role)
     {
@@ -33,8 +52,11 @@ public static class TrackingViewPolicy
         return model;
     }
 
-    /// <summary>Bản rút gọn cho trang tra cứu công khai.</summary>
-    public static TrackingReadModel ToPublic(TrackingReadModel m)
+    /// <summary>
+    /// Bản rút gọn cho trang tra cứu công khai. <paramref name="phoneVerified"/> = người tra cứu đã nhập đúng
+    /// 4 số cuối SĐT người nhận → được thấy tên viết tắt; nếu không, mọi thông tin về người đều bị ẩn.
+    /// </summary>
+    public static TrackingReadModel ToPublic(TrackingReadModel m, bool phoneVerified = false)
     {
         return new TrackingReadModel
         {
@@ -43,16 +65,17 @@ public static class TrackingViewPolicy
             CustomerCode = string.Empty,
             SenderName = string.Empty,
             SenderDistrict = m.SenderDistrict,
-            ReceiverName = MaskPersonName(m.ReceiverName),
+            ReceiverName = phoneVerified ? MaskPersonName(m.ReceiverName) : string.Empty,
             ReceiverDistrict = m.ReceiverDistrict,
-            ReceiverPhone = string.IsNullOrWhiteSpace(m.ReceiverPhone) ? null : NotificationService.MaskPhone(m.ReceiverPhone),
+            // SĐT che dạng 090****777 lộ 3/4 số dùng để xác minh → chỉ trả sau khi đã xác minh.
+            ReceiverPhone = phoneVerified && !string.IsNullOrWhiteSpace(m.ReceiverPhone) ? NotificationService.MaskPhone(m.ReceiverPhone) : null,
             ItemName = string.Empty,
             CodAmount = 0,
             ShippingFee = 0,
             CurrentStatus = m.CurrentStatus,
             HubCode = m.HubCode,
             AssignedShipperCode = null,
-            AssignedShipperName = string.IsNullOrWhiteSpace(m.AssignedShipperName) ? null : MaskPersonName(m.AssignedShipperName),
+            AssignedShipperName = phoneVerified && !string.IsNullOrWhiteSpace(m.AssignedShipperName) ? MaskPersonName(m.AssignedShipperName) : null,
             DeliveryAttempts = m.DeliveryAttempts,
             FailReason = m.FailReason,
             ProofImageUrl = null,
@@ -73,7 +96,7 @@ public static class TrackingViewPolicy
             }).ToList(),
             CreatedAt = m.CreatedAt,
             UpdatedAt = m.UpdatedAt,
-            DetailLevel = Public,
+            DetailLevel = phoneVerified ? PublicVerified : Public,
         };
     }
 

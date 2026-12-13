@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -44,11 +46,39 @@ fun PublicTrackingScreen(
     var recentOrders by remember { mutableStateOf<List<PublicTrackingSummary>>(emptyList()) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var phoneLast4 by remember { mutableStateOf("") }
+    var verifying by remember { mutableStateOf(false) }
+    var verifyError by remember { mutableStateOf<String?>(null) }
+
+    fun doVerifyPhone(code: String) {
+        if (!Regex("\\d{4}").matches(phoneLast4)) {
+            verifyError = "Vui lòng nhập đúng 4 chữ số cuối số điện thoại người nhận"
+            return
+        }
+        scope.launch {
+            verifying = true
+            verifyError = null
+            try {
+                val res = api.trackOrderPublic(code, phoneLast4)
+                if (res.isSuccessful && res.body()?.data != null) {
+                    trackingResult = res.body()!!.data
+                } else {
+                    verifyError = res.errorMessage("Không xác minh được số điện thoại người nhận")
+                }
+            } catch (e: Exception) {
+                verifyError = "Lỗi kết nối API Gateway: ${e.localizedMessage}"
+            } finally {
+                verifying = false
+            }
+        }
+    }
 
     fun doLookup(code: String) {
         val cleaned = code.trim().uppercase()
         if (cleaned.isEmpty()) return
         trackingCode = cleaned
+        phoneLast4 = ""
+        verifyError = null
         scope.launch {
             loading = true
             errorMsg = null
@@ -333,12 +363,47 @@ fun PublicTrackingScreen(
                             color = FDeliOrange
                         )
                         if (isPublic) {
+                            val verified = WaybillUiHelper.isPhoneVerifiedView(data.detailLevel)
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "Bản tra cứu công khai: thông tin người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.",
+                                if (verified)
+                                    "Đã xác minh người nhận: hiển thị tên viết tắt người nhận và tài xế. Người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết vẫn được ẩn."
+                                else
+                                    "Bản tra cứu công khai: tên người nhận, tài xế, người gửi, hàng hóa, tiền thu hộ và địa chỉ chi tiết được ẩn để bảo vệ khách hàng.",
                                 fontSize = 11.sp,
                                 color = Color(0xFF0369A1)
                             )
+                            if (!verified) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Bạn là người nhận? Nhập 4 số cuối SĐT người nhận:",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF0C4A6E)
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    OutlinedTextField(
+                                        value = phoneLast4,
+                                        onValueChange = { v -> phoneLast4 = v.filter { it.isDigit() }.take(4) },
+                                        singleLine = true,
+                                        placeholder = { Text("••••") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                        textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                                        modifier = Modifier.width(110.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { doVerifyPhone(data.trackingCode) },
+                                        enabled = !verifying && phoneLast4.length == 4,
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0369A1))
+                                    ) {
+                                        Text(if (verifying) "Đang xác minh..." else "Xác minh", fontSize = 12.sp)
+                                    }
+                                }
+                                verifyError?.let {
+                                    Text(it, fontSize = 11.sp, color = Color(0xFFBE123C), fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                         data.failReason?.takeIf { it.isNotBlank() }?.let { reason ->
                             Spacer(Modifier.height(6.dp))

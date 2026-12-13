@@ -294,10 +294,11 @@ export const fdeliApi = {
   getOrderLabel: (trackingCode: string) =>
     request<OrderLabel>(`/api/orders/${encodeURIComponent(trackingCode)}/label`),
 
-  trackOrderPublic: (trackingCode: string) =>
+  trackOrderPublic: (trackingCode: string, receiverPhoneLast4?: string) =>
     request<TrackingReadModel>(
       `/api/tracking/${encodeURIComponent(trackingCode)}`,
-      {},
+      // 4 số cuối SĐT đi qua header (không qua URL) để không nằm trong log / lịch sử trình duyệt
+      receiverPhoneLast4 ? { headers: { 'X-Receiver-Phone-Last4': receiverPhoneLast4 } } : {},
       true, // có token: chủ đơn / tài xế được gán / Admin nhận bản đầy đủ; không có: bản rút gọn
     ),
 

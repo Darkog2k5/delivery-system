@@ -68,12 +68,38 @@ public class TrackingSeedService
 
         foreach (var item in seeds)
         {
-            if (await _repo.GetByTrackingCodeAsync(item.TrackingCode) == null)
+            SeedReceiverPhones.TryGetValue(item.TrackingCode, out var phone);
+            var existing = await _repo.GetByTrackingCodeAsync(item.TrackingCode);
+            if (existing == null)
             {
+                item.ReceiverPhone = phone;
                 await _repo.UpsertReadModelAsync(item);
+            }
+            else if (string.IsNullOrWhiteSpace(existing.ReceiverPhone) && phone != null)
+            {
+                // Dữ liệu seed cũ chưa có SĐT người nhận → bổ sung để tra cứu công khai xác minh được 4 số cuối.
+                existing.ReceiverPhone = phone;
+                await _repo.UpsertReadModelAsync(existing);
             }
         }
     }
+
+    /// <summary>SĐT người nhận của đơn mẫu, khớp với OrderDataSeeder (order-service).</summary>
+    private static readonly Dictionary<string, string> SeedReceiverPhones = new()
+    {
+        ["FDL20260501089"] = "0909111222",
+        ["FDL20260501001"] = "0903222333",
+        ["FDL20260501002"] = "0904333444",
+        ["FDL20260501003"] = "0905444555",
+        ["FDL20260501004"] = "0906555666",
+        ["FDL20260501005"] = "0907666777",
+        ["FDL20260501006"] = "0908777888",
+        ["FDL20260501007"] = "0909888999",
+        ["FDL20260501008"] = "0912000111",
+        ["FDL20260501009"] = "0913000222",
+        ["FDL20260501010"] = "0914111333",
+        ["FDL20260501011"] = "0915222444",
+    };
 
     private static TrackingReadModel BuildSimpleSeed(
         string code, string cust, string sender, string senderDist, string receiver, string receiverDist,
