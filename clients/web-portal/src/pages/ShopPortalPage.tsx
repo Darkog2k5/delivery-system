@@ -71,6 +71,9 @@ export function ShopPortalPage() {
   // UC05: sổ địa chỉ để chọn nhanh người gửi / người nhận
   const [addressBook, setAddressBook] = useState<AddressBookEntry[]>([]);
   const [senderContact, setSenderContact] = useState<{ name?: string; phone?: string }>({});
+  // Địa chỉ đang chọn trong sổ địa chỉ; bỏ chọn khi người dùng sửa tay để chọn lại vẫn tự điền.
+  const [picked, setPicked] = useState<{ PICKUP: string; DELIVERY: string }>({ PICKUP: '', DELIVERY: '' });
+  const unpick = (type: 'PICKUP' | 'DELIVERY') => setPicked((p) => (p[type] ? { ...p, [type]: '' } : p));
 
   const [form, setForm] = useState({
     senderAddress: user?.defaultAddress || '120 Lê Lợi',
@@ -121,6 +124,7 @@ export function ShopPortalPage() {
   }, []);
 
   const applyAddress = (a: AddressBookEntry) => {
+    setPicked((p) => ({ ...p, [a.addressType === 'PICKUP' ? 'PICKUP' : 'DELIVERY']: String(a.id) }));
     if (a.addressType === 'PICKUP') {
       setSenderContact({ name: a.contactName, phone: a.contactPhone });
       setForm((f) => ({ ...f, senderAddress: a.addressLine, senderDistrict: a.district }));
@@ -142,10 +146,10 @@ export function ShopPortalPage() {
       <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
         <BookUser className="h-4 w-4 shrink-0 text-spx-orange" />
         <select
-          defaultValue=""
+          value={picked[type]}
           onChange={(e) => {
-            const picked = list.find((a) => String(a.id) === e.target.value);
-            if (picked) applyAddress(picked);
+            const entry = list.find((a) => String(a.id) === e.target.value);
+            if (entry) applyAddress(entry);
           }}
           className="w-full bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
         >
@@ -386,7 +390,7 @@ export function ShopPortalPage() {
                 </label>
                 <select
                   value={form.senderDistrict}
-                  onChange={(e) => setForm({ ...form, senderDistrict: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, senderDistrict: e.target.value }); unpick('PICKUP'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
                 >
                   {groupedLocations.map((grp) => (
@@ -412,7 +416,7 @@ export function ShopPortalPage() {
                   type="text"
                   required
                   value={form.senderAddress}
-                  onChange={(e) => setForm({ ...form, senderAddress: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, senderAddress: e.target.value }); unpick('PICKUP'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
@@ -428,7 +432,7 @@ export function ShopPortalPage() {
                   type="text"
                   required
                   value={form.receiverName}
-                  onChange={(e) => setForm({ ...form, receiverName: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, receiverName: e.target.value }); unpick('DELIVERY'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
@@ -440,7 +444,7 @@ export function ShopPortalPage() {
                   type="text"
                   required
                   value={form.receiverPhone}
-                  onChange={(e) => setForm({ ...form, receiverPhone: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, receiverPhone: e.target.value }); unpick('DELIVERY'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
@@ -453,7 +457,7 @@ export function ShopPortalPage() {
                 </label>
                 <select
                   value={form.receiverDistrict}
-                  onChange={(e) => setForm({ ...form, receiverDistrict: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, receiverDistrict: e.target.value }); unpick('DELIVERY'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
                 >
                   {groupedLocations.map((grp) => (
@@ -478,7 +482,7 @@ export function ShopPortalPage() {
                   type="text"
                   required
                   value={form.receiverAddress}
-                  onChange={(e) => setForm({ ...form, receiverAddress: e.target.value })}
+                  onChange={(e) => { setForm({ ...form, receiverAddress: e.target.value }); unpick('DELIVERY'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 />
               </div>
