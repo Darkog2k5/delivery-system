@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 @Service
 public class TemplateBulkService {
 
-    public static final int MAX_TEMPLATES_PER_SHOP = 20;
+    public static final int MAX_TEMPLATES_PER_SHOP = 30;
     public static final int MAX_BULK_ROWS = 200;
     private static final Pattern PHONE = Pattern.compile("^0\\d{9}$");
 

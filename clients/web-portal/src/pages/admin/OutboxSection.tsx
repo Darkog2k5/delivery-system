@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { extApi, fmtTime } from '../../services/extendedApi';
-import { Alert, Badge, Card, Empty, Stat, btnGhost, errMsg, useLoader } from '../../components/ui';
+import { Alert, Badge, Card, Empty, Pagination, Stat, btnGhost, errMsg, useLoader, usePaged } from '../../components/ui';
 
 /** UC32: Nhật ký gửi SMS/Email (nhà cung cấp mô phỏng) — xem log từng lần thử và gửi lại tin lỗi. */
 export function OutboxSection() {
@@ -10,6 +10,7 @@ export function OutboxSection() {
   const [code, setCode] = useState('');
   const { data, error, reload } = useLoader(() => extApi.outbox({ channel, status, trackingCode: code.trim() }), [channel, status]);
   const [open, setOpen] = useState<string | null>(null);
+  const paged = usePaged(data?.items, 10, `${channel}|${status}`);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const retry = async (id: string) => {
@@ -61,7 +62,7 @@ export function OutboxSection() {
             <table className="w-full text-left text-xs">
               <thead className="text-[11px] uppercase text-slate-500"><tr><th className="py-2">Kênh</th><th>Người nhận</th><th>Nội dung</th><th>Vận đơn</th><th>Trạng thái</th><th>Lần thử</th><th>Tạo lúc</th><th /></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {data.items.map((m) => (
+                {paged.pageItems.map((m) => (
                   <Fragment key={m.messageId}>
                     <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(open === m.messageId ? null : m.messageId)}>
                       <td className="py-2"><Badge tone={m.channel === 'SMS' ? 'blue' : 'orange'}>{m.channel}</Badge></td>
@@ -96,6 +97,7 @@ export function OutboxSection() {
                 ))}
               </tbody>
             </table>
+            <Pagination {...paged} onChange={paged.setPage} />
           </div>
         )}
       </Card>

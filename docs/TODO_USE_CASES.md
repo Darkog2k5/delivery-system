@@ -95,7 +95,7 @@ Lệnh kiểm thử: `node scripts/e2e-test.mjs` (12 TC gốc) và `node scripts
 - Web: `/admin/ops` → Bảng giá & Báo cáo.
 
 ### UC07 – Mẫu hàng & tạo đơn hàng loạt
-- API: `GET/POST /api/orders/templates`, `PUT/DELETE /api/orders/templates/{id}` (tối đa 20 mẫu/shop); `GET /api/orders/bulk/sample` (file CSV mẫu); `POST /api/orders/bulk` `{csvContent, senderAddress, senderDistrict, dryRun}`.
+- API: `GET/POST /api/orders/templates`, `PUT/DELETE /api/orders/templates/{id}` (tối đa 30 mẫu/shop); `GET /api/orders/bulk/sample` (file CSV mẫu); `POST /api/orders/bulk` `{csvContent, senderAddress, senderDistrict, dryRun}`.
 - CSV UTF-8 (có/không BOM, phân cách `,` hoặc `;`), tối đa 200 dòng; cột `template` lấy thông số từ mẫu hàng. Số dòng báo lỗi tính như bảng tính (dòng 1 là tiêu đề). Chỉ tạo đơn khi toàn bộ file hợp lệ (tất cả hoặc không).
 - Web: `/shop/finance` → Mẫu hàng / Tạo đơn loạt CSV; ô "Dùng mẫu hàng" trong form tạo đơn.
 

@@ -4,6 +4,7 @@ import { CheckCircle2, Lock, RefreshCw, Search, ShieldAlert, Unlock, UserCheck, 
 import { ApiError, getStoredUser, spxApi } from '../services/api';
 import { UserInfo } from '../types/api';
 import { formatDateTime } from '../utils/status';
+import { Pagination, usePaged } from '../components/ui';
 
 const ROLE_LABEL: Record<string, string> = {
   ROLE_ADMIN: 'Quản trị viên',
@@ -31,6 +32,7 @@ export function AdminUsersPage() {
   const [reason, setReason] = useState('');
   const [hubCode, setHubCode] = useState('');
   const [pendingCount, setPendingCount] = useState(0);
+  const paged = usePaged(users, 10, `${role}|${status}`);
 
   const load = async () => {
     setLoading(true);
@@ -188,7 +190,7 @@ export function AdminUsersPage() {
                 </td>
               </tr>
             )}
-            {users.map((u) => {
+            {paged.pageItems.map((u) => {
               const isSelf = u.userCode === me.userCode;
               const isAdmin = u.role === 'ROLE_ADMIN';
               return (
@@ -257,6 +259,7 @@ export function AdminUsersPage() {
           </tbody>
         </table>
       </div>
+      <Pagination {...paged} onChange={paged.setPage} />
 
       {action && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
