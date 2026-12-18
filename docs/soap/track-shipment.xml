@@ -1,0 +1,8 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:p="http://fdeli.vn/ws/partner/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <p:TrackShipmentRequest>
+      <p:trackingCode>FDL...</p:trackingCode>
+    </p:TrackShipmentRequest>
+  </soapenv:Body>
+</soapenv:Envelope>

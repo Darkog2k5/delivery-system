@@ -249,6 +249,11 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
         if (path.startsWith("/actuator/health") || path.startsWith("/actuator/info")) {
             return true;
         }
+        // SOA – SOAP Partner Service: WSDL công khai; mỗi thao tác cần xác thực tự kiểm tra
+        // thông tin đăng nhập Shop trong SOAP message (không dùng JWT của Web).
+        if (path.startsWith("/ws/")) {
+            return true;
+        }
         if (HttpMethod.POST.equals(method) &&
                 ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)
                         || "/api/auth/forgot-password".equals(path) || "/api/auth/reset-password".equals(path))) {

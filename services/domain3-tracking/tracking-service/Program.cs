@@ -39,6 +39,7 @@ builder.Services.AddScoped<TrackingProjectorService>();
 builder.Services.AddScoped<TrackingSeedService>();
 builder.Services.AddHostedService<RabbitMqConsumerService>();
 builder.Services.AddHostedService<OutboxDispatcherService>();
+builder.Services.AddHostedService<ConsulRegistrationService>();
 
 var app = builder.Build();
 

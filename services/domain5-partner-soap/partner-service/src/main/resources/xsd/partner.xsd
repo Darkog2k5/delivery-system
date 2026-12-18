@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  FDeli Partner Integration Service – hợp đồng dịch vụ SOAP (contract-first).
+  WSDL được sinh tự động từ schema này tại: http://localhost:8080/ws/partner.wsdl
+  Quy ước đặt tên của Spring-WS: phần tử <X>Request / <X>Response tạo thành operation <X>.
+
+  Operations:
+    CalculateFee    – báo giá cước + khoảng ngày giao dự kiến (kết hợp Order Service + ETA Service)
+    CreateShipment  – tạo vận đơn cho đối tác; ORCHESTRATED SAGA có bước bù trừ (hủy đơn) khi lỗi
+    TrackShipment   – tra cứu hành trình (Tracking Service – CQRS read model)
+    CancelShipment  – hủy vận đơn của đối tác
+  Lỗi trả về dưới dạng SOAP Fault, phần <detail> chứa phần tử PartnerError.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns:tns="http://fdeli.vn/ws/partner/v1"
+           targetNamespace="http://fdeli.vn/ws/partner/v1"
+           elementFormDefault="qualified">
+
+    <!-- ============================ Kiểu dữ liệu dùng chung ============================ -->
+
+    <xs:complexType name="Credentials">
+        <xs:annotation><xs:documentation>Tài khoản Shop trên FDeli (mã SHOP_xx hoặc số điện thoại) và mật khẩu.</xs:documentation></xs:annotation>
+        <xs:sequence>
+            <xs:element name="username" type="tns:NonEmptyString"/>
+            <xs:element name="password" type="tns:NonEmptyString"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="Contact">
+        <xs:sequence>
+            <xs:element name="name" type="xs:string" minOccurs="0"/>
+            <xs:element name="phone" type="tns:PhoneNumber" minOccurs="0"/>
+            <xs:element name="address" type="tns:NonEmptyString"/>
+            <xs:element name="district" type="tns:NonEmptyString">
+                <xs:annotation><xs:documentation>Tên khu vực theo danh mục FDeli, ví dụ "Quận 1", "Hoàn Kiếm - Hà Nội".</xs:documentation></xs:annotation>
+            </xs:element>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="Parcel">
+        <xs:sequence>
+            <xs:element name="itemName" type="tns:NonEmptyString"/>
+            <xs:element name="weightGram" type="tns:PositiveInt"/>
+            <xs:element name="lengthCm" type="tns:PositiveDecimal"/>
+            <xs:element name="widthCm" type="tns:PositiveDecimal"/>
+            <xs:element name="heightCm" type="tns:PositiveDecimal"/>
+            <xs:element name="codAmount" type="xs:long" minOccurs="0" default="0"/>
+            <xs:element name="note" type="xs:string" minOccurs="0"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:simpleType name="NonEmptyString">
+        <xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="255"/></xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="PhoneNumber">
+        <xs:restriction base="xs:string"><xs:pattern value="0[0-9]{9,10}"/></xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="PositiveInt">
+        <xs:restriction base="xs:int"><xs:minInclusive value="1"/><xs:maxInclusive value="50000"/></xs:restriction>
+    </xs:simpleType>
+    <xs:simpleType name="PositiveDecimal">
+        <xs:restriction base="xs:double"><xs:minExclusive value="0"/><xs:maxInclusive value="300"/></xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="SagaStepName">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="AUTHENTICATE"/>
+            <xs:enumeration value="QUOTE"/>
+            <xs:enumeration value="CREATE_ORDER"/>
+            <xs:enumeration value="OPEN_PAYMENT"/>
+            <xs:enumeration value="ISSUE_LABEL"/>
+            <xs:enumeration value="COMPENSATE_CANCEL_ORDER"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="StepStatus">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="DONE"/>
+            <xs:enumeration value="FAILED"/>
+            <xs:enumeration value="SKIPPED"/>
+            <xs:enumeration value="COMPENSATED"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="SagaStatus">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="COMPLETED"/>
+            <xs:enumeration value="FAILED"/>
+            <xs:enumeration value="COMPENSATED"/>
+            <xs:enumeration value="COMPENSATION_FAILED"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:simpleType name="EtaSource">
+        <xs:restriction base="xs:string">
+            <xs:enumeration value="ML_MODEL"/>
+            <xs:enumeration value="UNAVAILABLE"/>
+        </xs:restriction>
+    </xs:simpleType>
+
+    <xs:complexType name="SagaStep">
+        <xs:sequence>
+            <xs:element name="name" type="tns:SagaStepName"/>
+            <xs:element name="service" type="xs:string"/>
+            <xs:element name="status" type="tns:StepStatus"/>
+            <xs:element name="detail" type="xs:string"/>
+            <xs:element name="durationMs" type="xs:long"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="SagaLog">
+        <xs:annotation><xs:documentation>Nhật ký điều phối: từng bước đã chạy, dịch vụ được gọi và bước bù trừ (nếu có).</xs:documentation></xs:annotation>
+        <xs:sequence>
+            <xs:element name="sagaId" type="xs:string"/>
+            <xs:element name="status" type="tns:SagaStatus"/>
+            <xs:element name="step" type="tns:SagaStep" maxOccurs="unbounded"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <xs:complexType name="TrackingEvent">
+        <xs:sequence>
+            <xs:element name="status" type="xs:string"/>
+            <xs:element name="title" type="xs:string"/>
+            <xs:element name="description" type="xs:string" minOccurs="0"/>
+            <xs:element name="location" type="xs:string" minOccurs="0"/>
+            <xs:element name="occurredAt" type="xs:dateTime"/>
+        </xs:sequence>
+    </xs:complexType>
+
+    <!-- Nội dung <detail> của SOAP Fault -->
+    <xs:element name="PartnerError">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="errorCode" type="xs:string"/>
+                <xs:element name="message" type="xs:string"/>
+                <xs:element name="saga" type="tns:SagaLog" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- ================================ CalculateFee ================================ -->
+
+    <xs:element name="CalculateFeeRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="senderDistrict" type="tns:NonEmptyString"/>
+                <xs:element name="receiverDistrict" type="tns:NonEmptyString"/>
+                <xs:element name="weightGram" type="tns:PositiveInt"/>
+                <xs:element name="lengthCm" type="tns:PositiveDecimal"/>
+                <xs:element name="widthCm" type="tns:PositiveDecimal"/>
+                <xs:element name="heightCm" type="tns:PositiveDecimal"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="CalculateFeeResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="distanceKm" type="xs:double"/>
+                <xs:element name="routeType" type="xs:string"/>
+                <xs:element name="routeTypeLabel" type="xs:string"/>
+                <xs:element name="chargeableWeightGram" type="xs:int"/>
+                <xs:element name="shippingFee" type="xs:long"/>
+                <xs:element name="estimatedDeliveryFrom" type="xs:date" minOccurs="0"/>
+                <xs:element name="estimatedDeliveryTo" type="xs:date" minOccurs="0"/>
+                <xs:element name="etaSource" type="tns:EtaSource">
+                    <xs:annotation><xs:documentation>ML_MODEL nếu ETA Service trả lời; UNAVAILABLE nếu không (vẫn báo giá được).</xs:documentation></xs:annotation>
+                </xs:element>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- =============================== CreateShipment =============================== -->
+
+    <xs:element name="CreateShipmentRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="credentials" type="tns:Credentials"/>
+                <xs:element name="sender" type="tns:Contact"/>
+                <xs:element name="receiver" type="tns:Contact"/>
+                <xs:element name="parcel" type="tns:Parcel"/>
+                <xs:element name="maxAcceptableFee" type="xs:long" minOccurs="0">
+                    <xs:annotation><xs:documentation>Đối tác chỉ chấp nhận nếu cước không vượt mức này.</xs:documentation></xs:annotation>
+                </xs:element>
+                <xs:element name="prepayOnline" type="xs:boolean" minOccurs="0" default="false">
+                    <xs:annotation><xs:documentation>true: mở phiên thanh toán cước online và trả paymentUrl.</xs:documentation></xs:annotation>
+                </xs:element>
+                <xs:element name="demoFailAtStep" type="tns:SagaStepName" minOccurs="0">
+                    <xs:annotation><xs:documentation>CHỈ DÙNG ĐỂ DEMO (bật bằng PARTNER_DEMO_FAULTS=true): cố ý làm lỗi tại bước này để minh họa bù trừ.</xs:documentation></xs:annotation>
+                </xs:element>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="CreateShipmentResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="trackingCode" type="xs:string"/>
+                <xs:element name="orderStatus" type="xs:string"/>
+                <xs:element name="shippingFee" type="xs:long"/>
+                <xs:element name="estimatedDeliveryFrom" type="xs:date" minOccurs="0"/>
+                <xs:element name="estimatedDeliveryTo" type="xs:date" minOccurs="0"/>
+                <xs:element name="paymentUrl" type="xs:string" minOccurs="0"/>
+                <xs:element name="labelBarcode" type="xs:string"/>
+                <xs:element name="labelQrUrl" type="xs:string" minOccurs="0"/>
+                <xs:element name="saga" type="tns:SagaLog"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- =============================== TrackShipment ================================ -->
+
+    <xs:element name="TrackShipmentRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="trackingCode" type="tns:NonEmptyString"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="TrackShipmentResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="trackingCode" type="xs:string"/>
+                <xs:element name="currentStatus" type="xs:string"/>
+                <xs:element name="senderDistrict" type="xs:string" minOccurs="0"/>
+                <xs:element name="receiverDistrict" type="xs:string" minOccurs="0"/>
+                <xs:element name="estimatedDeliveryFrom" type="xs:date" minOccurs="0"/>
+                <xs:element name="estimatedDeliveryTo" type="xs:date" minOccurs="0"/>
+                <xs:element name="event" type="tns:TrackingEvent" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <!-- =============================== CancelShipment =============================== -->
+
+    <xs:element name="CancelShipmentRequest">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="credentials" type="tns:Credentials"/>
+                <xs:element name="trackingCode" type="tns:NonEmptyString"/>
+                <xs:element name="reason" type="xs:string" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+
+    <xs:element name="CancelShipmentResponse">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="trackingCode" type="xs:string"/>
+                <xs:element name="orderStatus" type="xs:string"/>
+                <xs:element name="message" type="xs:string"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

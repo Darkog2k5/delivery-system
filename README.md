@@ -16,6 +16,8 @@ Hệ thống tuân thủ nguyên lý **Modular Microservices**, **Database-per-S
 | **Dispatch Service** | Miền 2: Điều phối, 8 Hub vùng, Shipper (`Đỗ Cao Cường`) | TypeScript · NestJS 10 · TypeORM | MySQL 8.0 (`dispatch_db`) | `:8083` |
 | **Tracking Service** | Miền 3: Hành trình CQRS & Thông báo (`Phạm Tuấn Kiệt`) | C# · .NET 9 ASP.NET Core Web API | MongoDB 7.0 (`tracking_db`) | `:8084` |
 | **ETA AI Service** | Miền 4: Dự báo khoảng ngày giao toàn quốc (`Nhóm phát triển`) | Python · FastAPI · Scikit-Learn Quantile GBM | Joblib Model Artifacts (`q10/q50/q90`) | `:8085` |
+| **Partner Service** | Miền 5: Tích hợp đối tác SOAP/WSDL & điều phối Saga có bù trừ | Java 17 · Spring-WS (contract-first XSD → WSDL) | Stateless | `:8086` |
+| **Service Registry** | Đăng ký & khám phá dịch vụ, health check | HashiCorp Consul 1.19 | Catalog trong bộ nhớ (dev) | `:8500` |
 | **Message Broker** | Hàng đợi sự kiện bất đồng bộ | RabbitMQ 3.13 Management | Persistent Queues | `:5672` / `:15672` |
 | **Web Portal** | Client 1: Đầy đủ 4 phân hệ trên trình duyệt (`Đỗ Cao Cường`) | React 18 · TypeScript · Tailwind · Vite | Browser `localStorage` | `:3000` |
 | **Android App** | Client 2: Đầy đủ 4 phân hệ đối xứng với Web (`Phạm Tuấn Kiệt`) | Kotlin Native · Jetpack Compose · ML Kit · ZXing | Android `SharedPreferences` | Mobile |
@@ -78,6 +80,8 @@ docker compose up --build -d
 ```
 - FDeli Web Portal (mở bằng Chrome): `http://localhost:3000`
 - API Gateway: `http://localhost:8080`
+- Consul Service Registry: `http://localhost:8500/ui`
+- WSDL dịch vụ SOAP đối tác: `http://localhost:8080/ws/partner.wsdl` — demo SOA: `node scripts/soa-demo.mjs [--chaos]`
 - RabbitMQ Management UI: `http://localhost:15672` (`fdeli_user` / `fdeli_pass_2026`)
 
 ### Cách 2: Chạy trực tiếp trên Windows không cần Docker (`local` mode)
@@ -96,5 +100,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\stop-local.ps1
 
 ## 5. Tài liệu Kỹ thuật Chi tiết
 - Kiến trúc hệ thống, DDD, SAGA, CQRS & Mô hình AI ETA: [ARCHITECTURE_SOA.md](./docs/ARCHITECTURE_SOA.md)
+- Đặc trưng SOA (SOAP/WSDL, Orchestration Saga, Consul, OpenAPI, Circuit Breaker): [SOA_FEATURES.md](./docs/SOA_FEATURES.md)
 - Đặc tả API Contract & RBAC: [API_CONTRACT.md](./docs/API_CONTRACT.md)
 - Kịch bản Trình diễn Demo & Kết quả Kiểm thử 14 Test Cases: [DEMO_AND_TEST_REPORT.md](./docs/DEMO_AND_TEST_REPORT.md)

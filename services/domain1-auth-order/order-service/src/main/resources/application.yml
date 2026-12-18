@@ -4,6 +4,19 @@ server:
 spring:
   application:
     name: order-service
+  # SOA – Service Registry: tự đăng ký vào Consul (docker compose đặt CONSUL_ENABLED=true)
+  cloud:
+    consul:
+      enabled: ${CONSUL_ENABLED:false}
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:false}
+        prefer-ip-address: true
+        instance-id: ${spring.application.name}-${random.value}
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        health-check-critical-timeout: 1m
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5434/order_db}
     username: ${DB_USER:spx_admin}
@@ -47,3 +60,10 @@ management:
     web:
       exposure:
         include: health,info
+
+# SOA – Hợp đồng dịch vụ: OpenAPI 3 tại /v3/api-docs, Swagger UI tại /swagger-ui.html
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
