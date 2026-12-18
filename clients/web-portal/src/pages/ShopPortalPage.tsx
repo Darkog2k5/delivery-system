@@ -16,6 +16,7 @@ import {
   Star,
 } from 'lucide-react';
 import { ApiError, getStoredUser, fdeliApi } from '../services/api';
+import { Pagination, usePaged } from '../components/ui';
 import {
   AddressBookEntry,
   DistrictLocation,
@@ -328,6 +329,7 @@ export function ShopPortalPage() {
   const totalCod = orders
     .filter((o) => o.orderStatus !== 'CANCELLED')
     .reduce((sum, o) => sum + Number(o.codAmount || 0), 0);
+  const ordersPaged = usePaged(orders, 10);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
@@ -693,7 +695,7 @@ export function ShopPortalPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {orders.map((order) => {
+                  {ordersPaged.pageItems.map((order) => {
                     const meta =
                       ORDER_STATUS_META[order.orderStatus] || ORDER_STATUS_META.CREATED;
                     const etaRange = formatEtaRange(
@@ -825,6 +827,7 @@ export function ShopPortalPage() {
                   })}
                 </tbody>
               </table>
+              <Pagination {...ordersPaged} onChange={ordersPaged.setPage} />
             </div>
           )}
         </div>

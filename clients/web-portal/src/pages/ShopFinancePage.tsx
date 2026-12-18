@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Download, FileSpreadsheet, Pencil, Plus, Trash2, Upload, Wallet } from 'lucide-react';
 import { getStoredUser } from '../services/api';
 import { extApi, fmtTime, vnd } from '../services/extendedApi';
-import type { BulkResult, PackageTemplate, PackageTemplateInput } from '../types/extended';
-import { Alert, Badge, Card, Empty, Field, Modal, Stat, Tabs, btnDanger, btnGhost, btnPrimary, errMsg, inputCls, useLoader } from '../components/ui';
+import type { BulkResult, CodSummary, PackageTemplate, PackageTemplateInput } from '../types/extended';
+import { Alert, Badge, Card, Empty, Field, Modal, Pagination, Stat, Tabs, btnDanger, btnGhost, btnPrimary, errMsg, inputCls, useLoader, usePaged } from '../components/ui';
 import { COMPLAINT_TYPE_LABEL } from '../components/shop/ShopModals';
 
 type Tab = 'cod' | 'complaints' | 'templates' | 'bulk';
@@ -101,14 +101,79 @@ function CodTab() {
           </div>
         )}
       </Card>
-      <Card title={`Trạng thái tiền theo vận đơn (${data.orders.length})`}>
-        <div className="max-h-96 overflow-auto">
+      <CodOrdersCard orders={data.orders} />
+    </div>
+  );
+}
+
+type CodOrder = CodSummary['orders'][number];
+type CodFilter = 'ALL' | 'UNCOLLECTED' | 'COLLECTED' | 'NONE';
+type CodSort = 'default' | 'cod_desc' | 'cod_asc' | 'fee_desc' | 'fee_asc';
+
+/** Đã thu tiền = shipper đã thu từ người nhận (kể cả đã nộp bưu cục / đã đối soát). */
+const COLLECTED_STATUSES = new Set(['COLLECTED', 'REMITTED', 'SETTLED']);
+
+function CodOrdersCard({ orders }: { orders: CodOrder[] }) {
+  const [filter, setFilter] = useState<CodFilter>('ALL');
+  const [sort, setSort] = useState<CodSort>('default');
+
+  const rows = useMemo(() => {
+    const filtered = orders.filter((o) => {
+      if (filter === 'COLLECTED') return COLLECTED_STATUSES.has(o.codStatus);
+      if (filter === 'UNCOLLECTED') return o.codStatus === 'PENDING';
+      if (filter === 'NONE') return o.codStatus === 'NONE';
+      return true;
+    });
+    if (sort === 'default') return filtered;
+    const [key, dir] = sort.split('_') as ['cod' | 'fee', 'asc' | 'desc'];
+    const val = (o: CodOrder) => Number(key === 'cod' ? o.codAmount : o.shippingFee) || 0;
+    return [...filtered].sort((a, b) => (dir === 'asc' ? val(a) - val(b) : val(b) - val(a)));
+  }, [orders, filter, sort]);
+
+  const paged = usePaged(rows, 10, `${filter}|${sort}`);
+  const toggleSort = (key: 'cod' | 'fee') => setSort(sort === `${key}_desc` ? `${key}_asc` : `${key}_desc`);
+  const arrow = (key: 'cod' | 'fee') => (sort === `${key}_desc` ? ' ↓' : sort === `${key}_asc` ? ' ↑' : '');
+  const selCls = 'rounded-lg border border-slate-200 px-2 py-1 text-xs';
+
+  return (
+    <Card
+      title={`Trạng thái tiền theo vận đơn (${rows.length}${rows.length !== orders.length ? `/${orders.length}` : ''})`}
+      actions={
+        <>
+          <select value={filter} onChange={(e) => setFilter(e.target.value as CodFilter)} className={selCls}>
+            <option value="ALL">Tất cả</option>
+            <option value="UNCOLLECTED">Chưa thu tiền COD</option>
+            <option value="COLLECTED">Đã thu tiền COD</option>
+            <option value="NONE">Không COD</option>
+          </select>
+          <select value={sort} onChange={(e) => setSort(e.target.value as CodSort)} className={selCls}>
+            <option value="default">Mới nhất</option>
+            <option value="cod_desc">COD cao → thấp</option>
+            <option value="cod_asc">COD thấp → cao</option>
+            <option value="fee_desc">Cước cao → thấp</option>
+            <option value="fee_asc">Cước thấp → cao</option>
+          </select>
+        </>
+      }
+    >
+      {rows.length === 0 ? (
+        <Empty>Không có vận đơn phù hợp.</Empty>
+      ) : (
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 bg-white text-[11px] uppercase text-slate-500">
-              <tr><th className="py-2">Vận đơn</th><th>Người nhận</th><th>COD</th><th>Cước</th><th>Tiền COD</th><th>Cước</th><th>Kỳ đối soát</th></tr>
+            <thead className="text-[11px] uppercase text-slate-500">
+              <tr>
+                <th className="py-2">Vận đơn</th>
+                <th>Người nhận</th>
+                <th><button type="button" className="uppercase hover:text-spx-orange" onClick={() => toggleSort('cod')}>COD{arrow('cod')}</button></th>
+                <th><button type="button" className="uppercase hover:text-spx-orange" onClick={() => toggleSort('fee')}>Cước{arrow('fee')}</button></th>
+                <th>Tiền COD</th>
+                <th>Thanh toán cước</th>
+                <th>Kỳ đối soát</th>
+              </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {data.orders.map((o) => (
+              {paged.pageItems.map((o) => (
                 <tr key={o.trackingCode}>
                   <td className="py-1.5 font-mono">{o.trackingCode}</td>
                   <td>{o.receiverName}</td>
@@ -122,8 +187,9 @@ function CodTab() {
             </tbody>
           </table>
         </div>
-      </Card>
-    </div>
+      )}
+      <Pagination {...paged} onChange={paged.setPage} />
+    </Card>
   );
 }
 
@@ -160,11 +226,14 @@ function ComplaintsTab() {
   );
 }
 
+/** Khớp TemplateBulkService.MAX_TEMPLATES_PER_SHOP ở order-service. */
+const MAX_TEMPLATES = 30;
 const EMPTY_TEMPLATE: PackageTemplateInput = { name: '', itemName: '', weightGram: 500, lengthCm: 20, widthCm: 15, heightCm: 10, codAmount: 0, note: '' };
 
 function TemplatesTab() {
   const { data, error, reload } = useLoader(() => extApi.templates());
   const [editing, setEditing] = useState<{ id?: number; body: PackageTemplateInput } | null>(null);
+  const paged = usePaged(data, 10);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
   const save = async (e: React.FormEvent) => {
@@ -195,14 +264,14 @@ function TemplatesTab() {
 
   return (
     <Card
-      title={`Mẫu hàng hóa (${data?.length ?? 0}/20)`}
+      title={`Mẫu hàng hóa (${data?.length ?? 0}/${MAX_TEMPLATES})`}
       actions={<button className={btnPrimary} onClick={() => setEditing({ body: { ...EMPTY_TEMPLATE } })}><Plus className="h-4 w-4" /> Thêm mẫu</button>}
     >
       {msg && <div className="mb-3"><Alert kind={msg.kind} onClose={() => setMsg(null)}>{msg.text}</Alert></div>}
       {error && <Alert kind="error">{error}</Alert>}
       {data && data.length === 0 && <Empty>Chưa có mẫu nào. Lưu các kiện hàng hay gửi để tạo đơn nhanh và dùng trong file CSV (cột template).</Empty>}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {data?.map((t) => (
+        {paged.pageItems.map((t) => (
           <div key={t.id} className="rounded-xl border border-slate-200 p-3 text-xs">
             <div className="flex items-center justify-between">
               <b className="text-sm">{t.name}</b>
@@ -216,6 +285,7 @@ function TemplatesTab() {
           </div>
         ))}
       </div>
+      <Pagination {...paged} onChange={paged.setPage} />
       {editing && (
         <Modal title={editing.id ? 'Sửa mẫu hàng' : 'Thêm mẫu hàng'} onClose={() => setEditing(null)}>
           <form onSubmit={save} className="grid grid-cols-2 gap-3 text-sm">

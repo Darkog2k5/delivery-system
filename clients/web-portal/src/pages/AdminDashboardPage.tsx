@@ -19,6 +19,7 @@ import {
   ShipperProfile,
 } from '../types/api';
 import { AutoAssignPanel } from '../components/admin/AutoAssignPanel';
+import { Pagination, usePaged } from '../components/ui';
 import {
   ORDER_STATUS_META,
   formatCurrency,
@@ -39,6 +40,7 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const ordersPaged = usePaged(dashboard?.orders, 10, `${statusFilter}|${hubFilter}`);
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -392,7 +394,7 @@ export function AdminDashboardPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {dashboard.orders.map((order) => {
+                  {ordersPaged.pageItems.map((order) => {
                     const meta =
                       ORDER_STATUS_META[order.orderStatus] || ORDER_STATUS_META.CREATED;
                     const canAssign =
@@ -514,6 +516,7 @@ export function AdminDashboardPage() {
                 </tbody>
               </table>
             </div>
+            <Pagination {...ordersPaged} onChange={ordersPaged.setPage} />
           </div>
         </>
       )}

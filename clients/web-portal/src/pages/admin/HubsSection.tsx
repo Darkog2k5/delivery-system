@@ -3,7 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { spxApi } from '../../services/api';
 import { extApi } from '../../services/extendedApi';
 import type { HubInput, HubWithStats } from '../../types/extended';
-import { Alert, Badge, Card, Field, Modal, btnDanger, btnGhost, btnPrimary, errMsg, inputCls, useLoader } from '../../components/ui';
+import { Alert, Badge, Card, Field, Modal, Pagination, btnDanger, btnGhost, btnPrimary, errMsg, inputCls, useLoader, usePaged } from '../../components/ui';
 
 const EMPTY: HubInput = { hubCode: 'HUB-', hubName: '', district: '', address: '', lat: 10.7769, lng: 106.7009 };
 
@@ -14,6 +14,7 @@ export function HubsSection() {
   const [editing, setEditing] = useState<{ mode: 'create' | 'edit'; body: HubInput } | null>(null);
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
   const [transfer, setTransfer] = useState<Record<string, { hubCode: string; vehiclePlate: string }>>({});
+  const shippersPaged = usePaged(dash.data?.shippers, 10);
 
   const refresh = () => {
     hubs.reload();
@@ -100,7 +101,7 @@ export function HubsSection() {
               <tr><th className="py-2">Tài xế</th><th>Trạng thái</th><th>Đơn đang giữ</th><th>Bưu cục</th><th>Biển số</th><th /></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {dash.data?.shippers.map((s) => {
+              {shippersPaged.pageItems.map((s) => {
                 const t = transfer[s.shipperCode] || { hubCode: s.hubCode, vehiclePlate: s.vehiclePlate };
                 const dirty = !!transfer[s.shipperCode];
                 return (
@@ -121,6 +122,7 @@ export function HubsSection() {
             </tbody>
           </table>
         </div>
+        <Pagination {...shippersPaged} onChange={shippersPaged.setPage} />
         <p className="mt-2 text-[11px] text-slate-500">Chỉ điều chuyển được tài xế không còn đơn đang xử lý (ERR_SHIPPER_BUSY).</p>
       </Card>
 

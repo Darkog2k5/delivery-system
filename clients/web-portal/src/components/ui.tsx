@@ -124,6 +124,70 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">{children}</div>;
 }
 
+/**
+ * Phân trang phía client. Tự lùi về trang cuối khi danh sách co lại (xóa/lọc),
+ * và về trang 1 khi `resetKey` đổi (đổi bộ lọc / sắp xếp).
+ */
+export function usePaged<T>(items: T[] | null | undefined, pageSize = 10, resetKey?: unknown) {
+  const list = items ?? [];
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+  useEffect(() => {
+    setPage(1);
+  }, [resetKey]);
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+  const current = Math.min(page, totalPages);
+  const pageItems = list.slice((current - 1) * pageSize, current * pageSize);
+  return { page: current, setPage, totalPages, pageItems, total: list.length, pageSize };
+}
+
+export function Pagination({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  total: number;
+  pageSize: number;
+  onChange: (p: number) => void;
+}) {
+  if (total <= pageSize) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  // Hiển thị tối đa 5 số trang quanh trang hiện tại.
+  const start = Math.max(1, Math.min(page - 2, totalPages - 4));
+  const pages = Array.from({ length: Math.min(5, totalPages) }, (_, i) => start + i);
+  const btn = (active: boolean) =>
+    `min-w-[2rem] rounded-lg px-2 py-1 text-xs font-semibold ${
+      active ? 'bg-spx-orange text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+    } disabled:opacity-40`;
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>
+        {from}–{to} / {total}
+      </span>
+      <div className="flex items-center gap-1">
+        <button type="button" className={btn(false)} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+          ‹
+        </button>
+        {pages.map((p) => (
+          <button key={p} type="button" className={btn(p === page)} onClick={() => onChange(p)}>
+            {p}
+          </button>
+        ))}
+        <button type="button" className={btn(false)} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+          ›
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Tải dữ liệu bất đồng bộ kèm trạng thái loading/error + hàm reload. */
 export function useLoader<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [data, setData] = useState<T | null>(null);
