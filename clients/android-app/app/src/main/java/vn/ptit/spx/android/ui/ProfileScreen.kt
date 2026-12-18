@@ -68,7 +68,7 @@ fun ProfileScreen(api: SpxApiService, sessionManager: SessionManager, onBack: ()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Hồ sơ cá nhân (UC04)", fontWeight = FontWeight.Bold) },
+                title = { Text("Hồ sơ cá nhân", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = Color.White)

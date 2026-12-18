@@ -65,7 +65,7 @@ Lệnh kiểm thử: `node scripts/e2e-test.mjs` (12 TC gốc) và `node scripts
 - Web: chuông thông báo trên thanh điều hướng (tự cập nhật mỗi 15 giây).
 
 ### UC14 – Đánh giá tài xế
-- API: `POST /api/orders/{code}/rating` `{stars 1–5, comment}` (Shop chủ đơn, đơn đã giao, mỗi đơn 1 lần – 409 `ERR_ALREADY_RATED`); `GET /api/orders/ratings/shippers` (Admin: điểm TB, phân bố sao, nhận xét gần nhất).
+- API: `POST /api/orders/{code}/rating` `{stars 1–5, comment}` (Shop chủ đơn, đơn đã giao, mỗi đơn 1 lần – 409 `ERR_ALREADY_RATED`); `GET /api/orders/ratings/shippers` (Admin: điểm TB, phân bố sao, nhận xét gần nhất); `GET /api/orders/ratings/shippers/{shipperCode}` (Admin: toàn bộ nhận xét của 1 tài xế); `GET /api/orders/ratings/me` (Shipper: đánh giá của chính mình, ẩn danh — không trả mã Shop và mã vận đơn). Web: tab Đánh giá ở trang Tài xế + nút "Xem tất cả" ở Vận hành → Đánh giá; Android: tab Đánh giá của tài xế.
 - Đánh giá ≤ 2 sao gửi cảnh báo cho ADMIN_01.
 - Web: nút "Đánh giá" trong danh sách đơn ở `/shop`; Admin xem ở `/admin/ops` → Đánh giá.
 
@@ -102,7 +102,7 @@ Lệnh kiểm thử: `node scripts/e2e-test.mjs` (12 TC gốc) và `node scripts
 ### UC19 + UC31 – Lộ trình tối ưu & vị trí tài xế
 - API: `GET /api/dispatch/shipper/route?type=delivery|pickup` (thứ tự điểm dừng, quãng đường từng chặng, ETA, link chỉ đường Google Maps); `POST /api/dispatch/shipper/location` `{lat, lng, accuracy}` (chỉ khi ONLINE, trong lãnh thổ VN); `GET /api/dispatch/public/orders/{code}/shipper-location` (công khai, chỉ khi đơn đang giao và vị trí cập nhật trong 30 phút, tên tài xế rút gọn, không lộ SĐT/mã).
 - Thuật toán: ≤ 10 điểm dùng Held-Karp (tối ưu chính xác), nhiều hơn dùng 2-opt từ láng giềng gần nhất và từ thứ tự ban đầu – tuyến trả về không bao giờ dài hơn thứ tự gán ban đầu. Tọa độ địa chỉ ước lượng theo tâm quận (chưa tích hợp dịch vụ geocoding).
-- Web: tab "Lộ trình" ở `/shipper` (bản đồ OpenStreetMap/Leaflet), nút "Chia sẻ GPS" (dùng GPS trình duyệt, tự giả lập nếu không được cấp quyền); bản đồ vị trí tài xế trên trang tra cứu công khai.
+- Web: tab "Lộ trình" ở `/shipper` (bản đồ OpenStreetMap/Leaflet), nút "Chia sẻ GPS" (GPS thật của thiết bị qua watchPosition, gửi khi di chuyển ≥30m hoặc mỗi 30s; không giả lập — bị chặn quyền / trang không phải HTTPS-localhost thì báo lỗi); bản đồ vị trí tài xế trên trang tra cứu công khai.
 
 ### UC33 – Ảnh minh chứng giao hàng
 - API: `POST /api/dispatch/orders/{code}/proof` (multipart, trường `photo`; chỉ tài xế được gán, đơn đang giao; JPG/PNG/WEBP kiểm tra theo magic bytes, ≤ 5MB); `GET /api/dispatch/proofs/{file}` (cần đăng nhập, chặn path traversal).

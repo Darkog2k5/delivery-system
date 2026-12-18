@@ -200,9 +200,9 @@ export function ProfilePage() {
           </p>
         </div>
         <div className="flex rounded-xl bg-slate-100 p-1">
-          {tabBtn('info', 'Hồ sơ (UC04)', UserCircle2)}
+          {tabBtn('info', 'Hồ sơ', UserCircle2)}
           {tabBtn('password', 'Mật khẩu', KeyRound)}
-          {tabBtn('addresses', 'Sổ địa chỉ (UC05)', BookUser)}
+          {tabBtn('addresses', 'Sổ địa chỉ', BookUser)}
         </div>
       </div>
 

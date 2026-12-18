@@ -379,7 +379,7 @@ export function ShopPortalPage() {
               <div className="text-[11px] text-slate-500">
                 Mẹo: lưu địa chỉ quen trong{' '}
                 <Link to="/profile" className="font-semibold text-spx-orange hover:underline">
-                  Sổ địa chỉ (UC05)
+                  Sổ địa chỉ
                 </Link>{' '}
                 để chọn nhanh khi tạo đơn.
               </div>
@@ -492,7 +492,7 @@ export function ShopPortalPage() {
 
             {templates.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu (UC07)</label>
+                <label className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu</label>
                 <select
                   defaultValue=""
                   onChange={(e) => applyTemplate(e.target.value)}
@@ -780,7 +780,7 @@ export function ShopPortalPage() {
                               <button
                                 onClick={() => handlePayOnline(order.trackingCode)}
                                 disabled={payingCode === order.trackingCode}
-                                title="Thanh toán cước online qua cổng Sandbox (UC30)"
+                                title="Thanh toán cước online qua cổng Sandbox"
                                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
                               >
                                 <CreditCard className="h-3 w-3" />
@@ -805,7 +805,7 @@ export function ShopPortalPage() {
                             {COMPLAINABLE.includes(order.orderStatus) && (
                               <button
                                 onClick={() => setComplaintOrder(order)}
-                                title="Khiếu nại / yêu cầu bồi thường (UC13)"
+                                title="Khiếu nại / yêu cầu bồi thường"
                                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
                               >
                                 <MessageSquareWarning className="h-3 w-3" />
@@ -866,7 +866,7 @@ export function ShopPortalPage() {
           >
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Ban className="h-4 w-4 text-rose-600" />
-              Hủy vận đơn {cancelTarget} (UC10)
+              Hủy vận đơn {cancelTarget}
             </h3>
             <p className="text-xs text-slate-500">
               Chỉ hủy được khi tài xế chưa lấy hàng. Nếu đơn đã được gán tài xế, hệ thống sẽ tự

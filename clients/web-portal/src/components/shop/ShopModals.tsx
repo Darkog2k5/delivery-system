@@ -39,7 +39,7 @@ export function RatingModal({ order, onClose, onDone }: { order: OrderItem; onCl
   };
 
   return (
-    <Modal title={`Đánh giá tài xế — ${order.trackingCode} (UC14)`} onClose={onClose}>
+    <Modal title={`Đánh giá tài xế — ${order.trackingCode}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3 text-sm">
         <div className="text-xs text-slate-600">Tài xế: <b>{order.assignedShipperCode}</b> · giao đến {order.receiverName}</div>
         <div className="flex justify-center gap-1" onMouseLeave={() => setHover(0)}>
@@ -94,7 +94,7 @@ export function ComplaintModal({ order, onClose, onDone }: { order: OrderItem; o
   };
 
   return (
-    <Modal title={`Khiếu nại vận đơn ${order.trackingCode} (UC13)`} onClose={onClose}>
+    <Modal title={`Khiếu nại vận đơn ${order.trackingCode}`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3 text-sm">
         <Field label="Loại khiếu nại">
           <select value={type} onChange={(e) => setType(e.target.value as ComplaintType)} className={inputCls}>

@@ -55,6 +55,17 @@ public class ExtendedOrderController {
         return ResponseEntity.ok(ApiResponse.ok(careService.shipperRatingSummaries()));
     }
 
+    @GetMapping("/ratings/shippers/{shipperCode}")
+    public ResponseEntity<ApiResponse<ShipperRatingSummary>> ratingDetail(@PathVariable String shipperCode) {
+        return ResponseEntity.ok(ApiResponse.ok(careService.shipperRatingDetail(shipperCode)));
+    }
+
+    /** Shipper xem đánh giá của chính mình — ẩn danh Shop. */
+    @GetMapping("/ratings/me")
+    public ResponseEntity<ApiResponse<ShipperRatingSummary>> myRatings(@RequestHeader(value = "X-User-Code", required = false) String userCode) {
+        return ResponseEntity.ok(ApiResponse.ok(careService.myRatings(userCode)));
+    }
+
     // ---------------------------- UC13 + UC27: Khiếu nại ----------------------------
     @PostMapping("/complaints")
     public ResponseEntity<ApiResponse<ComplaintDto>> createComplaint(@Valid @RequestBody CreateComplaintRequest req,

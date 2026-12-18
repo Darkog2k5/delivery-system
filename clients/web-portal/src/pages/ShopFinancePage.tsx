@@ -42,10 +42,10 @@ export function ShopFinancePage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: 'cod', label: 'Dòng tiền COD (UC12)' },
-          { key: 'complaints', label: 'Khiếu nại (UC13)' },
-          { key: 'templates', label: 'Mẫu hàng (UC07)' },
-          { key: 'bulk', label: 'Tạo đơn loạt CSV (UC07)' },
+          { key: 'cod', label: 'Dòng tiền COD' },
+          { key: 'complaints', label: 'Khiếu nại' },
+          { key: 'templates', label: 'Mẫu hàng' },
+          { key: 'bulk', label: 'Tạo đơn loạt CSV' },
         ]}
       />
       {tab === 'cod' && <CodTab />}
@@ -74,7 +74,7 @@ function CodTab() {
           hint={`trừ cước ${vnd(data.unpaidShippingFees)} · cộng bồi thường ${vnd(data.pendingCompensation)}`}
         />
       </div>
-      <Card title="Lịch sử đối soát (UC29 · chạy tự động hằng ngày)" actions={<button className={btnGhost} onClick={reload} disabled={loading}>Làm mới</button>}>
+      <Card title="Lịch sử đối soát (chạy tự động hằng ngày)" actions={<button className={btnGhost} onClick={reload} disabled={loading}>Làm mới</button>}>
         {data.settlements.length === 0 ? (
           <Empty>Chưa có kỳ đối soát nào.</Empty>
         ) : (

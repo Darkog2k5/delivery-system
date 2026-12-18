@@ -102,7 +102,7 @@ export function AdminUsersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <Users className="h-6 w-6 text-spx-orange" /> Quản trị người dùng (UC24)
+            <Users className="h-6 w-6 text-spx-orange" /> Quản trị người dùng
           </h1>
           <p className="text-sm text-slate-500">Khóa / mở khóa tài khoản vi phạm · Duyệt hồ sơ tài xế mới đăng ký</p>
         </div>

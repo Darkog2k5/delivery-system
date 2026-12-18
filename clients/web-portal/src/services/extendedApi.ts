@@ -115,6 +115,8 @@ export const extApi = {
   rateShipper: (trackingCode: string, stars: number, comment?: string) =>
     request<unknown>(`/api/orders/${enc(trackingCode)}/rating`, json('POST', { stars, comment })),
   shipperRatings: () => request<ShipperRatingSummary[]>('/api/orders/ratings/shippers'),
+  shipperRatingDetail: (shipperCode: string) => request<ShipperRatingSummary>(`/api/orders/ratings/shippers/${enc(shipperCode)}`),
+  myRatings: () => request<ShipperRatingSummary>('/api/orders/ratings/me'),
 
   // UC13/UC27 – Khiếu nại
   createComplaint: (body: { trackingCode: string; complaintType: ComplaintType; description: string; requestedAmount?: number }) =>

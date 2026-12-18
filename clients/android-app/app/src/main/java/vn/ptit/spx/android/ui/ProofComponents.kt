@@ -134,7 +134,7 @@ fun DeliverWithProofDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Giao thành công (UC20/UC33)", fontWeight = FontWeight.Bold) },
+        title = { Text("Giao thành công", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${order.trackingCode} · ${order.receiverName}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

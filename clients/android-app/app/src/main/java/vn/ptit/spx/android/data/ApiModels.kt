@@ -455,6 +455,25 @@ data class ShipperStats(
     val daily: List<ShipperDayStat>
 )
 
+// ---------------- UC14: đánh giá tài xế ----------------
+/** Với ratings/me, trackingCode và customerCode luôn null (ẩn danh Shop). */
+data class ShipperRatingEntry(
+    val trackingCode: String?,
+    val customerCode: String?,
+    val stars: Int,
+    val comment: String?,
+    val ratedAt: String?
+)
+
+data class ShipperRatingSummary(
+    val shipperCode: String,
+    val ratingCount: Int,
+    val averageStars: Double,
+    /** Khóa JSON là số sao dạng chuỗi "5".."1". */
+    val distribution: Map<String, Long>,
+    val recent: List<ShipperRatingEntry>
+)
+
 // ---------------- UC19 / UC31: lộ trình & vị trí ----------------
 data class RouteOrigin(
     val lat: Double,

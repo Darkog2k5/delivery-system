@@ -48,7 +48,7 @@ fun NotificationsScreen(api: SpxApiService, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Thông báo (UC15)", fontWeight = FontWeight.Bold) },
+                title = { Text("Thông báo", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = Color.White) }
                 },

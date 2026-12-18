@@ -94,7 +94,7 @@ export function AutoAssignPanel({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <Sparkles className="h-4 w-4 text-violet-600" /> Điều phối tự động (UC26 mở rộng)
+            <Sparkles className="h-4 w-4 text-violet-600" /> Điều phối tự động
           </h2>
           <p className="mt-1 text-xs text-slate-600">
             Gợi ý tài xế <b>ONLINE cùng bưu cục</b>, đang giữ <b>ít đơn nhất</b>, bằng nhau thì chọn người <b>gần điểm lấy hàng nhất</b>.

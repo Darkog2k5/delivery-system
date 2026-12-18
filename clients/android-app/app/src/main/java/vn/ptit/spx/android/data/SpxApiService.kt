@@ -166,6 +166,10 @@ interface SpxApiService {
     @GET("api/dispatch/shipper/stats")
     suspend fun shipperStats(@Query("days") days: Int): Response<StandardApiResponse<ShipperStats>>
 
+    // ---------- UC14: đánh giá của chính tài xế (ẩn danh Shop) ----------
+    @GET("api/orders/ratings/me")
+    suspend fun myRatings(): Response<StandardApiResponse<ShipperRatingSummary>>
+
     // ---------- UC19 / UC31: lộ trình & GPS ----------
     @GET("api/dispatch/shipper/route")
     suspend fun shipperRoute(@Query("type") type: String): Response<StandardApiResponse<OptimizedRoute>>

@@ -36,6 +36,7 @@ import java.util.regex.Pattern;
 public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
 
     private static final Set<String> ADMIN_ROLE = Set.of("ROLE_ADMIN");
+    private static final Set<String> SHIPPER_ROLE = Set.of("ROLE_SHIPPER");
     private static final Set<String> SHIPPER_OR_ADMIN = Set.of("ROLE_SHIPPER", "ROLE_ADMIN");
     private static final Set<String> CUSTOMER_OR_ADMIN = Set.of("ROLE_CUSTOMER", "ROLE_ADMIN");
 
@@ -312,6 +313,10 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
         if ((HttpMethod.GET.equals(method) && "/api/orders/complaints".equals(path))
                 || COMPLAINT_ADMIN_ACTION.matcher(path).matches()) {
             return ADMIN_ROLE;
+        }
+        // UC14: Shipper xem đánh giá của chính mình (ẩn danh Shop) — phải đứng trước luật Admin bên dưới
+        if (HttpMethod.GET.equals(method) && "/api/orders/ratings/me".equals(path)) {
+            return SHIPPER_ROLE;
         }
         // UC14/UC28/UC29: thống kê đánh giá, báo cáo, cấu hình phí, chạy đối soát
         if (path.startsWith("/api/orders/ratings")

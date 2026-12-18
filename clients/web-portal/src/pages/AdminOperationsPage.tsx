@@ -11,13 +11,13 @@ import { OutboxSection } from './admin/OutboxSection';
 
 type Tab = 'hubs' | 'cod' | 'complaints' | 'ratings' | 'fees' | 'settlement' | 'outbox';
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'hubs', label: 'Bưu cục (UC25)' },
-  { key: 'cod', label: 'Thu COD tài xế (UC22)' },
-  { key: 'settlement', label: 'Đối soát (UC29)' },
-  { key: 'complaints', label: 'Khiếu nại (UC27)' },
-  { key: 'ratings', label: 'Đánh giá (UC14)' },
-  { key: 'fees', label: 'Bảng giá & Báo cáo (UC28)' },
-  { key: 'outbox', label: 'Nhật ký SMS/Email (UC32)' },
+  { key: 'hubs', label: 'Bưu cục' },
+  { key: 'cod', label: 'Thu COD tài xế' },
+  { key: 'settlement', label: 'Đối soát' },
+  { key: 'complaints', label: 'Khiếu nại' },
+  { key: 'ratings', label: 'Đánh giá' },
+  { key: 'fees', label: 'Bảng giá & Báo cáo' },
+  { key: 'outbox', label: 'Nhật ký SMS/Email' },
 ];
 
 /** Trang vận hành dành cho Admin, gom các nghiệp vụ hậu kiểm. */

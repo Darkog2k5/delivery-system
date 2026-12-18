@@ -199,7 +199,7 @@ export function AuthPage() {
               <ArrowLeft className="h-3.5 w-3.5" /> Quay lại đăng nhập
             </button>
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <KeyRound className="h-4 w-4 text-spx-orange" /> Khôi phục mật khẩu bằng OTP (UC03)
+              <KeyRound className="h-4 w-4 text-spx-orange" /> Khôi phục mật khẩu bằng OTP
             </div>
 
             <form onSubmit={handleRequestOtp} className="space-y-3">

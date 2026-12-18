@@ -89,7 +89,7 @@ export function NotificationBell({ userCode, role }: { userCode: string; role: s
       <button
         type="button"
         onClick={toggle}
-        title="Thông báo (UC15)"
+        title="Thông báo"
         className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
         data-testid="notification-bell"
       >

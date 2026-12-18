@@ -75,6 +75,32 @@ class ExtendedOrderFeaturesTest {
         assertTrue(s.distribution().get(4) >= 1 && s.distribution().get(2) >= 1);
     }
 
+    @Test
+    void shipperSeesOwnRatingsAnonymously_AdminSeesFullDetail() {
+        String shipper = "SHIPPER_RT";
+        for (int stars : new int[]{5, 3, 1, 4, 5, 2, 5}) {
+            OrderDto o = newOrder("SHOP_RT", 0);
+            orderService.syncFromDispatchEvent(o.trackingCode(), "DELIVERED", shipper, 1, null, null, null);
+            careService.rateShipper(o.trackingCode(), new RatingRequest(stars, "Nhận xét " + stars), "SHOP_RT");
+        }
+
+        ShipperRatingSummary mine = careService.myRatings(shipper);
+        assertEquals(7, mine.ratingCount());
+        assertEquals(7, mine.recent().size(), "Shipper xem được toàn bộ đánh giá, không chỉ 5 cái gần nhất");
+        assertEquals(3L, mine.distribution().get(5));
+        assertTrue(mine.recent().stream().allMatch(r -> r.customerCode() == null && r.trackingCode() == null),
+                "Phải ẩn Shop và mã vận đơn với tài xế");
+        assertTrue(mine.recent().stream().allMatch(r -> r.comment() != null && r.ratedAt() != null));
+
+        ShipperRatingSummary admin = careService.shipperRatingDetail(shipper);
+        assertEquals(7, admin.recent().size());
+        assertTrue(admin.recent().stream().allMatch(r -> "SHOP_RT".equals(r.customerCode()) && r.trackingCode() != null));
+
+        assertEquals(0, careService.myRatings("SHIPPER_NO_RATING").ratingCount());
+        ApiException anon = assertThrows(ApiException.class, () -> careService.myRatings(" "));
+        assertEquals(HttpStatus.UNAUTHORIZED, anon.getStatus());
+    }
+
     // --------------------------- UC13 + UC27 ---------------------------
     @Test
     void complaintLifecycleWithCompensationCapAndRules() {

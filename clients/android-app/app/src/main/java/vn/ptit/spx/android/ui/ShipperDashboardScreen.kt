@@ -46,6 +46,7 @@ private val TABS = listOf(
     ShipperTab("route", "Lộ trình"),
     ShipperTab("cod", "Nộp COD"),
     ShipperTab("stats", "Thu nhập"),
+    ShipperTab("ratings", "Đánh giá"),
 )
 private val ORDER_TABS = setOf("pickup", "delivery", "history")
 
@@ -308,6 +309,7 @@ fun ShipperDashboardScreen(
                 "route" -> RouteTab(api, refreshKey)
                 "cod" -> CodTab(api, refreshKey) { msg -> statusBanner = msg; refreshAll() }
                 "stats" -> StatsTab(api, refreshKey)
+                "ratings" -> RatingsTab(api, refreshKey)
                 else -> OrderList(
                     api = api,
                     orders = orders,
