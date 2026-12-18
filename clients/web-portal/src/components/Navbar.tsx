@@ -115,7 +115,7 @@ export function Navbar() {
               <NotificationBell userCode={user.userCode} role={user.role} />
               <Link
                 to="/profile"
-                title="Tài khoản của tôi (UC04/UC05)"
+                title="Tài khoản của tôi"
                 className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-100"
               >
                 <UserCircle2 className="h-5 w-5 text-slate-500" />

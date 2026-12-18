@@ -60,7 +60,7 @@ fun ShipperLiveLocationCard(api: SpxApiService, trackingCode: String) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Navigation, contentDescription = null, tint = Color(0xFFEE4D2D), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Vị trí tài xế (UC31)", fontWeight = FontWeight.Bold)
+                Text("Vị trí tài xế", fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(6.dp))
             val loc = location

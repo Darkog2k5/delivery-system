@@ -76,22 +76,46 @@ public class CustomerCareService {
     public List<ShipperRatingSummary> shipperRatingSummaries() {
         Map<String, List<Order>> byShipper = orderRepository.findByAssignedShipperCodeIsNotNullAndRatingStarsIsNotNull()
                 .stream().collect(Collectors.groupingBy(Order::getAssignedShipperCode));
-        return byShipper.entrySet().stream().map(e -> {
-            List<Order> rated = e.getValue();
-            Map<Integer, Long> dist = new LinkedHashMap<>();
-            for (int s = 5; s >= 1; s--) {
-                final int star = s;
-                dist.put(star, rated.stream().filter(o -> o.getRatingStars() == star).count());
-            }
-            double avg = rated.stream().mapToInt(Order::getRatingStars).average().orElse(0);
-            List<RecentRating> recent = rated.stream()
-                    .sorted(Comparator.comparing(Order::getRatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                    .limit(5)
-                    .map(o -> new RecentRating(o.getTrackingCode(), o.getCustomerCode(), o.getRatingStars(), o.getRatingComment(), o.getRatedAt()))
-                    .toList();
-            return new ShipperRatingSummary(e.getKey(), rated.size(), Math.round(avg * 100.0) / 100.0, dist, recent);
-        }).sorted(Comparator.comparing(ShipperRatingSummary::averageStars).reversed()
-                .thenComparing(ShipperRatingSummary::shipperCode)).toList();
+        return byShipper.entrySet().stream()
+                .map(e -> summarize(e.getKey(), e.getValue(), 5, false))
+                .sorted(Comparator.comparing(ShipperRatingSummary::averageStars).reversed()
+                        .thenComparing(ShipperRatingSummary::shipperCode)).toList();
+    }
+
+    /** Admin: toàn bộ đánh giá của một tài xế (kèm Shop và mã vận đơn). */
+    @Transactional(readOnly = true)
+    public ShipperRatingSummary shipperRatingDetail(String shipperCode) {
+        return summarize(shipperCode, orderRepository.findByAssignedShipperCodeAndRatingStarsIsNotNull(shipperCode),
+                Integer.MAX_VALUE, false);
+    }
+
+    /**
+     * Shipper xem đánh giá của chính mình. Ẩn danh: bỏ mã Shop và cả mã vận đơn
+     * (từ mã vận đơn tài xế tra ngược được Shop trong lịch sử giao hàng).
+     */
+    @Transactional(readOnly = true)
+    public ShipperRatingSummary myRatings(String shipperCode) {
+        if (shipperCode == null || shipperCode.isBlank()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Không xác định được tài xế", "ERR_UNAUTHORIZED");
+        }
+        return summarize(shipperCode, orderRepository.findByAssignedShipperCodeAndRatingStarsIsNotNull(shipperCode),
+                Integer.MAX_VALUE, true);
+    }
+
+    private ShipperRatingSummary summarize(String shipperCode, List<Order> rated, int limit, boolean anonymous) {
+        Map<Integer, Long> dist = new LinkedHashMap<>();
+        for (int s = 5; s >= 1; s--) {
+            final int star = s;
+            dist.put(star, rated.stream().filter(o -> o.getRatingStars() == star).count());
+        }
+        double avg = rated.stream().mapToInt(Order::getRatingStars).average().orElse(0);
+        List<RecentRating> recent = rated.stream()
+                .sorted(Comparator.comparing(Order::getRatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(limit)
+                .map(o -> new RecentRating(anonymous ? null : o.getTrackingCode(), anonymous ? null : o.getCustomerCode(),
+                        o.getRatingStars(), o.getRatingComment(), o.getRatedAt()))
+                .toList();
+        return new ShipperRatingSummary(shipperCode, rated.size(), Math.round(avg * 100.0) / 100.0, dist, recent);
     }
 
     // ===================== UC13 + UC27: Khiếu nại / bồi thường =====================

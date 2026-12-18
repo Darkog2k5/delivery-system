@@ -2,59 +2,115 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, ExternalLink, Loader2, MapPin, Navigation, Send, Wallet } from 'lucide-react';
 import { extApi, fmtTime, vnd } from '../../services/extendedApi';
 import type { DispatchOrder } from '../../types/api';
-import type { OptimizedRoute, ShipperCodOverview, ShipperStats } from '../../types/extended';
+import type { OptimizedRoute, ShipperCodOverview, ShipperRatingSummary, ShipperStats } from '../../types/extended';
+import { RatingDetail } from '../RatingDetail';
 import { LeafletMap, MapMarker } from '../LeafletMap';
 import { Badge, errMsg } from '../ui';
 
 const panelBtn = 'w-full rounded-xl bg-spx-orange py-2 text-xs font-bold text-white hover:bg-spx-dark disabled:opacity-50';
 
 // ---------------------------------------------------------------------------
-// UC31: Chia sẻ vị trí GPS (tự động mỗi 30s; giả lập nếu trình duyệt không cấp quyền)
+// UC31: Chia sẻ vị trí GPS THẬT của thiết bị (Geolocation watchPosition).
+// Không giả lập: không lấy được vị trí thì báo lỗi rõ ràng và dừng chia sẻ.
 // ---------------------------------------------------------------------------
-const HCM_CENTER = { lat: 10.7769, lng: 106.7009 };
+/** Gửi ngay khi di chuyển xa hơn ngưỡng này, hoặc định kỳ dù đứng yên (để Shop/Admin thấy vị trí còn mới). */
+const MOVE_THRESHOLD_M = 30;
+const MIN_SEND_GAP_MS = 10_000;
+const HEARTBEAT_MS = 30_000;
+
+type Fix = { lat: number; lng: number; accuracy: number; at: number };
+
+function distanceM(a: Fix, b: Fix) {
+  const R = 6371000;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function geoErrorText(err: GeolocationPositionError) {
+  if (err.code === err.PERMISSION_DENIED) {
+    return 'Trình duyệt đang chặn quyền vị trí (nếu từng đóng hộp hỏi quyền 3 lần, Chrome/Edge sẽ tự chặn). Bấm biểu tượng ổ khóa cạnh thanh địa chỉ → Quyền cho trang này → Vị trí: Cho phép, tải lại trang rồi bấm Chia sẻ GPS.';
+  }
+  if (err.code === err.POSITION_UNAVAILABLE) {
+    return 'Không xác định được vị trí. Hãy bật GPS / Dịch vụ định vị trên thiết bị rồi thử lại.';
+  }
+  return 'Lấy vị trí quá lâu. Hãy ra nơi thoáng hoặc bật GPS độ chính xác cao rồi thử lại.';
+}
 
 export function GpsSharer({ enabled, onMessage }: { enabled: boolean; onMessage: (ok: boolean, msg: string) => void }) {
   const [sharing, setSharing] = useState(false);
-  const [last, setLast] = useState<{ lat: number; lng: number; at: Date; simulated: boolean } | null>(null);
-  const timer = useRef<number | null>(null);
-  const simPos = useRef({ ...HCM_CENTER });
-
-  const sendOnce = async () => {
-    const send = async (lat: number, lng: number, accuracy: number | undefined, simulated: boolean) => {
-      try {
-        await extApi.sendLocation(lat, lng, accuracy);
-        setLast({ lat, lng, at: new Date(), simulated });
-      } catch (err) {
-        onMessage(false, errMsg(err, 'Không gửi được vị trí'));
-        stop();
-      }
-    };
-    const simulate = () => {
-      // Di chuyển ngẫu nhiên ~200m quanh trung tâm để demo khi không có GPS thật
-      simPos.current = {
-        lat: simPos.current.lat + (Math.random() - 0.5) * 0.004,
-        lng: simPos.current.lng + (Math.random() - 0.5) * 0.004,
-      };
-      return send(simPos.current.lat, simPos.current.lng, 50, true);
-    };
-    if (!('geolocation' in navigator)) return simulate();
-    navigator.geolocation.getCurrentPosition(
-      (pos) => send(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, false),
-      () => simulate(),
-      { enableHighAccuracy: true, timeout: 5000, maximumAge: 10000 },
-    );
-  };
+  const [waiting, setWaiting] = useState(false);
+  const [fix, setFix] = useState<Fix | null>(null);
+  const [sentAt, setSentAt] = useState<Date | null>(null);
+  const watchId = useRef<number | null>(null);
+  const heartbeat = useRef<number | null>(null);
+  const latest = useRef<Fix | null>(null);
+  const lastSent = useRef<Fix | null>(null);
+  const sendingRef = useRef(false);
 
   const stop = () => {
-    if (timer.current) window.clearInterval(timer.current);
-    timer.current = null;
+    if (watchId.current !== null) navigator.geolocation?.clearWatch(watchId.current);
+    if (heartbeat.current !== null) window.clearInterval(heartbeat.current);
+    watchId.current = null;
+    heartbeat.current = null;
+    lastSent.current = null;
     setSharing(false);
+    setWaiting(false);
+  };
+
+  const send = async (f: Fix) => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    try {
+      await extApi.sendLocation(f.lat, f.lng, f.accuracy);
+      lastSent.current = { ...f, at: Date.now() };
+      setSentAt(new Date());
+    } catch (err) {
+      onMessage(false, errMsg(err, 'Không gửi được vị trí lên máy chủ'));
+      stop();
+    } finally {
+      sendingRef.current = false;
+    }
+  };
+
+  const onPosition = (pos: GeolocationPosition) => {
+    const f: Fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, at: Date.now() };
+    latest.current = f;
+    setFix(f);
+    setWaiting(false);
+    const prev = lastSent.current;
+    if (!prev || (Date.now() - prev.at >= MIN_SEND_GAP_MS && distanceM(prev, f) >= MOVE_THRESHOLD_M)) send(f);
+  };
+
+  const onError = (err: GeolocationPositionError) => {
+    onMessage(false, geoErrorText(err));
+    // Hết thời gian chờ thì vẫn tiếp tục theo dõi; bị chặn quyền / không có định vị thì dừng hẳn.
+    if (err.code !== err.TIMEOUT) stop();
   };
 
   const start = () => {
+    if (!window.isSecureContext) {
+      onMessage(false, 'Trình duyệt chỉ cho lấy GPS trên trang HTTPS hoặc localhost. Hãy mở cổng tài xế qua HTTPS (hoặc dùng app Android) để chia sẻ vị trí thật.');
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      onMessage(false, 'Trình duyệt này không hỗ trợ định vị GPS.');
+      return;
+    }
     setSharing(true);
-    sendOnce();
-    timer.current = window.setInterval(sendOnce, 30000);
+    setWaiting(true);
+    watchId.current = navigator.geolocation.watchPosition(onPosition, onError, {
+      enableHighAccuracy: true,
+      maximumAge: 5_000,
+      timeout: 20_000,
+    });
+    // Đứng yên thì watchPosition có thể không báo vị trí mới: định kỳ gửi lại vị trí thật gần nhất.
+    heartbeat.current = window.setInterval(() => {
+      const f = latest.current;
+      if (f && (!lastSent.current || Date.now() - lastSent.current.at >= HEARTBEAT_MS)) send(f);
+    }, 5_000);
   };
 
   useEffect(() => () => stop(), []);
@@ -63,24 +119,28 @@ export function GpsSharer({ enabled, onMessage }: { enabled: boolean; onMessage:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
+  const lowAccuracy = fix && fix.accuracy > 500;
   return (
     <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2 text-[11px]">
-      <div className="flex items-center gap-1.5">
-        <MapPin className={`h-3.5 w-3.5 ${sharing ? 'text-emerald-400' : 'text-slate-400'}`} />
-        {last ? (
-          <span>
-            {last.lat.toFixed(5)}, {last.lng.toFixed(5)} · {last.at.toLocaleTimeString('vi-VN')}
-            {last.simulated && ' (giả lập)'}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <MapPin className={`h-3.5 w-3.5 shrink-0 ${sharing ? 'text-emerald-400' : 'text-slate-400'}`} />
+        {sharing && waiting && !fix ? (
+          <span className="flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Đang lấy vị trí GPS…</span>
+        ) : fix ? (
+          <span className="truncate" title={lowAccuracy ? 'Thiết bị không có GPS, vị trí ước lượng qua mạng nên sai số lớn' : undefined}>
+            {fix.lat.toFixed(5)}, {fix.lng.toFixed(5)} · ±{Math.round(fix.accuracy)}m
+            {sentAt && ` · gửi ${sentAt.toLocaleTimeString('vi-VN')}`}
+            {lowAccuracy && <span className="text-amber-300"> (sai số lớn)</span>}
           </span>
         ) : (
-          <span>{enabled ? 'Chưa chia sẻ vị trí (UC31)' : 'Bật ONLINE để chia sẻ vị trí'}</span>
+          <span>{enabled ? 'Chưa chia sẻ vị trí' : 'Bật ONLINE để chia sẻ vị trí'}</span>
         )}
       </div>
       <button
         type="button"
         disabled={!enabled}
         onClick={sharing ? stop : start}
-        className={`rounded-full px-2.5 py-0.5 font-bold ${sharing ? 'bg-emerald-500 text-white' : 'bg-white/20 text-white'} disabled:opacity-40`}
+        className={`shrink-0 rounded-full px-2.5 py-0.5 font-bold ${sharing ? 'bg-emerald-500 text-white' : 'bg-white/20 text-white'} disabled:opacity-40`}
       >
         {sharing ? 'Đang chia sẻ' : 'Chia sẻ GPS'}
       </button>
@@ -413,7 +473,7 @@ export function DeliverWithProofModal({ order, onClose, onDone }: { order: Dispa
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
       <div className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 text-xs shadow-xl">
-        <h3 className="text-sm font-bold text-slate-900">Xác nhận giao — {order.trackingCode} (UC20/UC33)</h3>
+        <h3 className="text-sm font-bold text-slate-900">Xác nhận giao — {order.trackingCode}</h3>
         <div className="text-slate-600">Người nhận: <b>{order.receiverName}</b> · {order.receiverAddress}</div>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-4 text-slate-500 hover:border-spx-orange">
           {preview ? <img src={preview} alt="Ảnh minh chứng" className="max-h-48 rounded-lg" /> : <Camera className="h-8 w-8" />}
@@ -462,4 +522,24 @@ export function ProofImage({ url }: { url: string }) {
   if (failed) return <span className="text-[11px] text-slate-400">Không tải được ảnh minh chứng</span>;
   if (!src) return <span className="text-[11px] text-slate-400">Đang tải ảnh…</span>;
   return <img src={src} alt="Ảnh minh chứng giao hàng" className="max-h-40 rounded-lg border border-slate-200" />;
+}
+
+/** UC14: Tài xế xem đánh giá của chính mình — ẩn danh Shop. Admin xem thử thì dùng API chi tiết. */
+export function ShipperRatingsPanel({ shipperCode }: { shipperCode?: string }) {
+  const [summary, setSummary] = useState<ShipperRatingSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    (shipperCode ? extApi.shipperRatingDetail(shipperCode) : extApi.myRatings())
+      .then(setSummary)
+      .catch((err) => setError(errMsg(err)));
+  }, [shipperCode]);
+
+  if (!summary) return <div className="py-8 text-center text-xs text-slate-500">{error || 'Đang tải…'}</div>;
+  return (
+    <div className="space-y-2">
+      <p className="text-[11px] text-slate-500">Đánh giá từ Shop sau mỗi đơn giao thành công. Thông tin Shop được ẩn danh.</p>
+      <RatingDetail summary={summary} />
+    </div>
+  );
 }

@@ -17,11 +17,12 @@ import {
   GpsSharer,
   ProofImage,
   ShipperCodPanel,
+  ShipperRatingsPanel,
   ShipperRoutePanel,
   ShipperStatsPanel,
 } from '../components/shipper/ShipperPanels';
 
-type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats';
+type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats' | 'ratings';
 const ORDER_TABS: ShipperTab[] = ['pickup', 'delivery', 'history'];
 
 export function ShipperCompanionPage() {
@@ -173,19 +174,21 @@ export function ShipperCompanionPage() {
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-slate-200 bg-white text-xs font-bold">
+        {/* 7 tab: lưới 4 cột, hàng dưới thẳng cột với hàng trên (ô cột 4 để trống) */}
+        <div className="grid grid-cols-4 border-b border-slate-200 bg-white text-xs font-bold">
           {[
-            { id: 'pickup', label: 'Cần lấy (UC17)' },
+            { id: 'pickup', label: 'Cần lấy' },
             { id: 'delivery', label: 'Đang xử lý' },
             { id: 'history', label: 'Lịch sử' },
-            { id: 'route', label: 'Lộ trình (UC19)' },
-            { id: 'cod', label: 'Nộp COD (UC22)' },
-            { id: 'stats', label: 'Thu nhập (UC23)' },
+            { id: 'route', label: 'Lộ trình' },
+            { id: 'cod', label: 'Nộp COD' },
+            { id: 'stats', label: 'Thu nhập' },
+            { id: 'ratings', label: 'Đánh giá' },
           ].map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id as ShipperTab)}
-              className={`py-2.5 border-b-2 transition ${
+              className={`min-w-0 truncate px-1 py-2.5 text-center border-b-2 transition ${
                 tab === t.id
                   ? 'border-spx-orange text-spx-orange'
                   : 'border-transparent text-slate-500'
@@ -213,6 +216,7 @@ export function ShipperCompanionPage() {
             <ShipperCodPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} onChanged={loadData} />
           )}
           {tab === 'stats' && <ShipperStatsPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
+          {tab === 'ratings' && <ShipperRatingsPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
 
           {!ORDER_TABS.includes(tab) ? null : orders.length === 0 ? (
             <div className="py-16 text-center text-xs text-slate-500">
@@ -259,7 +263,7 @@ export function ShipperCompanionPage() {
 
                   {order.proofImageUrl && order.orderStatus === 'DELIVERED' && (
                     <div className="pt-1">
-                      <div className="mb-1 text-[10px] font-semibold text-slate-500">Ảnh minh chứng (UC33)</div>
+                      <div className="mb-1 text-[10px] font-semibold text-slate-500">Ảnh minh chứng</div>
                       <ProofImage url={order.proofImageUrl} />
                     </div>
                   )}
@@ -285,7 +289,7 @@ export function ShipperCompanionPage() {
                         onClick={() => handlePickup(order.trackingCode)}
                         className="w-full rounded-xl bg-spx-orange py-2 font-bold text-white hover:bg-spx-dark"
                       >
-                        Quét Barcode &amp; Xác nhận Đã Lấy Hàng (UC18)
+                        Quét Barcode &amp; Xác nhận Đã Lấy Hàng
                       </button>
                     </div>
                   )}
@@ -353,7 +357,7 @@ export function ShipperCompanionPage() {
             className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3"
           >
             <h3 className="text-sm font-bold text-slate-900">
-              Báo cáo Giao thất bại — {failModalCode} (UC21)
+              Báo cáo Giao thất bại — {failModalCode}
             </h3>
             <textarea
               required

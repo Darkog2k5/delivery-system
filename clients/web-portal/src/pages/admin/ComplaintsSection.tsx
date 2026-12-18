@@ -5,6 +5,7 @@ import type { Complaint } from '../../types/extended';
 import { COMPLAINT_TYPE_LABEL } from '../../components/shop/ShopModals';
 import { Alert, Badge, Card, Empty, Field, Modal, btnDanger, btnGhost, btnPrimary, errMsg, inputCls, useLoader } from '../../components/ui';
 import { COMPLAINT_STATUS } from '../ShopFinancePage';
+import { RatingDetail } from '../../components/RatingDetail';
 
 /** UC27: Tiếp nhận & xử lý khiếu nại, duyệt bồi thường (trong hạn mức chính sách). */
 export function ComplaintsSection() {
@@ -104,8 +105,9 @@ export function ComplaintsSection() {
 /** UC14: Thống kê đánh giá tài xế. */
 export function RatingsSection() {
   const { data, error } = useLoader(() => extApi.shipperRatings());
+  const [openCode, setOpenCode] = useState<string | null>(null);
   return (
-    <Card title="Đánh giá tài xế (UC14)">
+    <Card title="Đánh giá tài xế">
       {error && <Alert kind="error">{error}</Alert>}
       {data && data.length === 0 && <Empty>Chưa có đánh giá nào.</Empty>}
       <div className="grid gap-3 md:grid-cols-2">
@@ -114,6 +116,7 @@ export function RatingsSection() {
             <div className="flex items-center justify-between">
               <b className="font-mono">{s.shipperCode}</b>
               <span className="flex items-center gap-1 text-base font-black text-amber-500">{s.averageStars.toFixed(2)} <Star className="h-4 w-4 fill-amber-400" /> <span className="text-xs font-normal text-slate-500">({s.ratingCount})</span></span>
+              <button type="button" className={btnGhost} onClick={() => setOpenCode(s.shipperCode)}>Xem tất cả</button>
             </div>
             <div className="mt-2 space-y-0.5">
               {[5, 4, 3, 2, 1].map((n) => {
@@ -135,6 +138,18 @@ export function RatingsSection() {
           </div>
         ))}
       </div>
+      {openCode && <RatingDetailModal shipperCode={openCode} onClose={() => setOpenCode(null)} />}
     </Card>
+  );
+}
+
+function RatingDetailModal({ shipperCode, onClose }: { shipperCode: string; onClose: () => void }) {
+  const { data, error } = useLoader(() => extApi.shipperRatingDetail(shipperCode), [shipperCode]);
+  return (
+    <Modal title={`Đánh giá của tài xế ${shipperCode}`} onClose={onClose} wide>
+      {error && <Alert kind="error">{error}</Alert>}
+      {!data && !error && <Empty>Đang tải…</Empty>}
+      {data && <RatingDetail summary={data} />}
+    </Modal>
   );
 }

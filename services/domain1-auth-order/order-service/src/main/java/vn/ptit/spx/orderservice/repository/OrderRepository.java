@@ -15,4 +15,5 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByTrackingCodeIn(List<String> trackingCodes);
     List<Order> findByCreatedAtBetween(java.time.Instant from, java.time.Instant to);
     List<Order> findByAssignedShipperCodeIsNotNullAndRatingStarsIsNotNull();
+    List<Order> findByAssignedShipperCodeAndRatingStarsIsNotNull(String assignedShipperCode);
 }

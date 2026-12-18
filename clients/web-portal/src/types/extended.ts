@@ -160,7 +160,8 @@ export interface ShipperRatingSummary {
   ratingCount: number;
   averageStars: number;
   distribution: Record<string, number>;
-  recent: { trackingCode: string; customerCode: string; stars: number; comment?: string | null; ratedAt: string }[];
+  /** Với tài xế (ratings/me): trackingCode và customerCode luôn null để ẩn danh Shop. */
+  recent: { trackingCode: string | null; customerCode: string | null; stars: number; comment?: string | null; ratedAt: string }[];
 }
 
 // ---------------- UC13/UC27: Khiếu nại ----------------

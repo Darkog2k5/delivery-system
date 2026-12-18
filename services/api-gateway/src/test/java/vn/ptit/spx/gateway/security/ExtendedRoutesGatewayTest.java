@@ -80,6 +80,7 @@ class ExtendedRoutesGatewayTest {
                 {"PATCH", "/api/orders/complaints/KN1/resolve"},
                 {"PATCH", "/api/orders/complaints/KN1/review"},
                 {"GET", "/api/orders/ratings/shippers"},
+                {"GET", "/api/orders/ratings/shippers/SHIPPER_01"},
                 {"GET", "/api/orders/reports/summary"},
                 {"PUT", "/api/orders/fee-config"},
                 {"GET", "/api/orders/fee-config/history"},
@@ -123,6 +124,10 @@ class ExtendedRoutesGatewayTest {
         assertEquals(200, call(HttpMethod.GET, "/api/dispatch/shipper/route", "ROLE_SHIPPER"));
         assertEquals(200, call(HttpMethod.POST, "/api/dispatch/orders/SPX1/proof", "ROLE_SHIPPER"));
         assertEquals(403, call(HttpMethod.POST, "/api/dispatch/shipper/location", "ROLE_CUSTOMER"));
+        // UC14: chỉ Shipper xem đánh giá của chính mình
+        assertEquals(200, call(HttpMethod.GET, "/api/orders/ratings/me", "ROLE_SHIPPER"));
+        assertEquals(403, call(HttpMethod.GET, "/api/orders/ratings/me", "ROLE_CUSTOMER"));
+        assertEquals(403, call(HttpMethod.GET, "/api/orders/ratings/me", "ROLE_ADMIN"));
         assertEquals(200, call(HttpMethod.GET, "/api/dispatch/proofs/a.jpg", "ROLE_CUSTOMER"));
         for (String role : new String[]{"ROLE_CUSTOMER", "ROLE_SHIPPER", "ROLE_ADMIN"}) {
             assertEquals(200, call(HttpMethod.PATCH, "/api/notifications/my/read-all", role));
