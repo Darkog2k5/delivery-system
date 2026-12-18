@@ -7,9 +7,13 @@ import org.springframework.web.bind.annotation.*;
 import vn.ptit.spx.userservice.common.ApiResponse;
 import vn.ptit.spx.userservice.dto.AccountDtos.*;
 import vn.ptit.spx.userservice.dto.AuthResponse;
+import vn.ptit.spx.userservice.dto.RecoveryDtos.RecoveryCodesIssued;
+import vn.ptit.spx.userservice.dto.RecoveryDtos.RecoveryCodesStatus;
+import vn.ptit.spx.userservice.dto.RecoveryDtos.RegenerateCodesRequest;
 import vn.ptit.spx.userservice.dto.UserDto;
 import vn.ptit.spx.userservice.service.AccountService;
 import vn.ptit.spx.userservice.service.AuthService;
+import vn.ptit.spx.userservice.service.RecoveryCodeService;
 import vn.ptit.spx.userservice.service.UserAdminService;
 
 import java.util.List;
@@ -22,11 +26,14 @@ public class UserController {
     private final AuthService authService;
     private final AccountService accountService;
     private final UserAdminService userAdminService;
+    private final RecoveryCodeService recoveryCodeService;
 
-    public UserController(AuthService authService, AccountService accountService, UserAdminService userAdminService) {
+    public UserController(AuthService authService, AccountService accountService, UserAdminService userAdminService,
+                          RecoveryCodeService recoveryCodeService) {
         this.authService = authService;
         this.accountService = accountService;
         this.userAdminService = userAdminService;
+        this.recoveryCodeService = recoveryCodeService;
     }
 
     // ------------------------------------------------------------ UC04: hồ sơ cá nhân
@@ -47,6 +54,25 @@ public class UserController {
     ) {
         accountService.changePassword(userCode, request);
         return ResponseEntity.ok(ApiResponse.ok("Đổi mật khẩu thành công", Map.of("changed", true)));
+    }
+
+    // ------------------------------------------------------------ Mã khôi phục mật khẩu
+
+    @GetMapping("/me/recovery-codes")
+    public ResponseEntity<ApiResponse<RecoveryCodesStatus>> recoveryCodesStatus(
+            @RequestHeader(value = "X-User-Code", required = false) String userCode
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(recoveryCodeService.status(userCode)));
+    }
+
+    /** Tạo bộ mã mới (bộ cũ mất hiệu lực); phải xác nhận mật khẩu hiện tại. */
+    @PostMapping("/me/recovery-codes")
+    public ResponseEntity<ApiResponse<RecoveryCodesIssued>> regenerateRecoveryCodes(
+            @RequestHeader(value = "X-User-Code", required = false) String userCode,
+            @Valid @RequestBody RegenerateCodesRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã tạo bộ mã khôi phục mới. Các mã cũ không còn hiệu lực",
+                recoveryCodeService.regenerate(userCode, request.currentPassword())));
     }
 
     // ------------------------------------------------------------ UC05: sổ địa chỉ

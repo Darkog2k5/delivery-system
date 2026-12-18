@@ -44,9 +44,10 @@ fun AuthScreen(
     var registerRole by remember { mutableStateOf("CUSTOMER") }
     var defaultAddress by remember { mutableStateOf("120 Lê Lợi, Quận 1, TP. Hồ Chí Minh") }
 
-    // UC03: quên mật khẩu
-    var otpSent by remember { mutableStateOf<ForgotPasswordResult?>(null) }
-    var otp by remember { mutableStateOf("") }
+    // Quên mật khẩu: dùng mã khôi phục
+    var recoveryCode by remember { mutableStateOf("") }
+    // Tài khoản vừa đăng ký, chờ người dùng xác nhận đã lưu mã khôi phục
+    var pendingAuth by remember { mutableStateOf<AuthData?>(null) }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
 
@@ -58,11 +59,31 @@ fun AuthScreen(
         mode = next
         errorMsg = null
         infoMsg = null
-        otpSent = null
-        otp = ""
+        recoveryCode = ""
         newPassword = ""
         confirmPassword = ""
         if (next == FDeliAuthMode.REGISTER) password = ""
+    }
+
+    fun finishRegister(auth: AuthData, registeredPhone: String, message: String?) {
+        pendingAuth = null
+        val token = auth.accessToken
+        if (token.isNullOrBlank()) {
+            switchMode(FDeliAuthMode.LOGIN)
+            identifier = registeredPhone
+            infoMsg = message ?: "Đăng ký thành công. Hồ sơ tài xế đang chờ Quản trị viên duyệt."
+        } else {
+            sessionManager.saveSession(token, auth.user)
+            onAuthChanged(auth.user.role)
+        }
+    }
+
+    pendingAuth?.let { auth ->
+        RecoveryCodesDialog(
+            codes = auth.recoveryCodes.orEmpty(),
+            userCode = auth.user.userCode,
+            subtitle = "Tài khoản ${auth.user.userCode} đã được tạo"
+        ) { finishRegister(auth, auth.user.phone, infoMsg) }
     }
 
     Column(
@@ -240,38 +261,38 @@ fun AuthScreen(
                     }
 
                     FDeliAuthMode.FORGOT -> {
+                        Text(
+                            "Dùng một trong các mã khôi phục bạn nhận được khi đăng ký (hoặc khi tạo bộ mã mới trong Hồ sơ).",
+                            fontSize = 11.sp,
+                            color = Color(0xFF64748B)
+                        )
+                        Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             value = identifier,
                             onValueChange = { identifier = it },
                             label = { Text("Số điện thoại hoặc Mã tài khoản") },
                             singleLine = true,
-                            enabled = otpSent == null,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        otpSent?.let { sent ->
-                            sent.demoOtp?.let {
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    "Môi trường demo (SMS mô phỏng) – mã OTP: $it",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFF7C3AED),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = otp,
-                                onValueChange = { v -> otp = v.filter(Char::isDigit).take(6) },
-                                label = { Text("Mã OTP (6 số)") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            PasswordField(newPassword, { newPassword = it }, "Mật khẩu mới (6–64 ký tự)")
-                            Spacer(Modifier.height(8.dp))
-                            PasswordField(confirmPassword, { confirmPassword = it }, "Nhập lại mật khẩu mới")
-                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = recoveryCode,
+                            onValueChange = { v -> recoveryCode = AuthRules.formatRecoveryCode(v) },
+                            label = { Text("Mã khôi phục (VD: 1234-5678)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        PasswordField(newPassword, { newPassword = it }, "Mật khẩu mới (6–64 ký tự)")
+                        Spacer(Modifier.height(8.dp))
+                        PasswordField(confirmPassword, { confirmPassword = it }, "Nhập lại mật khẩu mới")
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Mất cả mật khẩu lẫn mã khôi phục? Vui lòng liên hệ Quản trị viên để được cấp lại.",
+                            fontSize = 11.sp,
+                            color = Color(0xFF94A3B8)
+                        )
                     }
                 }
 
@@ -286,36 +307,26 @@ fun AuthScreen(
                             try {
                                 when (mode) {
                                     FDeliAuthMode.FORGOT -> {
-                                        if (otpSent == null) {
-                                            if (identifier.isBlank()) {
-                                                errorMsg = "Vui lòng nhập SĐT hoặc mã tài khoản"
-                                            } else {
-                                                val resp = api.forgotPassword(ForgotPasswordBody(identifier.trim()))
-                                                val data = resp.body()?.data
-                                                if (resp.isSuccessful && data != null) {
-                                                    otpSent = data
-                                                    infoMsg = "Đã gửi mã OTP tới ${data.maskedPhone ?: "số điện thoại của bạn"}."
-                                                } else {
-                                                    errorMsg = resp.errorMessage("Không gửi được mã OTP")
-                                                }
-                                            }
+                                        val err = (if (identifier.isBlank()) "Vui lòng nhập SĐT hoặc mã tài khoản" else null)
+                                            ?: AuthRules.validateRecoveryCode(recoveryCode)
+                                            ?: AuthRules.validateNewPassword(newPassword, confirmPassword)
+                                        if (err != null) {
+                                            errorMsg = err
                                         } else {
-                                            val err = AuthRules.validateOtp(otp)
-                                                ?: AuthRules.validateNewPassword(newPassword, confirmPassword)
-                                            if (err != null) {
-                                                errorMsg = err
+                                            val resp = api.recoverPassword(
+                                                RecoverPasswordBody(identifier.trim(), recoveryCode.trim(), newPassword)
+                                            )
+                                            val data = resp.body()?.data
+                                            if (resp.isSuccessful && data != null) {
+                                                val pwd = newPassword
+                                                switchMode(FDeliAuthMode.LOGIN)
+                                                password = pwd
+                                                infoMsg = if (data.remainingCodes > 0)
+                                                    "Đặt lại mật khẩu thành công. Bạn còn ${data.remainingCodes} mã khôi phục chưa dùng."
+                                                else
+                                                    "Đặt lại mật khẩu thành công. Bạn đã dùng hết mã khôi phục — hãy vào Hồ sơ để tạo bộ mã mới."
                                             } else {
-                                                val resp = api.resetPassword(
-                                                    ResetPasswordBody(identifier.trim(), otp.trim(), newPassword)
-                                                )
-                                                if (resp.isSuccessful) {
-                                                    val pwd = newPassword
-                                                    switchMode(FDeliAuthMode.LOGIN)
-                                                    password = pwd
-                                                    infoMsg = "Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới."
-                                                } else {
-                                                    errorMsg = resp.errorMessage("Đặt lại mật khẩu thất bại")
-                                                }
+                                                errorMsg = resp.errorMessage("Đặt lại mật khẩu thất bại")
                                             }
                                         }
                                     }
@@ -336,16 +347,12 @@ fun AuthScreen(
                                             )
                                             val auth = res.body()?.data
                                             if (res.isSuccessful && auth != null) {
-                                                val token = auth.accessToken
-                                                if (token.isNullOrBlank()) {
-                                                    val registeredPhone = phone.trim()
-                                                    switchMode(FDeliAuthMode.LOGIN)
-                                                    identifier = registeredPhone
+                                                if (!auth.recoveryCodes.isNullOrEmpty()) {
+                                                    // Hiện bộ mã khôi phục một lần, xác nhận đã lưu rồi mới đi tiếp
                                                     infoMsg = res.body()?.message
-                                                        ?: "Đăng ký thành công. Hồ sơ tài xế đang chờ Quản trị viên duyệt."
+                                                    pendingAuth = auth
                                                 } else {
-                                                    sessionManager.saveSession(token, auth.user)
-                                                    onAuthChanged(auth.user.role)
+                                                    finishRegister(auth, phone.trim(), res.body()?.message)
                                                 }
                                             } else {
                                                 errorMsg = res.errorMessage("Đăng ký thất bại")
@@ -380,7 +387,6 @@ fun AuthScreen(
                             loading -> "Đang xử lý..."
                             mode == FDeliAuthMode.REGISTER -> "Đăng ký & Bắt đầu"
                             mode == FDeliAuthMode.LOGIN -> "Đăng nhập FDeli"
-                            otpSent == null -> "Gửi mã OTP"
                             else -> "Đặt lại mật khẩu"
                         },
                         fontWeight = FontWeight.Bold

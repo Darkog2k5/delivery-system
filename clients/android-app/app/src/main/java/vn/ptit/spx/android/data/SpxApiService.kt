@@ -50,6 +50,16 @@ interface SpxApiService {
     @POST("api/auth/reset-password")
     suspend fun resetPassword(@Body body: ResetPasswordBody): Response<StandardApiResponse<Map<String, Any>>>
 
+    // ---------------- Quên mật khẩu bằng mã khôi phục ----------------
+    @POST("api/auth/recover")
+    suspend fun recoverPassword(@Body body: RecoverPasswordBody): Response<StandardApiResponse<RecoverPasswordResult>>
+
+    @GET("api/users/me/recovery-codes")
+    suspend fun recoveryCodesStatus(): Response<StandardApiResponse<RecoveryCodesStatus>>
+
+    @POST("api/users/me/recovery-codes")
+    suspend fun regenerateRecoveryCodes(@Body body: RegenerateCodesBody): Response<StandardApiResponse<RecoveryCodesIssued>>
+
     // ---------------- UC04: hồ sơ cá nhân ----------------
     @GET("api/auth/me")
     suspend fun me(): Response<StandardApiResponse<UserDto>>

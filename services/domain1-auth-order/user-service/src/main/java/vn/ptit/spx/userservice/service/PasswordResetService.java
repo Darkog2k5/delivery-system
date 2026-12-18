@@ -14,6 +14,9 @@ import vn.ptit.spx.userservice.entity.User;
 import vn.ptit.spx.userservice.exception.ApiException;
 import vn.ptit.spx.userservice.repository.PasswordResetTokenRepository;
 import vn.ptit.spx.userservice.repository.UserRepository;
+import vn.ptit.spx.userservice.sms.PhoneNumbers;
+import vn.ptit.spx.userservice.sms.SmsSendException;
+import vn.ptit.spx.userservice.sms.SmsSender;
 
 import java.security.SecureRandom;
 import java.time.Clock;
@@ -28,6 +31,10 @@ import java.util.Map;
  *   <li>Nhập sai quá {@code auth.otp.max-attempts} lần thì mã bị vô hiệu hóa.</li>
  *   <li>Phải chờ {@code auth.otp.resend-cooldown-seconds} giữa 2 lần yêu cầu mã.</li>
  *   <li>Yêu cầu mã mới sẽ vô hiệu hóa các mã cũ chưa dùng.</li>
+ *   <li>Mã được gửi tới số điện thoại đăng ký qua {@link SmsSender} (giả lập hoặc nhà cung cấp SMS thật).
+ *       Gửi thất bại thì toàn bộ giao dịch được hoàn tác: không lưu mã, không tính thời gian chờ gửi lại.</li>
+ *   <li>Mã chỉ trả kèm phản hồi ({@code demoOtp}) khi đang giả lập, trừ khi cấu hình
+ *       {@code auth.otp.expose-in-response} ghi đè.</li>
  * </ul>
  */
 @Service
@@ -39,6 +46,7 @@ public class PasswordResetService {
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SmsSender smsSender;
     private final Clock clock;
     private final long ttlSeconds;
     private final int maxAttempts;
@@ -49,20 +57,25 @@ public class PasswordResetService {
             UserRepository userRepository,
             PasswordResetTokenRepository tokenRepository,
             PasswordEncoder passwordEncoder,
+            SmsSender smsSender,
             Clock clock,
             @Value("${auth.otp.ttl-seconds:300}") long ttlSeconds,
             @Value("${auth.otp.max-attempts:5}") int maxAttempts,
             @Value("${auth.otp.resend-cooldown-seconds:60}") long resendCooldownSeconds,
-            @Value("${auth.otp.expose-in-response:true}") boolean exposeOtpInResponse
+            @Value("${auth.otp.expose-in-response:auto}") String exposeOtpInResponse
     ) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
+        this.smsSender = smsSender;
         this.clock = clock;
         this.ttlSeconds = ttlSeconds;
         this.maxAttempts = maxAttempts;
         this.resendCooldownSeconds = resendCooldownSeconds;
-        this.exposeOtpInResponse = exposeOtpInResponse;
+        // auto: chỉ lộ mã khi SMS đang giả lập; true/false: ghi đè
+        this.exposeOtpInResponse = "auto".equalsIgnoreCase(exposeOtpInResponse.trim())
+                ? smsSender.simulated()
+                : Boolean.parseBoolean(exposeOtpInResponse.trim());
     }
 
     @Transactional
@@ -93,12 +106,21 @@ public class PasswordResetService {
         token.setExpiresAt(now.plusSeconds(ttlSeconds));
         tokenRepository.save(token);
 
-        // Chưa tích hợp SMS thật (UC32): mô phỏng gửi SMS bằng log của dịch vụ
-        log.info("[SMS-SIMULATED] Gửi OTP khôi phục mật khẩu tới {} cho tài khoản {}", mask(user.getPhone()), user.getUserCode());
+        try {
+            smsSender.send(user.getPhone(), otpMessage(otp));
+        } catch (SmsSendException e) {
+            log.warn("Gửi OTP tới {} (tài khoản {}) thất bại: {}", mask(user.getPhone()), user.getUserCode(), e.getMessage());
+            // ApiException là RuntimeException -> hoàn tác giao dịch, mã cũ vẫn còn hiệu lực
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Không gửi được SMS chứa mã OTP lúc này. Vui lòng thử lại sau ít phút",
+                    "ERR_SMS_SEND_FAILED");
+        }
+        log.info("Đã gửi OTP khôi phục mật khẩu qua {} tới {} cho tài khoản {}",
+                smsSender.channelLabel(), mask(user.getPhone()), user.getUserCode());
 
         return new ForgotPasswordResponse(
                 mask(user.getPhone()),
-                "SMS (mô phỏng)",
+                smsSender.channelLabel(),
                 ttlSeconds,
                 maxAttempts,
                 exposeOtpInResponse ? otp : null
@@ -168,8 +190,14 @@ public class PasswordResetService {
                         "ERR_USER_NOT_FOUND", "identifier"));
     }
 
+    /** Không dấu để tránh tính phí tin Unicode và bị nhà mạng lọc. */
+    private String otpMessage(String otp) {
+        long minutes = Math.max(1, ttlSeconds / 60);
+        return "FDeli: Ma OTP khoi phuc mat khau cua ban la " + otp + ". Ma co hieu luc " + minutes
+                + " phut. Khong chia se ma nay cho bat ky ai.";
+    }
+
     static String mask(String phone) {
-        if (phone == null || phone.length() < 4) return "***";
-        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 3);
+        return PhoneNumbers.mask(phone);
     }
 }

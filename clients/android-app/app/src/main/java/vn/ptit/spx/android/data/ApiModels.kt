@@ -38,7 +38,9 @@ data class AuthData(
     val accessToken: String?,
     val tokenType: String?,
     val expiresInMs: Long,
-    val user: UserDto
+    val user: UserDto,
+    /** Bộ mã khôi phục mật khẩu – chỉ có ngay sau khi đăng ký, hiển thị một lần. */
+    val recoveryCodes: List<String>? = null
 )
 
 data class DistrictLocation(
@@ -223,6 +225,13 @@ data class ForgotPasswordResult(
     val demoOtp: String?
 )
 data class ResetPasswordBody(val identifier: String, val otp: String, val newPassword: String)
+
+// ---------------- Quên mật khẩu bằng mã khôi phục (OTP ở trên giữ lại làm dự phòng) ----------------
+data class RecoverPasswordBody(val identifier: String, val recoveryCode: String, val newPassword: String)
+data class RecoverPasswordResult(val remainingCodes: Int)
+data class RegenerateCodesBody(val currentPassword: String)
+data class RecoveryCodesIssued(val codes: List<String>, val generatedAt: String?)
+data class RecoveryCodesStatus(val total: Int, val remaining: Int, val generatedAt: String?)
 
 // ---------------- UC04: hồ sơ cá nhân ----------------
 data class UpdateProfileBody(val fullName: String, val email: String?, val defaultAddress: String?)

@@ -19,11 +19,14 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final RecoveryCodeService recoveryCodeService;
 
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenProvider jwtTokenProvider,
+                       RecoveryCodeService recoveryCodeService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
+        this.recoveryCodeService = recoveryCodeService;
     }
 
     @Transactional
@@ -59,11 +62,13 @@ public class AuthService {
         user.setApprovalStatus(isShipper ? User.APPROVAL_PENDING : User.APPROVAL_APPROVED);
 
         User saved = userRepository.save(user);
+        // Cấp bộ mã khôi phục mật khẩu ngay khi đăng ký – chỉ hiển thị một lần
+        List<String> recoveryCodes = recoveryCodeService.issue(saved).codes();
         if (isShipper) {
-            return new AuthResponse(null, "Bearer", 0, UserDto.from(saved));
+            return new AuthResponse(null, "Bearer", 0, UserDto.from(saved), recoveryCodes);
         }
         String token = jwtTokenProvider.generateToken(saved);
-        return new AuthResponse(token, "Bearer", jwtTokenProvider.getExpirationMs(), UserDto.from(saved));
+        return new AuthResponse(token, "Bearer", jwtTokenProvider.getExpirationMs(), UserDto.from(saved), recoveryCodes);
     }
 
     public AuthResponse login(LoginRequest request) {
