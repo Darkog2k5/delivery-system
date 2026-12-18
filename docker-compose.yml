@@ -183,6 +183,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:-SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       DISPATCH_SHIPPER_SYNC_URL: http://dispatch-service:8083/api/dispatch/internal/shippers
+      # OTP qua SMS (dự phòng, mặc định giả lập) – khai báo khóa trong .env nếu bật
+      SMS_PROVIDER: ${SMS_PROVIDER:-log}
+      SMS_SPEEDSMS_ACCESS_TOKEN: ${SMS_SPEEDSMS_ACCESS_TOKEN:-}
+      SMS_ESMS_API_KEY: ${SMS_ESMS_API_KEY:-}
+      SMS_ESMS_SECRET_KEY: ${SMS_ESMS_SECRET_KEY:-}
+      SMS_ESMS_BRANDNAME: ${SMS_ESMS_BRANDNAME:-}
+      SMS_TWILIO_ACCOUNT_SID: ${SMS_TWILIO_ACCOUNT_SID:-}
+      SMS_TWILIO_AUTH_TOKEN: ${SMS_TWILIO_AUTH_TOKEN:-}
+      SMS_TWILIO_FROM: ${SMS_TWILIO_FROM:-}
       CONSUL_ENABLED: "true"
       CONSUL_HOST: consul
     depends_on:

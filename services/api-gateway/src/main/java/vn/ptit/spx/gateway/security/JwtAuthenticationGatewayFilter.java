@@ -256,7 +256,8 @@ public class JwtAuthenticationGatewayFilter implements GlobalFilter, Ordered {
         }
         if (HttpMethod.POST.equals(method) &&
                 ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)
-                        || "/api/auth/forgot-password".equals(path) || "/api/auth/reset-password".equals(path))) {
+                        || "/api/auth/forgot-password".equals(path) || "/api/auth/reset-password".equals(path)
+                        || "/api/auth/recover".equals(path))) {
             return true;
         }
         if (HttpMethod.GET.equals(method) && path.startsWith("/api/tracking")) {

@@ -3,6 +3,9 @@ import {
   AddressInput,
   AuthData,
   ForgotPasswordResult,
+  RecoverPasswordResult,
+  RecoveryCodesIssued,
+  RecoveryCodesStatus,
   DispatchDashboardData,
   DispatchOrder,
   DistrictLocation,
@@ -171,6 +174,22 @@ export const fdeliApi = {
       { method: 'POST', body: JSON.stringify({ identifier, otp, newPassword }) },
       false,
     ),
+
+  // ---------------- Quên mật khẩu bằng mã khôi phục (OTP ở trên giữ lại làm dự phòng) ----------------
+  recoverPassword: (identifier: string, recoveryCode: string, newPassword: string) =>
+    request<RecoverPasswordResult>(
+      '/api/auth/recover',
+      { method: 'POST', body: JSON.stringify({ identifier, recoveryCode, newPassword }) },
+      false,
+    ),
+
+  recoveryCodesStatus: () => request<RecoveryCodesStatus>('/api/users/me/recovery-codes'),
+
+  regenerateRecoveryCodes: (currentPassword: string) =>
+    request<RecoveryCodesIssued>('/api/users/me/recovery-codes', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword }),
+    }),
 
   // ---------------- UC04: Hồ sơ cá nhân ----------------
   getMe: () => request<UserInfo>('/api/auth/me'),

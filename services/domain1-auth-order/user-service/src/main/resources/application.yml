@@ -33,6 +33,17 @@ spring:
 integration:
   dispatch-shipper-url: ${DISPATCH_SHIPPER_SYNC_URL:http://localhost:8083/api/dispatch/internal/shippers}
 
+auth:
+  recovery:
+    codes-per-set: 8      # số mã khôi phục mỗi bộ
+    max-attempts: 5       # nhập sai liên tiếp bao nhiêu lần thì khóa tạm
+    lock-minutes: 15
+
+# Kênh gửi OTP qua SMS (dự phòng – giao diện hiện dùng mã khôi phục).
+# log = giả lập; speedsms | esms | twilio = gửi thật, khóa API đặt qua biến môi trường SMS_* (xem .env.example)
+sms:
+  provider: ${SMS_PROVIDER:log}
+
 jwt:
   secret: ${JWT_SECRET:SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}

@@ -1,6 +1,7 @@
 package vn.ptit.spx.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +50,12 @@ class AuthRulesTest {
         assertEquals("Mật khẩu nhập lại không khớp", AuthRules.validateNewPassword("abc123", "abc124"))
         assertNull(AuthRules.validateOtp("012345"))
         assertEquals("Mã OTP gồm đúng 6 chữ số", AuthRules.validateOtp("12a456"))
+        assertNull(AuthRules.validateRecoveryCode("1234-5678"))
+        assertNull(AuthRules.validateRecoveryCode("1234 5678"))
+        assertNotNull(AuthRules.validateRecoveryCode("1234-567"))
+        assertNotNull(AuthRules.validateRecoveryCode("1234-567a"))
+        assertEquals("1234-5678", AuthRules.formatRecoveryCode("12345678999"))
+        assertEquals("123", AuthRules.formatRecoveryCode("1a2b3"))
         assertNull(AuthRules.validateRegister("Lê Văn A", "0912345678", "123456"))
         assertNull(AuthRules.validateRegister("Lê Văn A", "09123456789", "123456"))
         assertTrue(AuthRules.validateRegister("A", "0912345678", "123456")!!.contains("họ tên"))

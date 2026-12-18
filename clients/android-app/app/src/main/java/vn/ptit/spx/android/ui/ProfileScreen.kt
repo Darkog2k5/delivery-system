@@ -152,6 +152,8 @@ fun ProfileScreen(api: SpxApiService, sessionManager: SessionManager, onBack: ()
                     ) { Text("Đổi mật khẩu") }
                 }
             }
+
+            RecoveryCodesCard(api, user?.userCode ?: sessionManager.getUserCode().orEmpty())
         }
     }
 }

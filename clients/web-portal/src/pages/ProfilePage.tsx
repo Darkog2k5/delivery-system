@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError, getStoredUser, saveAuthSession, spxApi } from '../services/api';
+import { RecoveryCodesSection } from '../components/RecoveryCodesSection';
 import {
   AddressBookEntry,
   AddressInput,
@@ -267,48 +268,53 @@ export function ProfilePage() {
         )}
 
         {tab === 'password' && (
-          <form onSubmit={savePassword} className="max-w-sm space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
-              <input
-                type="password"
-                required
-                value={pw.current}
-                onChange={(e) => setPw({ ...pw, current: e.target.value })}
-                className={inputClass}
-              />
+          <div className="grid gap-8 md:grid-cols-2">
+            <form onSubmit={savePassword} className="max-w-sm space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
+                <input
+                  type="password"
+                  required
+                  value={pw.current}
+                  onChange={(e) => setPw({ ...pw, current: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Mật khẩu mới (6–64 ký tự)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  maxLength={64}
+                  value={pw.next}
+                  onChange={(e) => setPw({ ...pw, next: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={pw.confirm}
+                  onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-xl bg-spx-orange px-5 py-2.5 text-sm font-bold text-white hover:bg-spx-dark disabled:opacity-60"
+              >
+                {busy ? 'Đang xử lý...' : 'Đổi mật khẩu'}
+              </button>
+            </form>
+            <div className="border-t border-slate-100 pt-6 md:border-l md:border-t-0 md:pl-8 md:pt-0">
+              <RecoveryCodesSection userCode={me?.userCode || stored.userCode} />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Mật khẩu mới (6–64 ký tự)</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                maxLength={64}
-                value={pw.next}
-                onChange={(e) => setPw({ ...pw, next: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={pw.confirm}
-                onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
-                className={inputClass}
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-xl bg-spx-orange px-5 py-2.5 text-sm font-bold text-white hover:bg-spx-dark disabled:opacity-60"
-            >
-              {busy ? 'Đang xử lý...' : 'Đổi mật khẩu'}
-            </button>
-          </form>
+          </div>
         )}
 
         {tab === 'addresses' && (

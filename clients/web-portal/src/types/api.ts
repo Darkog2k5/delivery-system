@@ -30,6 +30,21 @@ export interface ForgotPasswordResult {
   demoOtp?: string | null;
 }
 
+export interface RecoverPasswordResult {
+  remainingCodes: number;
+}
+
+export interface RecoveryCodesIssued {
+  codes: string[];
+  generatedAt: string;
+}
+
+export interface RecoveryCodesStatus {
+  total: number;
+  remaining: number;
+  generatedAt: string | null;
+}
+
 export type AddressType = 'PICKUP' | 'DELIVERY';
 
 export interface AddressBookEntry {
@@ -56,6 +71,8 @@ export interface AddressInput {
 export interface AuthData {
   /** null khi Shipper vừa đăng ký và đang chờ Admin duyệt (UC24). */
   accessToken: string | null;
+  /** Bộ mã khôi phục mật khẩu – chỉ có ngay sau khi đăng ký, hiển thị một lần */
+  recoveryCodes?: string[] | null;
   tokenType: string;
   expiresInMs: number;
   user: UserInfo;

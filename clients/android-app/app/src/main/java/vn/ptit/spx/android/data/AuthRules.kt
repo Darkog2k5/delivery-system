@@ -59,6 +59,17 @@ object AuthRules {
     fun validateOtp(otp: String): String? =
         if (Regex("^\\d{6}$").matches(otp.trim())) null else "Mã OTP gồm đúng 6 chữ số"
 
+    /** Mã khôi phục: 8 chữ số, cho phép nhập "1234-5678" hoặc "1234 5678". */
+    fun validateRecoveryCode(code: String): String? =
+        if (code.filter(Char::isDigit).length == 8 && code.all { it.isDigit() || it == '-' || it == ' ' }) null
+        else "Mã khôi phục gồm 8 chữ số, ví dụ 1234-5678"
+
+    /** Tự chèn dấu gạch khi người dùng gõ: "12345678" -> "1234-5678". */
+    fun formatRecoveryCode(input: String): String {
+        val digits = input.filter(Char::isDigit).take(8)
+        return if (digits.length > 4) digits.substring(0, 4) + "-" + digits.substring(4) else digits
+    }
+
     fun validateRegister(fullName: String, phone: String, password: String): String? = when {
         fullName.trim().length < 2 -> "Vui lòng nhập họ tên (ít nhất 2 ký tự)"
         !Regex("^0\\d{9,10}$").matches(phone.trim()) -> "Số điện thoại phải bắt đầu bằng 0 và gồm 10-11 chữ số"

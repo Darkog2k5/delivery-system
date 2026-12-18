@@ -64,6 +64,7 @@ class AccountAccessGatewayTest {
     void forgotAndResetPasswordArePublic() {
         assertTrue(run(MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/forgot-password").build())));
         assertTrue(run(MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/reset-password").build())));
+        assertTrue(run(MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/recover").build())));
     }
 
     @Test

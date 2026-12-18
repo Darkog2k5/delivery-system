@@ -12,9 +12,12 @@ import vn.ptit.spx.userservice.dto.UserDto;
 import vn.ptit.spx.userservice.dto.AccountDtos.ForgotPasswordRequest;
 import vn.ptit.spx.userservice.dto.AccountDtos.ForgotPasswordResponse;
 import vn.ptit.spx.userservice.dto.AccountDtos.ResetPasswordRequest;
+import vn.ptit.spx.userservice.dto.RecoveryDtos.RecoverPasswordRequest;
+import vn.ptit.spx.userservice.dto.RecoveryDtos.RecoverPasswordResponse;
 import vn.ptit.spx.userservice.exception.ApiException;
 import vn.ptit.spx.userservice.service.AuthService;
 import vn.ptit.spx.userservice.service.PasswordResetService;
+import vn.ptit.spx.userservice.service.RecoveryCodeService;
 
 import java.util.Map;
 
@@ -24,10 +27,13 @@ public class AuthController {
 
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
+    private final RecoveryCodeService recoveryCodeService;
 
-    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService,
+                          RecoveryCodeService recoveryCodeService) {
         this.authService = authService;
         this.passwordResetService = passwordResetService;
+        this.recoveryCodeService = recoveryCodeService;
     }
 
     @PostMapping("/register")
@@ -40,7 +46,20 @@ public class AuthController {
                 .body(ApiResponse.created(message, result));
     }
 
-    /** UC03 bước 1: yêu cầu mã OTP khôi phục mật khẩu. */
+    /** Quên mật khẩu: dùng 1 mã khôi phục (cấp khi đăng ký / tạo lại trong Hồ sơ) để đặt mật khẩu mới. */
+    @PostMapping("/recover")
+    public ResponseEntity<ApiResponse<RecoverPasswordResponse>> recover(
+            @Valid @RequestBody RecoverPasswordRequest request
+    ) {
+        RecoverPasswordResponse result = recoveryCodeService.recover(request);
+        return ResponseEntity.ok(ApiResponse.ok(
+                "Đặt lại mật khẩu thành công. Bạn còn " + result.remainingCodes() + " mã khôi phục chưa dùng", result));
+    }
+
+    /**
+     * UC03 (dự phòng) bước 1: yêu cầu mã OTP khôi phục mật khẩu qua SMS.
+     * Giao diện hiện dùng mã khôi phục; API OTP được giữ lại để có thể bật lại khi tích hợp nhà cung cấp SMS.
+     */
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<ForgotPasswordResponse>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequest request
