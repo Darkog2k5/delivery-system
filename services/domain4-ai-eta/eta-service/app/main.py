@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
@@ -13,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app import consul_registration
 from app.features import LOCATIONS, build_feature_vector, resolve_location
 from ml.train_eta_model import METRICS_PATH, MODEL_PATH, train_and_save
 
@@ -54,11 +56,21 @@ class ModelBundle:
 
 bundle = ModelBundle()
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # SOA – Service Registry: đăng ký vào Consul khi khởi động, hủy đăng ký khi dừng
+    consul_registration.register()
+    yield
+    consul_registration.deregister()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="FDeli AI ETA Prediction Service",
     description="Dịch vụ dự báo khoảng thời gian giao hàng dự kiến toàn quốc bằng Gradient Boosting Quantile Regression",
     version="1.0.0",
 )
+
 
 app.add_middleware(
     CORSMiddleware,

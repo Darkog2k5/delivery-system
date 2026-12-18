@@ -15,6 +15,26 @@ volumes:
 
 services:
   # ==========================================================================
+  # SOA: SERVICE REGISTRY & DISCOVERY (CONSUL :8500, có giao diện web)
+  # Mọi dịch vụ tự đăng ký khi khởi động (Java qua Spring Cloud Consul; NestJS/.NET/Python qua HTTP API),
+  # Consul kiểm tra sức khỏe định kỳ; API Gateway và Partner Service tìm dịch vụ theo tên (lb://...).
+  # ==========================================================================
+  consul:
+    image: hashicorp/consul:1.19
+    container_name: fdeli-consul
+    command: agent -dev -client=0.0.0.0 -ui -log-level=warn
+    ports:
+      - "8500:8500"
+    networks:
+      - fdeli-network
+    mem_limit: 128m
+    healthcheck:
+      test: [ "CMD", "consul", "members" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ==========================================================================
   # INFRASTRUCTURE: MESSAGE BROKER (RABBITMQ) - PORTS 5672 / 15672
   # ==========================================================================
   rabbitmq:
@@ -134,6 +154,11 @@ services:
       - "8085:8085"
     environment:
       PORT: 8085
+      CONSUL_HTTP_ADDR: http://consul:8500
+      SERVICE_ADDRESS: eta-service
+    depends_on:
+      consul:
+        condition: service_healthy
     restart: on-failure
     networks:
       - fdeli-network
@@ -158,8 +183,12 @@ services:
       JWT_SECRET: ${JWT_SECRET:-SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       DISPATCH_SHIPPER_SYNC_URL: http://dispatch-service:8083/api/dispatch/internal/shippers
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
     depends_on:
       user-db:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     restart: on-failure
     networks:
@@ -190,7 +219,11 @@ services:
       NOTIFICATION_EVENT_URL: http://tracking-service:8084/api/notifications/internal/requests
       WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
       SETTLEMENT_AUTO_ENABLED: "true"
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
     depends_on:
+      consul:
+        condition: service_healthy
       order-db:
         condition: service_healthy
       rabbitmq:
@@ -226,6 +259,8 @@ services:
       TRACKING_EVENT_URL: http://tracking-service:8084/api/tracking/internal/events
       NOTIFICATION_EVENT_URL: http://tracking-service:8084/api/notifications/internal/requests
       UPLOAD_DIR: /app/uploads
+      CONSUL_HTTP_ADDR: http://consul:8500
+      SERVICE_ADDRESS: dispatch-service
     volumes:
       - dispatch_uploads:/app/uploads
     depends_on:
@@ -261,6 +296,9 @@ services:
       USER_CONTACT_URL: http://user-service:8081/api/users/internal
       WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
       OUTBOX_INTERVAL_SECONDS: 2
+      CONSUL_HTTP_ADDR: http://consul:8500
+      SERVICE_ADDRESS: tracking-service
+      SERVICE_PORT: 8084
     depends_on:
       tracking-db:
         condition: service_healthy
@@ -284,14 +322,19 @@ services:
     environment:
       SERVER_PORT: 8080
       JWT_SECRET: ${JWT_SECRET:-SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
-      USER_SERVICE_URL: http://user-service:8081
-      ORDER_SERVICE_URL: http://order-service:8082
-      DISPATCH_SERVICE_URL: http://dispatch-service:8083
-      TRACKING_SERVICE_URL: http://tracking-service:8084
-      ETA_SERVICE_URL: http://eta-service:8085
+      # SOA: route tới dịch vụ theo TÊN trong Service Registry (lb://), không ghi cứng host:port
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      USER_SERVICE_URL: lb://user-service
+      ORDER_SERVICE_URL: lb://order-service
+      DISPATCH_SERVICE_URL: lb://dispatch-service
+      TRACKING_SERVICE_URL: lb://tracking-service
+      ETA_SERVICE_URL: lb://eta-service
+      PARTNER_SERVICE_URL: lb://partner-service
       # Chống dò mã vận đơn: số lần tra cứu công khai (chưa đăng nhập) / IP / phút; 0 = tắt
       PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-30}
     depends_on:
+      - consul
       - user-service
       - order-service
       - dispatch-service
@@ -301,6 +344,33 @@ services:
     networks:
       - fdeli-network
     mem_limit: 512m
+
+  # ==========================================================================
+  # DOMAIN 5: SOAP PARTNER INTEGRATION SERVICE (:8086) + SAGA ORCHESTRATOR (SPRING-WS)
+  # WSDL: http://localhost:8080/ws/partner.wsdl (qua Gateway) hoặc http://localhost:8086/ws/partner.wsdl
+  # ==========================================================================
+  partner-service:
+    build:
+      context: ./services/domain5-partner-soap/partner-service
+      dockerfile: Dockerfile
+    container_name: fdeli-partner-service
+    ports:
+      - "8086:8086"
+    environment:
+      SERVER_PORT: 8086
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      # Gọi các dịch vụ nội bộ qua API Gateway; địa chỉ Gateway tra qua Consul theo tên "api-gateway"
+      PARTNER_GATEWAY_URL: http://api-gateway
+      # Cho phép trường demoFailAtStep để minh họa bù trừ saga khi bảo vệ đồ án (đặt "false" để tắt)
+      PARTNER_DEMO_FAULTS: ${PARTNER_DEMO_FAULTS:-true}
+    depends_on:
+      consul:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - fdeli-network
+    mem_limit: 384m
 
   # ==========================================================================
   # CLIENT 1: WEB PORTAL (:3000) - ĐỖ CAO CƯỜNG (REACT + VITE + NGINX)

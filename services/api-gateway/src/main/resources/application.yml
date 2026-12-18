@@ -5,6 +5,20 @@ spring:
   application:
     name: api-gateway
   cloud:
+    # SOA – Service Registry: khi CONSUL_ENABLED=true (docker compose), Gateway tự đăng ký vào Consul
+    # và các route dùng URI dạng lb://<tên-dịch-vụ> để tra địa chỉ thật qua Consul + cân bằng tải phía client.
+    # Chạy local không có Consul: để false, các route dùng URL tĩnh mặc định bên dưới.
+    consul:
+      enabled: ${CONSUL_ENABLED:false}
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:false}
+        prefer-ip-address: true
+        instance-id: ${spring.application.name}-${random.value}
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        health-check-critical-timeout: 1m
     gateway:
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
@@ -23,27 +37,83 @@ spring:
             allowedHeaders: "*"
             allowCredentials: false
             maxAge: 3600
+      # SOA – Circuit Breaker: mỗi dịch vụ một mạch riêng. Dịch vụ sập / quá thời gian thì mạch mở,
+      # Gateway trả ngay 503 JSON từ /fallback thay vì treo request và kéo sập cả hệ thống.
       routes:
         - id: user-service-auth
           uri: ${USER_SERVICE_URL:http://localhost:8081}
           predicates:
             - Path=/api/auth/**,/api/users/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: user-service
+                fallbackUri: forward:/fallback/user-service
         - id: order-service
           uri: ${ORDER_SERVICE_URL:http://localhost:8082}
           predicates:
             - Path=/api/orders/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: order-service
+                fallbackUri: forward:/fallback/order-service
         - id: dispatch-service
           uri: ${DISPATCH_SERVICE_URL:http://localhost:8083}
           predicates:
             - Path=/api/dispatch/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: dispatch-service
+                fallbackUri: forward:/fallback/dispatch-service
         - id: tracking-service
           uri: ${TRACKING_SERVICE_URL:http://localhost:8084}
           predicates:
             - Path=/api/tracking/**,/api/notifications/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: tracking-service
+                fallbackUri: forward:/fallback/tracking-service
         - id: eta-service
           uri: ${ETA_SERVICE_URL:http://localhost:8085}
           predicates:
             - Path=/api/eta/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: eta-service
+                fallbackUri: forward:/fallback/eta-service
+        # SOA – SOAP: dịch vụ tích hợp đối tác (WSDL tại /ws/partner.wsdl), tự xác thực trong SOAP message
+        - id: partner-service
+          uri: ${PARTNER_SERVICE_URL:http://localhost:8086}
+          predicates:
+            - Path=/ws/**
+          filters:
+            # Giữ Host gốc để địa chỉ endpoint trong WSDL là địa chỉ Gateway mà đối tác đang gọi
+            - PreserveHostHeader
+            - name: CircuitBreaker
+              args:
+                name: partner-service
+                fallbackUri: forward:/fallback/partner-service
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+  timelimiter:
+    configs:
+      default:
+        # Đủ dài cho các thao tác nặng (nhập CSV hàng loạt, báo cáo, saga SOAP) – chỉ cắt khi dịch vụ treo thật
+        timeout-duration: 30s
 
 jwt:
   secret: ${JWT_SECRET:SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
@@ -53,6 +123,9 @@ management:
     web:
       exposure:
         include: health,info
+  health:
+    circuitbreakers:
+      enabled: true
 
 # Chống dò mã vận đơn: số lần tra cứu công khai / IP / phút (0 = tắt)
 gateway:

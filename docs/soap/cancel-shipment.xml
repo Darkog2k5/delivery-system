@@ -1,0 +1,10 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:p="http://fdeli.vn/ws/partner/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <p:CancelShipmentRequest>
+      <p:credentials><p:username>SHOP_01</p:username><p:password>123456</p:password></p:credentials>
+      <p:trackingCode>FDL...</p:trackingCode>
+      <p:reason>Khách đổi ý</p:reason>
+    </p:CancelShipmentRequest>
+  </soapenv:Body>
+</soapenv:Envelope>

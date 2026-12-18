@@ -1,0 +1,10 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:p="http://fdeli.vn/ws/partner/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <p:CalculateFeeRequest>
+      <p:senderDistrict>Quận 1</p:senderDistrict>
+      <p:receiverDistrict>Hoàn Kiếm - Hà Nội</p:receiverDistrict>
+      <p:weightGram>1200</p:weightGram><p:lengthCm>30</p:lengthCm><p:widthCm>20</p:widthCm><p:heightCm>15</p:heightCm>
+    </p:CalculateFeeRequest>
+  </soapenv:Body>
+</soapenv:Envelope>

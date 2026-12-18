@@ -1,0 +1,13 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:p="http://fdeli.vn/ws/partner/v1">
+  <soapenv:Header/>
+  <soapenv:Body>
+    <p:CreateShipmentRequest>
+      <p:credentials><p:username>SHOP_01</p:username><p:password>123456</p:password></p:credentials>
+      <p:sender><p:address>120 Lê Lợi</p:address><p:district>Quận 1</p:district></p:sender>
+      <p:receiver><p:name>Nguyễn Văn Đối Tác</p:name><p:phone>0909123456</p:phone><p:address>88 Võ Văn Ngân</p:address><p:district>TP. Thủ Đức</p:district></p:receiver>
+      <p:parcel><p:itemName>Hộp quà</p:itemName><p:weightGram>1200</p:weightGram><p:lengthCm>30</p:lengthCm><p:widthCm>20</p:widthCm><p:heightCm>15</p:heightCm><p:codAmount>150000</p:codAmount></p:parcel>
+      <!-- Lỗi cố ý ở bước 5 để minh họa saga bù trừ (cần PARTNER_DEMO_FAULTS=true) -->
+      <p:demoFailAtStep>ISSUE_LABEL</p:demoFailAtStep>
+    </p:CreateShipmentRequest>
+  </soapenv:Body>
+</soapenv:Envelope>

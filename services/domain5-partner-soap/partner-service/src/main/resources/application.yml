@@ -1,0 +1,41 @@
+server:
+  port: ${SERVER_PORT:8086}
+  # Đứng sau API Gateway: dùng X-Forwarded-* để WSDL trả đúng địa chỉ public (localhost:8080/ws/partner)
+  forward-headers-strategy: framework
+
+spring:
+  application:
+    name: partner-service
+  webservices:
+    # MessageDispatcherServlet của Spring-WS: SOAP endpoint tại /ws/partner, WSDL tại /ws/partner.wsdl
+    path: /ws
+    servlet:
+      init:
+        transformWsdlLocations: true
+  cloud:
+    # SOA – Service Registry: tự đăng ký vào Consul; khi bật, gọi API Gateway qua tên dịch vụ "api-gateway"
+    consul:
+      enabled: ${CONSUL_ENABLED:false}
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        enabled: ${CONSUL_ENABLED:false}
+        prefer-ip-address: true
+        instance-id: ${spring.application.name}-${random.value}
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+        health-check-critical-timeout: 1m
+
+partner:
+  # Có Consul: http://api-gateway (phân giải qua Service Registry). Không có: URL tĩnh.
+  gateway-url: ${PARTNER_GATEWAY_URL:http://localhost:8080}
+  # Cho phép trường demoFailAtStep trong CreateShipment (chỉ để minh họa bù trừ khi bảo vệ đồ án)
+  demo-faults-enabled: ${PARTNER_DEMO_FAULTS:false}
+  connect-timeout-ms: 2000
+  read-timeout-ms: 10000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
