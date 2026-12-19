@@ -198,7 +198,8 @@ hợp đồng REST riêng, nên có thể đổi nhà cung cấp (Google, Mapbox
 | Bọc nhà cung cấp | Interface `GeocodingProvider`, bản cài đặt Nominatim (User-Agent riêng, `countrycodes=vn`) | [NominatimProvider.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/provider/NominatimProvider.java) |
 | Giới hạn tần suất | Tối đa 1 yêu cầu/giây tới Nominatim (đúng chính sách sử dụng) | như trên |
 | Cache | LRU 5.000 địa chỉ; kết quả "không tìm thấy" cũng được cache để không hỏi lại | [GeocodingService.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/service/GeocodingService.java) |
-| Kiểm tra hợp lý | Kết quả cách tâm quận > 25 km bị loại (`OUT_OF_AREA`) | như trên |
+| Kiểm tra hợp lý | Lấy tối đa 5 kết quả; loại kết quả cách tâm quận > 25 km (`OUT_OF_AREA`) và kết quả sai tên đường do bản đồ tìm mờ (`STREET_MISMATCH`, vd. "Trường Sơn" khớp nhầm "Trường Chinh"); ưu tiên kết quả đúng số nhà, nếu chỉ khớp tới con đường thì chọn đoạn gần quận nhất | [StreetMatcher.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/domain/StreetMatcher.java) |
+| Tên quận cũ | Tìm lần 1 có tên quận; không thấy thì tìm lại không có tên quận (sau sắp xếp đơn vị hành chính, bản đồ không còn tên như "TP. Thủ Đức") | [GeocodingService.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/service/GeocodingService.java) |
 | Circuit Breaker | `map-provider`: ≥ 50% lỗi trong 10 lời gọi → mở 30 giây, trả ngay tọa độ gần đúng | như trên |
 | Dự phòng | Mọi lỗi (mất mạng, sai địa chỉ, mạch mở) → tọa độ gần đúng theo quận, `accuracy: APPROXIMATE` | [GeoMath.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/domain/GeoMath.java) |
 
@@ -221,7 +222,7 @@ chế độ chạy local luôn dùng tọa độ gần đúng.
 | `CreateShipmentSagaTest` (6) | Thành công; lỗi ở bước tem → bù trừ hủy đơn; demoFailAtStep bật/tắt; cước vượt mức; tài khoản không phải Shop; sai mật khẩu |
 | `PartnerEndpointTest` (5) | WSDL đủ 4 operation; kết hợp Order+ETA; ETA sập; XSD chặn dữ liệu sai; SOAP Fault có `PartnerError` |
 | `EtaCircuitBreakerTest` | Mạch mở sau 4 lỗi, lời gọi tiếp theo trả dự phòng < 500 ms |
-| `GeocodingServiceTest` (6), `NominatimProviderTest` (1) | EXACT, cache, không tìm thấy, ngoài khu vực, provider sập, mạch mở; định dạng yêu cầu Nominatim |
+| `GeocodingServiceTest` (11), `StreetMatcherTest` (3), `NominatimProviderTest` (1) | EXACT, cache, không tìm thấy, ngoài khu vực, sai tên đường, ưu tiên số nhà, tìm lại không tên quận, provider sập, mạch mở; định dạng yêu cầu Nominatim |
 | `geocoding.spec.ts` (Dispatch) | Khám phá qua Consul, lỗi → null, làm giàu tọa độ, link chỉ đường theo địa chỉ |
 | `scripts/soa-demo.mjs` | Kiểm tra trên hệ thống đang chạy: Consul, WSDL, SOAP, Saga, Circuit Breaker |
 | `scripts/e2e-test.mjs` | 14 kịch bản nghiệp vụ REST qua Gateway |

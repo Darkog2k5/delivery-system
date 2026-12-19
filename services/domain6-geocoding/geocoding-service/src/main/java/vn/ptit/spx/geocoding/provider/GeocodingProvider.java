@@ -1,6 +1,6 @@
 package vn.ptit.spx.geocoding.provider;
 
-import java.util.Optional;
+import java.util.List;
 
 /**
  * Cổng tới dịch vụ bản đồ bên ngoài. Đổi nhà cung cấp (Nominatim, Google, Goong...) chỉ cần thêm
@@ -11,10 +11,10 @@ public interface GeocodingProvider {
     String name();
 
     /**
-     * @return điểm khớp nhất, hoặc rỗng nếu bản đồ không tìm thấy
+     * @return các điểm khớp (tối đa vài kết quả, khớp nhất trước), rỗng nếu bản đồ không tìm thấy
      * @throws ProviderUnavailableException khi không kết nối được / dịch vụ bản đồ lỗi
      */
-    Optional<Hit> search(String query);
+    List<Hit> search(String query);
 
     record Hit(double lat, double lng, String displayName) {}
 

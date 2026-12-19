@@ -28,7 +28,9 @@ class NominatimProviderTest {
                 .andExpect(header("User-Agent", "FDeli-Test/1.0"))
                 .andExpect(queryParam("countrycodes", "vn"))
                 .andExpect(queryParam("format", "jsonv2"))
-                .andRespond(withSuccess("[{\"lat\":\"10.8506\",\"lon\":\"106.7720\",\"display_name\":\"Võ Văn Ngân\"}]",
+                .andExpect(queryParam("limit", "5"))
+                .andRespond(withSuccess("[{\"lat\":\"10.8506\",\"lon\":\"106.7720\",\"display_name\":\"Võ Văn Ngân\"},"
+                        + "{\"lat\":\"10.85\",\"lon\":\"106.76\",\"display_name\":\"Võ Văn Ngân 2\"}]",
                         MediaType.APPLICATION_JSON));
         server.expect(requestTo(org.hamcrest.Matchers.startsWith("https://nominatim.test/search")))
                 .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
@@ -36,7 +38,9 @@ class NominatimProviderTest {
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
 
         NominatimProvider p = new NominatimProvider(builder.build(), 0);
-        var hit = p.search("88 Võ Văn Ngân, TP. Thủ Đức, Hồ Chí Minh, Việt Nam").orElseThrow();
+        var hits = p.search("88 Võ Văn Ngân, TP. Thủ Đức, Hồ Chí Minh, Việt Nam");
+        assertEquals(2, hits.size());
+        var hit = hits.get(0);
         assertEquals(10.8506, hit.lat());
         assertEquals(106.7720, hit.lng());
         assertTrue(p.search("không có").isEmpty());

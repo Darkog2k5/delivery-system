@@ -13,6 +13,7 @@ import vn.ptit.spx.geocoding.catalog.DistrictCatalog.District;
 import vn.ptit.spx.geocoding.domain.GeoMath;
 import vn.ptit.spx.geocoding.domain.GeocodeResult;
 import vn.ptit.spx.geocoding.domain.GeocodeResult.Accuracy;
+import vn.ptit.spx.geocoding.domain.StreetMatcher;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider.Hit;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider.ProviderUnavailableException;
@@ -20,9 +21,9 @@ import vn.ptit.spx.geocoding.provider.GeocodingProvider.ProviderUnavailableExcep
 import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -93,35 +94,64 @@ public class GeocodingService {
             return hit.asCached();
         }
 
-        String query = addr + ", " + district.searchName() + ", " + district.province() + ", Việt Nam";
-        Optional<Hit> found;
-        try {
-            providerCalls.incrementAndGet();
-            found = circuitBreaker.executeSupplier(() -> provider.search(query));
-        } catch (CallNotPermittedException open) {
-            return approximate(addr, district, "CIRCUIT_OPEN");
-        } catch (ProviderUnavailableException down) {
-            log.warn("Không tra được tọa độ '{}': {}", query, down.getMessage());
-            return approximate(addr, district, "PROVIDER_UNAVAILABLE");
-        }
-
-        GeocodeResult result;
-        if (found.isEmpty()) {
-            result = approximate(addr, district, "NOT_FOUND");
-        } else {
-            Hit h = found.get();
-            double km = GeoMath.haversineKm(h.lat(), h.lng(), district.lat(), district.lng());
-            if (km > maxDistanceKm) {
-                // Bản đồ khớp nhầm sang nơi khác (trùng tên đường ở tỉnh khác...)
-                result = approximate(addr, district, "OUT_OF_AREA");
-            } else {
-                exactResults.incrementAndGet();
-                result = new GeocodeResult(addr, district.name(), GeoMath.round6(h.lat()), GeoMath.round6(h.lng()),
-                        Accuracy.EXACT, provider.name(), h.displayName(), null, false);
+        GeocodeResult result = null;
+        String reason = "NOT_FOUND";
+        String street = StreetMatcher.streetOf(addr);
+        String houseNumber = StreetMatcher.houseNumberOf(addr);
+        for (String query : queriesFor(addr, district)) {
+            List<Hit> found;
+            try {
+                providerCalls.incrementAndGet();
+                found = circuitBreaker.executeSupplier(() -> provider.search(query));
+            } catch (CallNotPermittedException open) {
+                return approximate(addr, district, "CIRCUIT_OPEN");
+            } catch (ProviderUnavailableException down) {
+                log.warn("Không tra được tọa độ '{}': {}", query, down.getMessage());
+                return approximate(addr, district, "PROVIDER_UNAVAILABLE");
             }
+            // Trong các kết quả: bỏ kết quả xa quận (trùng tên ở tỉnh khác) và sai tên đường (khớp mờ).
+            // Ưu tiên kết quả có đúng số nhà (theo thứ tự xếp hạng của bản đồ); nếu không có, chỉ khớp
+            // được tới con đường thì chọn đoạn gần tâm quận nhất (một tên đường có ở nhiều phường).
+            Hit h = null;
+            double bestKm = Double.MAX_VALUE;
+            for (Hit candidate : found) {
+                double km = GeoMath.haversineKm(candidate.lat(), candidate.lng(), district.lat(), district.lng());
+                if (km > maxDistanceKm) {
+                    reason = "OUT_OF_AREA";
+                } else if (!StreetMatcher.mentions(candidate.displayName(), street)) {
+                    reason = "STREET_MISMATCH";
+                } else if (StreetMatcher.mentionsHouseNumber(candidate.displayName(), houseNumber)) {
+                    h = candidate;
+                    break;
+                } else if (km < bestKm) {
+                    h = candidate;
+                    bestKm = km;
+                }
+            }
+            if (h == null) {
+                continue;
+            }
+            exactResults.incrementAndGet();
+            result = new GeocodeResult(addr, district.name(), GeoMath.round6(h.lat()), GeoMath.round6(h.lng()),
+                    Accuracy.EXACT, provider.name(), h.displayName(), null, false);
+            break;
+        }
+        if (result == null) {
+            result = approximate(addr, district, reason);
         }
         cache.put(key, result);
         return result;
+    }
+
+    /**
+     * Lượt 1 có tên quận/huyện; lượt 2 bỏ tên quận. Sau khi sắp xếp đơn vị hành chính, bản đồ có thể
+     * không còn tên cũ (vd. "TP. Thủ Đức" nay thuộc các phường của TP.HCM) nên lượt 1 không khớp.
+     * Kết quả lượt 2 vẫn phải nằm gần tâm quận đã chọn, tránh khớp nhầm đường trùng tên ở nơi khác.
+     */
+    static List<String> queriesFor(String addr, District district) {
+        String withDistrict = addr + ", " + district.searchName() + ", " + district.province() + ", Việt Nam";
+        String withoutDistrict = addr + ", " + district.province() + ", Việt Nam";
+        return withDistrict.equals(withoutDistrict) ? List.of(withDistrict) : List.of(withDistrict, withoutDistrict);
     }
 
     public Map<String, Object> status() {

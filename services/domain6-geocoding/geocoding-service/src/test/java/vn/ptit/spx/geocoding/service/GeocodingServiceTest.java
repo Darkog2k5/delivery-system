@@ -29,9 +29,9 @@ class GeocodingServiceTest {
 
         @Override public String name() { return "NOMINATIM"; }
 
-        @Override public Optional<Hit> search(String query) {
+        @Override public List<Hit> search(String query) {
             queries.add(query);
-            return answer.apply(query);
+            return answer.apply(query).map(List::of).orElse(List.of());
         }
     }
 
@@ -74,13 +74,81 @@ class GeocodingServiceTest {
         assertEquals(Accuracy.APPROXIMATE, r.accuracy());
         assertEquals("NOT_FOUND", r.fallbackReason());
         assertTrue(s1.geocode("Hẻm không tồn tại", "Quận 5").cached());
-        assertEquals(1, none.queries.size());
+        assertEquals(2, none.queries.size(), "có tên quận + không tên quận, lần sau lấy cache");
 
         // Khớp nhầm sang Hà Nội trong khi đơn ở Quận 1 -> loại
         FakeProvider far = new FakeProvider(q -> Optional.of(new Hit(21.0285, 105.8542, "Hà Nội")));
         GeocodeResult r2 = service(far).geocode("1 Lê Lợi", "Quận 1");
         assertEquals("OUT_OF_AREA", r2.fallbackReason());
         assertTrue(GeoMath.haversineKm(r2.lat(), r2.lng(), 10.7769, 106.7009) < 1.0);
+    }
+
+    @Test
+    void notFoundWithDistrict_retriesWithoutDistrict() {
+        // Sau sáp nhập, bản đồ không còn "Thủ Đức" -> lượt 1 trống, lượt 2 (bỏ tên quận) tìm ra
+        FakeProvider p = new FakeProvider(q -> q.contains("Thủ Đức")
+                ? Optional.empty()
+                : Optional.of(new Hit(10.8477107, 106.7856729, "97 Man Thiện, Phường Tăng Nhơn Phú")));
+        GeocodeResult r = service(p).geocode("97 Man Thiện", "TP. Thủ Đức");
+        assertEquals(Accuracy.EXACT, r.accuracy());
+        assertEquals(10.847711, r.lat());
+        assertEquals(List.of("97 Man Thiện, TP. Thủ Đức, Hồ Chí Minh, Việt Nam",
+                "97 Man Thiện, Hồ Chí Minh, Việt Nam"), p.queries);
+    }
+
+    @Test
+    void retryWithoutDistrict_stillRejectsFarAwayMatch() {
+        // Lượt 2 khớp "Lê Lợi" ở TP.HCM, cách Vũng Tàu > 25 km -> vẫn loại
+        FakeProvider p = new FakeProvider(q -> q.startsWith("50 Lê Lợi, Vũng Tàu,")
+                ? Optional.empty()
+                : Optional.of(new Hit(10.7735, 106.7008, "Lê Lợi, Phường Sài Gòn")));
+        GeocodeResult r = service(p).geocode("50 Lê Lợi", "Vũng Tàu - Bà Rịa Vũng Tàu");
+        assertEquals(2, p.queries.size());
+        assertEquals(Accuracy.APPROXIMATE, r.accuracy());
+        assertEquals("OUT_OF_AREA", r.fallbackReason());
+    }
+
+    @Test
+    void fuzzyMatchOnAnotherStreet_isRejected() {
+        // Nominatim tìm mờ: "58 Trường Sơn" trả về đường Trường Chinh -> không nhận là EXACT
+        FakeProvider p = new FakeProvider(q -> Optional.of(
+                new Hit(10.8023, 106.6364, "Trường Chinh, Phường Tân Sơn Nhì, Thành phố Hồ Chí Minh")));
+        GeocodeResult r = service(p).geocode("58 Trường Sơn", "Quận Tân Bình");
+        assertEquals(Accuracy.APPROXIMATE, r.accuracy());
+        assertEquals("STREET_MISMATCH", r.fallbackReason());
+    }
+
+    @Test
+    void sameStreetInSeveralWards_picksTheOneNearestTheDistrict() {
+        // Có 2 đường Trường Sơn: Tân Bình (gần sân bay) và Hòa Hưng (quận 10 cũ); Nominatim xếp Hòa Hưng trước
+        GeocodingProvider p = new GeocodingProvider() {
+            @Override public String name() { return "NOMINATIM"; }
+            @Override public List<Hit> search(String query) {
+                return List.of(
+                        new Hit(10.78166, 106.66303, "Trường Sơn, Cư xá Bắc Hải, Phường Hòa Hưng"),
+                        new Hit(10.81552, 106.63232, "Trường Chinh, Phường Tân Sơn"),
+                        new Hit(10.80813, 106.66470, "Trường Sơn, Phường Tân Sơn Hòa"));
+            }
+        };
+        GeocodeResult r = service(p).geocode("58 Trường Sơn", "Quận Tân Bình");
+        assertEquals(Accuracy.EXACT, r.accuracy());
+        assertEquals(10.80813, r.lat());
+        assertEquals("Trường Sơn, Phường Tân Sơn Hòa", r.matchedAddress());
+    }
+
+    @Test
+    void candidateWithExactHouseNumber_winsOverNearerRoadSegment() {
+        // Đường dài: đoạn đường gần tâm quận hơn, nhưng điểm có đúng số nhà 135 mới là đích
+        GeocodingProvider p = new GeocodingProvider() {
+            @Override public String name() { return "NOMINATIM"; }
+            @Override public List<Hit> search(String query) {
+                return List.of(
+                        new Hit(10.7770, 106.7000, "Nam Kỳ Khởi Nghĩa, Phường Sài Gòn"),
+                        new Hit(10.7770, 106.6953, "Dinh Độc Lập, 135, Nam Kỳ Khởi Nghĩa, Phường Bến Thành"));
+            }
+        };
+        GeocodeResult r = service(p).geocode("135 Nam Kỳ Khởi Nghĩa", "Quận 1");
+        assertEquals(106.6953, r.lng());
     }
 
     @Test

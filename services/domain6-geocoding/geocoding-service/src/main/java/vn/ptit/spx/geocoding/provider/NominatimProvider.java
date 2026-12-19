@@ -5,7 +5,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * OpenStreetMap Nominatim (miễn phí). Tuân thủ chính sách sử dụng:
@@ -23,30 +24,36 @@ public class NominatimProvider implements GeocodingProvider {
         this.minIntervalMs = minIntervalMs;
     }
 
+    /** Lấy vài kết quả để chọn đúng tên đường, gần quận nhất (đường trùng tên ở nhiều phường). */
+    static final int MAX_RESULTS = 5;
+
     @Override
     public String name() {
         return "NOMINATIM";
     }
 
     @Override
-    public Optional<Hit> search(String query) {
+    public List<Hit> search(String query) {
         throttle();
         try {
             JsonNode res = rest.get()
                     .uri(b -> b.path("/search")
                             .queryParam("q", query)
                             .queryParam("format", "jsonv2")
-                            .queryParam("limit", 1)
+                            .queryParam("limit", MAX_RESULTS)
                             .queryParam("countrycodes", "vn")
                             .queryParam("accept-language", "vi")
                             .build())
                     .header(HttpHeaders.ACCEPT, "application/json")
                     .retrieve()
                     .body(JsonNode.class);
-            if (res == null || !res.isArray() || res.isEmpty()) return Optional.empty();
-            JsonNode first = res.get(0);
-            return Optional.of(new Hit(first.path("lat").asDouble(), first.path("lon").asDouble(),
-                    first.path("display_name").asText(null)));
+            List<Hit> hits = new ArrayList<>();
+            if (res != null && res.isArray()) {
+                for (JsonNode n : res) {
+                    hits.add(new Hit(n.path("lat").asDouble(), n.path("lon").asDouble(), n.path("display_name").asText(null)));
+                }
+            }
+            return hits;
         } catch (RestClientException e) {
             throw new ProviderUnavailableException("Nominatim lỗi: " + e.getMessage(), e);
         }
