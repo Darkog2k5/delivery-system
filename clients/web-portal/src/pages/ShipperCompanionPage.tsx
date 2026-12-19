@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   Truck,
   QrCode,
@@ -25,7 +25,15 @@ import {
 type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats' | 'ratings';
 const ORDER_TABS: ShipperTab[] = ['pickup', 'delivery', 'history'];
 
+/** Trang tài xế chỉ dành cho Shipper (và Admin xem thay SHIPPER_01); Shop bị chuyển về cổng Shop. */
 export function ShipperCompanionPage() {
+  const user = getStoredUser();
+  if (!user) return <Navigate to='/login' replace />;
+  if (user.role !== 'ROLE_SHIPPER' && user.role !== 'ROLE_ADMIN') return <Navigate to='/shop' replace />;
+  return <ShipperCompanionContent />;
+}
+
+function ShipperCompanionContent() {
   const navigate = useNavigate();
   const user = getStoredUser();
 
