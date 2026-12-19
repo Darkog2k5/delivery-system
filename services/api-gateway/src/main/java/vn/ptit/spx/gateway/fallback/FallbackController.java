@@ -26,7 +26,8 @@ public class FallbackController {
             "dispatch-service", "Điều phối",
             "tracking-service", "Tra cứu & Thông báo",
             "eta-service", "Dự báo ETA",
-            "partner-service", "Tích hợp đối tác (SOAP)");
+            "partner-service", "Tích hợp đối tác (SOAP)",
+            "geocoding-service", "Định vị địa chỉ");
 
     @RequestMapping("/fallback/{service}")
     public ResponseEntity<Map<String, Object>> fallback(@PathVariable String service, ServerWebExchange exchange) {

@@ -13,6 +13,7 @@ import {
   approximateCoordinates,
   googleMapsDirectionsUrl,
   googleMapsPointUrl,
+  navigationAddress,
   haversineKm,
   isInsideVietnam,
   optimizeRoute,
@@ -22,6 +23,7 @@ import {
 } from '../domain/geo';
 import { EARNING_RULES, lastNDaysVn, startOfVnDay, vnDateKey } from '../domain/shipper-earnings';
 import { ShipperLocationDto } from '../dto/dispatch.dto';
+import { needsEnrichment, scheduleEnrichment } from '../common/geo-enrichment';
 
 /** Vị trí GPS cũ hơn mốc này không còn dùng làm điểm xuất phát / hiển thị cho khách. */
 const LOCATION_FRESH_MINUTES = 30;
@@ -207,7 +209,16 @@ export class ShipperInsightsService {
       origin = { ...c, source: 'HUB', label: shipper.hubCode };
     }
 
+    // Đơn còn tọa độ xấp xỉ: nhờ Geocoding Service bổ sung chạy nền, lần tải sau sẽ chính xác hơn
+    orders.filter(needsEnrichment).forEach((o) => scheduleEnrichment(this.orderRepo, o.trackingCode));
+
     const points = orders.map((o) => (type === 'pickup' ? this.senderPoint(o) : this.receiverPoint(o)));
+    // Chỉ đường bằng địa chỉ dạng chữ: Google Maps tự tìm đúng số nhà kể cả khi tọa độ của mình chỉ là xấp xỉ
+    const navTargets = orders.map((o) =>
+      type === 'pickup'
+        ? navigationAddress(o.senderAddress, o.senderDistrict)
+        : navigationAddress(o.receiverAddress, o.receiverDistrict),
+    );
     const sequence = optimizeRoute(origin, points);
     const optimizedPoints = sequence.map((i) => points[i]);
 
@@ -230,11 +241,14 @@ export class ShipperInsightsService {
         district: type === 'pickup' ? o.senderDistrict : o.receiverDistrict,
         lat: p.lat,
         lng: p.lng,
+        locationAccuracy: ((type === 'pickup' ? o.senderGeoAccuracy : o.receiverGeoAccuracy) === 'EXACT'
+          ? 'EXACT'
+          : 'APPROXIMATE') as 'EXACT' | 'APPROXIMATE',
         codAmount: Number(o.codAmount || 0),
         legDistanceKm: round2(leg),
         cumulativeDistanceKm: round2(cumulative),
         etaMinutes: Math.round(minutes),
-        navigationUrl: googleMapsPointUrl(p),
+        navigationUrl: googleMapsPointUrl(navTargets[idx] || p),
       };
     });
 
@@ -251,7 +265,10 @@ export class ShipperInsightsService {
       savedPercent: naiveKm > 0 ? round2(((naiveKm - optimizedKm) / naiveKm) * 100) : 0,
       estimatedDurationMinutes: Math.round(minutes + (stops.length > 0 ? SERVICE_MINUTES_PER_STOP : 0)),
       totalCodAmount: stops.reduce((s, x) => s + x.codAmount, 0),
-      googleMapsUrl: googleMapsDirectionsUrl(origin, optimizedPoints),
+      googleMapsUrl: googleMapsDirectionsUrl(
+        origin,
+        sequence.map((i) => navTargets[i] || points[i]),
+      ),
       algorithm: routeAlgorithmName(stops.length),
     };
   }

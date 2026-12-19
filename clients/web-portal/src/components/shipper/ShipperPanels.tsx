@@ -224,6 +224,9 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
           </div>
           <div className="text-[10px] text-slate-500">
             Xuất phát: {route.origin.label} ({route.origin.source === 'GPS' ? 'GPS' : 'bưu cục'}) · {route.algorithm} · Chưa tối ưu: {route.naiveDistanceKm} km
+            {route.stops.length > 0 && (
+              <> · Tọa độ chính xác: {route.stops.filter((s) => s.locationAccuracy === 'EXACT').length}/{route.stops.length} điểm</>
+            )}
           </div>
           {route.stops.length === 0 ? (
             <div className="py-8 text-center text-slate-500">Không có điểm dừng nào cho tuyến này.</div>
@@ -242,6 +245,14 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
                     </div>
                     <div className="text-slate-700">{s.contactName} · {s.contactPhone}</div>
                     <div className="truncate text-slate-500">{s.address}, {s.district}</div>
+                    {s.locationAccuracy === 'APPROXIMATE' && (
+                      <div
+                        className="mt-0.5 text-[10px] font-semibold text-amber-600"
+                        title="Chưa xác định được tọa độ chính xác; nút Chỉ đường vẫn tìm theo địa chỉ"
+                      >
+                        Vị trí trên bản đồ là gần đúng
+                      </div>
+                    )}
                     <div className="mt-1 flex items-center justify-between">
                       {s.codAmount > 0 ? <span className="font-bold text-spx-orange">COD {vnd(s.codAmount)}</span> : <span />}
                       <a href={s.navigationUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-sky-600">

@@ -187,10 +187,23 @@ function twoOpt(origin: GeoPoint, points: GeoPoint[], initial: number[]): number
   return order;
 }
 
+/** Điểm đến của link chỉ đường: tọa độ, hoặc địa chỉ dạng chữ để Google Maps tự tìm đúng số nhà. */
+export type NavTarget = GeoPoint | string;
+
+/** "88 Võ Văn Ngân" + "Hoàn Kiếm - Hà Nội" -> "88 Võ Văn Ngân, Hoàn Kiếm, Hà Nội, Việt Nam"; thiếu địa chỉ -> null */
+export function navigationAddress(address: string | null | undefined, district: string | null | undefined): string | null {
+  const a = (address || '').trim();
+  if (!a) return null;
+  const d = (district || '').trim().replace(/\s+-\s+/g, ', ');
+  return [a, d, 'Việt Nam'].filter(Boolean).join(', ');
+}
+
+const fmtTarget = (p: NavTarget) => (typeof p === 'string' ? p : `${p.lat},${p.lng}`);
+
 /** Link chỉ đường Google Maps (tối đa 9 điểm dừng trung gian theo giới hạn của URL API). */
-export function googleMapsDirectionsUrl(origin: GeoPoint, stops: GeoPoint[]): string | null {
+export function googleMapsDirectionsUrl(origin: GeoPoint, stops: NavTarget[]): string | null {
   if (stops.length === 0) return null;
-  const fmt = (p: GeoPoint) => `${p.lat},${p.lng}`;
+  const fmt = fmtTarget;
   const limited = stops.slice(0, 10);
   const destination = limited[limited.length - 1];
   const waypoints = limited.slice(0, -1).map(fmt).join('|');
@@ -204,8 +217,9 @@ export function googleMapsDirectionsUrl(origin: GeoPoint, stops: GeoPoint[]): st
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function googleMapsPointUrl(p: GeoPoint): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
+export function googleMapsPointUrl(p: NavTarget): string {
+  const params = new URLSearchParams({ api: '1', destination: fmtTarget(p), travelmode: 'driving' });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
 /** Thời gian di chuyển ước tính trong nội thành: 25 km/h. */

@@ -24,6 +24,7 @@ import {
 import { MessagingService } from '../messaging/messaging.service';
 import { DeliveryLogEntity } from '../entities/delivery-log.entity';
 import { approximateCoordinates } from '../domain/geo';
+import { scheduleEnrichment } from '../common/geo-enrichment';
 import { computeEarning, DeliveryAction } from '../domain/shipper-earnings';
 import { applyShipperProfile, decodeHeaderName } from './shipper-profile-sync';
 
@@ -123,10 +124,13 @@ export class DispatchService implements OnModuleInit {
 
     const senderDistrict = String(event.senderDistrict || 'Quận 1');
     const receiverDistrict = String(event.receiverDistrict || 'Quận 1');
-    const senderPoint = isFiniteNumber(event.senderLat) && isFiniteNumber(event.senderLng)
+    const senderExact = isFiniteNumber(event.senderLat) && isFiniteNumber(event.senderLng);
+    const receiverExact = isFiniteNumber(event.receiverLat) && isFiniteNumber(event.receiverLng);
+    // Lưu ngay tọa độ xấp xỉ để không làm chậm luồng tạo đơn; tọa độ thật được bổ sung chạy nền bên dưới
+    const senderPoint = senderExact
       ? { lat: Number(event.senderLat), lng: Number(event.senderLng) }
       : approximateCoordinates(senderDistrict, String(event.senderAddress || ''));
-    const receiverPoint = isFiniteNumber(event.receiverLat) && isFiniteNumber(event.receiverLng)
+    const receiverPoint = receiverExact
       ? { lat: Number(event.receiverLat), lng: Number(event.receiverLng) }
       : approximateCoordinates(receiverDistrict, String(event.receiverAddress || ''));
 
@@ -135,6 +139,8 @@ export class DispatchService implements OnModuleInit {
       senderLng: senderPoint.lng,
       receiverLat: receiverPoint.lat,
       receiverLng: receiverPoint.lng,
+      senderGeoAccuracy: senderExact ? 'EXACT' : 'APPROXIMATE',
+      receiverGeoAccuracy: receiverExact ? 'EXACT' : 'APPROXIMATE',
       trackingCode,
       customerCode: String(event.customerCode || 'SHOP_01'),
       senderName: String(event.senderName || event.customerName || 'Shop'),
@@ -158,6 +164,8 @@ export class DispatchService implements OnModuleInit {
       routeType: event.routeType ? String(event.routeType) : null,
     });
     const saved = await this.orderRepo.save(entity);
+    // SOA: gọi Geocoding Service (tìm qua Consul) để lấy tọa độ thật – chạy nền, lỗi thì giữ tọa độ xấp xỉ
+    if (!senderExact || !receiverExact) scheduleEnrichment(this.orderRepo, trackingCode);
     if (this.afterOrderCreated && saved.orderStatus === WAYBILL_STATUS.CREATED) {
       await this.afterOrderCreated(saved);
     }

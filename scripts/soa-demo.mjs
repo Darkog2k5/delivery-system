@@ -82,8 +82,8 @@ try {
     const tagsTxt = (services[n] || []).join(', ');
     console.log(`  ${passing > 0 ? c.g('●') : c.r('●')} ${n.padEnd(18)} ${passing}/${health.length} healthy ${c.d(tagsTxt)}`);
   }
-  const expected = ['api-gateway', 'user-service', 'order-service', 'dispatch-service', 'tracking-service', 'eta-service', 'partner-service'];
-  check(expected.every((n) => names.includes(n)), `Đủ 7 dịch vụ trong registry (${expected.join(', ')})`);
+  const expected = ['api-gateway', 'user-service', 'order-service', 'dispatch-service', 'tracking-service', 'eta-service', 'partner-service', 'geocoding-service'];
+  check(expected.every((n) => names.includes(n)), `Đủ 8 dịch vụ trong registry (${expected.join(', ')})`);
   console.log(c.d(`  Giao diện Consul: ${CONSUL}/ui`));
 } catch (e) {
   check(false, `Không đọc được Consul tại ${CONSUL}: ${e.message}`);
