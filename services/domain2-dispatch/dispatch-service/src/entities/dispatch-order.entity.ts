@@ -126,7 +126,10 @@ export class DispatchOrderEntity {
   @Column({ name: 'remittance_code', type: 'varchar', length: 32, nullable: true })
   remittanceCode: string | null;
 
-  /** UC19: tọa độ lấy / giao (geocode mô phỏng theo quận + địa chỉ). */
+  /**
+   * UC19: tọa độ lấy / giao. Lúc nhận đơn lưu tọa độ xấp xỉ theo quận, sau đó Geocoding Service
+   * (Domain 6) bổ sung tọa độ thật chạy nền – xem *GeoAccuracy.
+   */
   @Column({ name: 'sender_lat', type: 'double', nullable: true })
   senderLat: number | null;
 
@@ -138,6 +141,13 @@ export class DispatchOrderEntity {
 
   @Column({ name: 'receiver_lng', type: 'double', nullable: true })
   receiverLng: number | null;
+
+  /** EXACT = tọa độ thật từ Geocoding Service; APPROXIMATE / null = xấp xỉ trong quận. */
+  @Column({ name: 'sender_geo_accuracy', type: 'varchar', length: 16, nullable: true })
+  senderGeoAccuracy: string | null;
+
+  @Column({ name: 'receiver_geo_accuracy', type: 'varchar', length: 16, nullable: true })
+  receiverGeoAccuracy: string | null;
 
   @Column({ name: 'delivered_at', type: 'datetime', nullable: true })
   deliveredAt: Date | null;

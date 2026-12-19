@@ -97,6 +97,16 @@ spring:
               args:
                 name: partner-service
                 fallbackUri: forward:/fallback/partner-service
+        # SOA – Geocoding Service (Domain 6): địa chỉ -> tọa độ, dùng chung cho các dịch vụ
+        - id: geocoding-service
+          uri: ${GEOCODING_SERVICE_URL:http://localhost:8087}
+          predicates:
+            - Path=/api/geo/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: geocoding-service
+                fallbackUri: forward:/fallback/geocoding-service
 
 resilience4j:
   circuitbreaker:

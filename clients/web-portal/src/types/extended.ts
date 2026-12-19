@@ -125,6 +125,8 @@ export interface RouteStop extends GeoPoint {
   cumulativeDistanceKm: number;
   etaMinutes: number;
   navigationUrl: string;
+  /** EXACT = tọa độ thật từ Geocoding Service; APPROXIMATE = vị trí gần đúng trong quận */
+  locationAccuracy?: 'EXACT' | 'APPROXIMATE';
 }
 
 export interface OptimizedRoute {

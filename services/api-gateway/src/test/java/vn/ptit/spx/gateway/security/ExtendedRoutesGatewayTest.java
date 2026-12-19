@@ -133,4 +133,13 @@ class ExtendedRoutesGatewayTest {
             assertEquals(200, call(HttpMethod.PATCH, "/api/notifications/my/read-all", role));
         }
     }
+
+    @Test
+    void geocodingService_requiresLogin_anyRole() {
+        assertEquals(401, call(HttpMethod.GET, "/api/geo/geocode", null));
+        for (String role : new String[]{"ROLE_CUSTOMER", "ROLE_SHIPPER", "ROLE_ADMIN"}) {
+            assertEquals(200, call(HttpMethod.GET, "/api/geo/geocode", role));
+            assertEquals(200, call(HttpMethod.POST, "/api/geo/geocode/batch", role));
+        }
+    }
 }

@@ -504,7 +504,9 @@ data class RouteStop(
     val legDistanceKm: Double,
     val cumulativeDistanceKm: Double,
     val etaMinutes: Int,
-    val navigationUrl: String?
+    val navigationUrl: String?,
+    /** EXACT = tọa độ thật từ Geocoding Service; APPROXIMATE = vị trí gần đúng trong quận. */
+    val locationAccuracy: String? = null
 )
 
 data class OptimizedRoute(

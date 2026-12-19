@@ -1,6 +1,6 @@
 /**
  * Bộ nhớ giả lập tối giản cho TypeORM Repository, chỉ dùng trong unit test (*.spec.ts).
- * Hỗ trợ các hàm mà DispatchService sử dụng: create, save, findOneBy, find, findBy, count, delete.
+ * Hỗ trợ các hàm mà DispatchService sử dụng: create, save, update, findOneBy, find, findBy, count, delete.
  */
 export class InMemoryRepository<T extends Record<string, any>> {
   readonly rows: T[] = [];
@@ -61,6 +61,18 @@ export class InMemoryRepository<T extends Record<string, any>> {
 
   async count(options?: { where?: Partial<T> }): Promise<number> {
     return (await this.find(options)).length;
+  }
+
+  /** Cập nhật một phần các bản ghi khớp điều kiện (giống Repository.update của TypeORM). */
+  async update(criteria: Partial<T>, changes: Partial<T>): Promise<{ affected: number }> {
+    let affected = 0;
+    this.rows.forEach((r, i) => {
+      if (matches(r, criteria)) {
+        this.rows[i] = { ...r, ...changes, updatedAt: new Date() };
+        affected++;
+      }
+    });
+    return { affected };
   }
 
   async delete(criteria: Partial<T>): Promise<{ affected: number }> {

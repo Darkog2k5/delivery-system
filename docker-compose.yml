@@ -270,6 +270,8 @@ services:
       UPLOAD_DIR: /app/uploads
       CONSUL_HTTP_ADDR: http://consul:8500
       SERVICE_ADDRESS: dispatch-service
+      # SOA: tọa độ thật lấy từ Geocoding Service – tìm qua Consul, URL dưới đây chỉ là dự phòng
+      GEOCODING_SERVICE_URL: http://geocoding-service:8087
     volumes:
       - dispatch_uploads:/app/uploads
     depends_on:
@@ -340,6 +342,7 @@ services:
       TRACKING_SERVICE_URL: lb://tracking-service
       ETA_SERVICE_URL: lb://eta-service
       PARTNER_SERVICE_URL: lb://partner-service
+      GEOCODING_SERVICE_URL: lb://geocoding-service
       # Chống dò mã vận đơn: số lần tra cứu công khai (chưa đăng nhập) / IP / phút; 0 = tắt
       PUBLIC_RATE_LIMIT_PER_MINUTE: ${PUBLIC_RATE_LIMIT_PER_MINUTE:-30}
     depends_on:
@@ -380,6 +383,31 @@ services:
     networks:
       - fdeli-network
     mem_limit: 384m
+
+  # ==========================================================================
+  # DOMAIN 6: GEOCODING SERVICE (:8087) – ĐỊA CHỈ -> TỌA ĐỘ (SPRING BOOT)
+  # Bọc OpenStreetMap Nominatim: cache + giới hạn 1 yêu cầu/giây + circuit breaker + dự phòng theo quận.
+  # GEOCODING_PROVIDER=offline để chạy không cần Internet (chỉ tọa độ xấp xỉ).
+  # ==========================================================================
+  geocoding-service:
+    build:
+      context: ./services/domain6-geocoding/geocoding-service
+      dockerfile: Dockerfile
+    container_name: fdeli-geocoding-service
+    ports:
+      - "8087:8087"
+    environment:
+      SERVER_PORT: 8087
+      CONSUL_ENABLED: "true"
+      CONSUL_HOST: consul
+      GEOCODING_PROVIDER: ${GEOCODING_PROVIDER:-nominatim}
+    depends_on:
+      consul:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      - fdeli-network
+    mem_limit: 320m
 
   # ==========================================================================
   # CLIENT 1: WEB PORTAL (:3000) - ĐỖ CAO CƯỜNG (REACT + VITE + NGINX)

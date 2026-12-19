@@ -17,6 +17,7 @@ node scripts/soa-demo.mjs --chaos     # thêm Circuit Breaker (tạm dừng eta-
 | http://localhost:8083/swagger | OpenAPI – Dispatch Service (NestJS) |
 | http://localhost:8084/swagger | OpenAPI – Tracking Service (.NET) |
 | http://localhost:8085/docs | OpenAPI – ETA Service (FastAPI) |
+| http://localhost:8087/swagger-ui.html | OpenAPI – Geocoding Service (Java) |
 | http://localhost:8080/actuator/health | Trạng thái Gateway + Circuit Breaker |
 
 ---
@@ -138,7 +139,7 @@ Một instance không healthy sẽ bị loại khỏi danh sách định tuyến
 
 | Dịch vụ | Cách đăng ký | Tệp |
 | :--- | :--- | :--- |
-| Gateway, User, Order, Partner (Java) | `spring-cloud-starter-consul-discovery` | `application.yml` → `spring.cloud.consul` |
+| Gateway, User, Order, Partner, Geocoding (Java) | `spring-cloud-starter-consul-discovery` | `application.yml` → `spring.cloud.consul` |
 | Dispatch (NestJS) | Consul HTTP API `PUT /v1/agent/service/register` | [consul-registration.ts](../services/domain2-dispatch/dispatch-service/src/common/consul-registration.ts) |
 | Tracking (.NET) | `IHostedService` gọi Consul HTTP API | [ConsulRegistrationService.cs](../services/domain3-tracking/tracking-service/Services/ConsulRegistrationService.cs) |
 | ETA (Python) | Luồng nền gọi Consul HTTP API trong `lifespan` | [consul_registration.py](../services/domain4-ai-eta/eta-service/app/consul_registration.py) |
@@ -151,7 +152,7 @@ Khi chạy `scripts/start-local.ps1` (không Docker), `CONSUL_ENABLED` mặc đ�
 
 | Dịch vụ | Công cụ | Đường dẫn |
 | :--- | :--- | :--- |
-| User, Order | springdoc-openapi 2.5 | `/swagger-ui.html`, `/v3/api-docs` |
+| User, Order, Geocoding | springdoc-openapi 2.5 | `/swagger-ui.html`, `/v3/api-docs` |
 | Dispatch | `@nestjs/swagger` | `/swagger` |
 | Tracking | Swashbuckle | `/swagger` |
 | ETA | FastAPI (tích hợp sẵn) | `/docs`, `/openapi.json` |
@@ -179,12 +180,48 @@ Trình diễn: `node scripts/soa-demo.mjs --chaos` hoặc thủ công `docker st
 
 ---
 
-## 7. Kiểm thử
+## 7. Dịch vụ Định vị địa chỉ – Geocoding Service (`:8087`)
+
+Đổi địa chỉ chữ ("97 Man Thiện, TP. Thủ Đức") thành tọa độ thật để lộ trình shipper và bản đồ dùng vị trí thực,
+thay cho tọa độ gần đúng (tâm quận + độ lệch băm từ chuỗi địa chỉ). Dịch vụ bọc OpenStreetMap Nominatim sau một
+hợp đồng REST riêng, nên có thể đổi nhà cung cấp (Google, Mapbox…) mà không sửa các dịch vụ gọi nó.
+
+| API (qua Gateway, cần đăng nhập) | Mô tả |
+| :--- | :--- |
+| `GET /api/geo/geocode?address=&district=` | Một địa chỉ → `{lat, lng, accuracy: EXACT \| APPROXIMATE, fallbackReason, cached}` |
+| `POST /api/geo/geocode/batch` | Tối đa 50 địa chỉ một lần |
+| `GET /api/geo/districts` | 30 quận/huyện hỗ trợ kèm tọa độ tâm |
+| `GET /api/geo/status` | Bộ đếm cache/provider và trạng thái Circuit Breaker |
+
+| Cơ chế | Cách làm | Tệp |
+| :--- | :--- | :--- |
+| Bọc nhà cung cấp | Interface `GeocodingProvider`, bản cài đặt Nominatim (User-Agent riêng, `countrycodes=vn`) | [NominatimProvider.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/provider/NominatimProvider.java) |
+| Giới hạn tần suất | Tối đa 1 yêu cầu/giây tới Nominatim (đúng chính sách sử dụng) | như trên |
+| Cache | LRU 5.000 địa chỉ; kết quả "không tìm thấy" cũng được cache để không hỏi lại | [GeocodingService.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/service/GeocodingService.java) |
+| Kiểm tra hợp lý | Kết quả cách tâm quận > 25 km bị loại (`OUT_OF_AREA`) | như trên |
+| Circuit Breaker | `map-provider`: ≥ 50% lỗi trong 10 lời gọi → mở 30 giây, trả ngay tọa độ gần đúng | như trên |
+| Dự phòng | Mọi lỗi (mất mạng, sai địa chỉ, mạch mở) → tọa độ gần đúng theo quận, `accuracy: APPROXIMATE` | [GeoMath.java](../services/domain6-geocoding/geocoding-service/src/main/java/vn/ptit/spx/geocoding/domain/GeoMath.java) |
+
+**Bên gọi – Dispatch Service (NestJS)** tìm geocoding-service qua Consul (`/v1/health/service/geocoding-service?passing=true`),
+không cấu hình cứng địa chỉ ([geocoding-client.ts](../services/domain2-dispatch/dispatch-service/src/common/geocoding-client.ts)).
+Khi nhận sự kiện tạo đơn, Dispatch lưu ngay tọa độ gần đúng (tạo đơn không phải chờ) rồi **làm giàu bất đồng bộ**
+([geo-enrichment.ts](../services/domain2-dispatch/dispatch-service/src/common/geo-enrichment.ts)): chỉ ghi đè khi kết quả là `EXACT`.
+Lộ trình shipper trả `locationAccuracy` cho từng điểm; giao diện ghi chú "Vị trí trên bản đồ là gần đúng" khi chưa có tọa độ thật.
+Nút **Chỉ đường Google Maps** luôn tìm theo **địa chỉ chữ** nên vẫn dẫn đúng nhà kể cả khi tọa độ là gần đúng.
+
+Chạy không có Internet: đặt `GEOCODING_PROVIDER=offline` trong `.env`. `scripts/start-local.ps1` không chạy Consul/Geocoding nên
+chế độ chạy local luôn dùng tọa độ gần đúng.
+
+---
+
+## 8. Kiểm thử
 
 | Bộ kiểm thử | Nội dung |
 | :--- | :--- |
 | `CreateShipmentSagaTest` (6) | Thành công; lỗi ở bước tem → bù trừ hủy đơn; demoFailAtStep bật/tắt; cước vượt mức; tài khoản không phải Shop; sai mật khẩu |
 | `PartnerEndpointTest` (5) | WSDL đủ 4 operation; kết hợp Order+ETA; ETA sập; XSD chặn dữ liệu sai; SOAP Fault có `PartnerError` |
 | `EtaCircuitBreakerTest` | Mạch mở sau 4 lỗi, lời gọi tiếp theo trả dự phòng < 500 ms |
+| `GeocodingServiceTest` (6), `NominatimProviderTest` (1) | EXACT, cache, không tìm thấy, ngoài khu vực, provider sập, mạch mở; định dạng yêu cầu Nominatim |
+| `geocoding.spec.ts` (Dispatch) | Khám phá qua Consul, lỗi → null, làm giàu tọa độ, link chỉ đường theo địa chỉ |
 | `scripts/soa-demo.mjs` | Kiểm tra trên hệ thống đang chạy: Consul, WSDL, SOAP, Saga, Circuit Breaker |
 | `scripts/e2e-test.mjs` | 14 kịch bản nghiệp vụ REST qua Gateway |

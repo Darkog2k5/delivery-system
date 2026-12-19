@@ -1,0 +1,42 @@
+server:
+  port: ${SERVER_PORT:8087}
+
+spring:
+  application:
+    name: geocoding-service
+  # SOA – Service Registry: tự đăng ký vào Consul (bật trong docker compose)
+  cloud:
+    consul:
+      enabled: ${CONSUL_ENABLED:false}
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        prefer-ip-address: true
+        health-check-path: /actuator/health
+        health-check-interval: 10s
+
+geocoding:
+  # nominatim = tra tọa độ thật qua OpenStreetMap; offline = chỉ dùng tọa độ xấp xỉ theo quận (không cần mạng)
+  provider: ${GEOCODING_PROVIDER:nominatim}
+  nominatim:
+    base-url: ${NOMINATIM_BASE_URL:https://nominatim.openstreetmap.org}
+    # Chính sách Nominatim: User-Agent phải nêu rõ ứng dụng; tối đa 1 yêu cầu/giây
+    user-agent: ${NOMINATIM_USER_AGENT:FDeli-Delivery-Demo/1.0 (student project)}
+    min-interval-ms: ${NOMINATIM_MIN_INTERVAL_MS:1100}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 6000
+  # Kết quả cách tâm quận quá xa coi như tìm nhầm -> dùng tọa độ xấp xỉ
+  max-distance-from-district-km: 25
+  cache-max-entries: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html

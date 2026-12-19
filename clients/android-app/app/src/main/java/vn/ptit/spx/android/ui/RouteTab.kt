@@ -125,6 +125,14 @@ fun RouteTab(api: SpxApiService, refreshKey: Int) {
                             Text(stop.trackingCode, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             Text("${stop.contactName ?: ""} · ${stop.contactPhone ?: ""}", fontSize = 12.sp)
                             Text("${stop.address ?: ""}, ${stop.district ?: ""}", fontSize = 12.sp, color = Color(0xFF475569))
+                            if (stop.locationAccuracy == "APPROXIMATE") {
+                                Text(
+                                    "Vị trí trên bản đồ là gần đúng (Chỉ đường vẫn tìm theo địa chỉ)",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFFB45309),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                             Text(
                                 "+${WaybillUiHelper.formatKm(stop.legDistanceKm)} · ~${stop.etaMinutes} phút" +
                                     if (stop.codAmount > 0) " · COD ${WaybillUiHelper.formatVnd(stop.codAmount)}" else "",

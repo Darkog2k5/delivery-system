@@ -17,6 +17,7 @@ Hệ thống tuân thủ nguyên lý **Modular Microservices**, **Database-per-S
 | **Tracking Service** | Miền 3: Hành trình CQRS & Thông báo (`Phạm Tuấn Kiệt`) | C# · .NET 9 ASP.NET Core Web API | MongoDB 7.0 (`tracking_db`) | `:8084` |
 | **ETA AI Service** | Miền 4: Dự báo khoảng ngày giao toàn quốc (`Nhóm phát triển`) | Python · FastAPI · Scikit-Learn Quantile GBM | Joblib Model Artifacts (`q10/q50/q90`) | `:8085` |
 | **Partner Service** | Miền 5: Tích hợp đối tác SOAP/WSDL & điều phối Saga có bù trừ | Java 17 · Spring-WS (contract-first XSD → WSDL) | Stateless | `:8086` |
+| **Geocoding Service** | Miền 6: Định vị địa chỉ → tọa độ thật (bọc OpenStreetMap Nominatim) | Java 17 · Spring Boot 3.2 · Resilience4j | Cache LRU trong bộ nhớ | `:8087` |
 | **Service Registry** | Đăng ký & khám phá dịch vụ, health check | HashiCorp Consul 1.19 | Catalog trong bộ nhớ (dev) | `:8500` |
 | **Message Broker** | Hàng đợi sự kiện bất đồng bộ | RabbitMQ 3.13 Management | Persistent Queues | `:5672` / `:15672` |
 | **Web Portal** | Client 1: Đầy đủ 4 phân hệ trên trình duyệt (`Đỗ Cao Cường`) | React 18 · TypeScript · Tailwind · Vite | Browser `localStorage` | `:3000` |
