@@ -3,7 +3,9 @@ package vn.ptit.spx.gateway.security;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.loadbalancer.reactive.ReactorLoadBalancerExchangeFilterFunction;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -16,6 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Hỏi User Service endpoint nội bộ GET /api/users/internal/{code}/access, cache kết quả vài giây
  * để không gọi chéo ở mọi request.
+ *
+ * <p>Khi chạy với Consul, USER_SERVICE_URL là {@code lb://user-service}: WebClient thường không hiểu
+ * scheme {@code lb}, nên gắn bộ lọc cân bằng tải của Spring Cloud để tìm instance trong Service Registry.
  */
 @Component
 public class CachedUserAccessChecker implements UserAccessChecker {
@@ -30,10 +35,22 @@ public class CachedUserAccessChecker implements UserAccessChecker {
 
     public CachedUserAccessChecker(
             WebClient.Builder builder,
+            ObjectProvider<ReactorLoadBalancerExchangeFilterFunction> loadBalancer,
             @Value("${USER_SERVICE_URL:http://localhost:8081}") String userServiceUrl,
             @Value("${gateway.access-check.ttl-seconds:15}") long ttlSeconds
     ) {
-        this.webClient = builder.baseUrl(userServiceUrl).build();
+        WebClient.Builder client = builder.clone();
+        String baseUrl = userServiceUrl;
+        if (userServiceUrl.startsWith("lb://")) {
+            ReactorLoadBalancerExchangeFilterFunction lb = loadBalancer.getIfAvailable();
+            if (lb == null) {
+                throw new IllegalStateException("USER_SERVICE_URL=" + userServiceUrl
+                        + " cần Spring Cloud LoadBalancer (bật Consul discovery)");
+            }
+            client = client.filter(lb);
+            baseUrl = "http://" + userServiceUrl.substring("lb://".length());
+        }
+        this.webClient = client.baseUrl(baseUrl).build();
         this.ttlMillis = ttlSeconds * 1000;
     }
 
