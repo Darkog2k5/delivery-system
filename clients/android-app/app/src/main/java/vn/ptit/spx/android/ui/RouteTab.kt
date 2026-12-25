@@ -88,30 +88,39 @@ fun RouteTab(api: SpxApiService, refreshKey: Int) {
             return@Column
         }
 
-        RouteMap(r, Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(14.dp)))
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            MiniStat("Quãng đường", WaybillUiHelper.formatKm(r.totalDistanceKm), Modifier.weight(1f))
-            MiniStat("Dự kiến", WaybillUiHelper.formatDuration(r.estimatedDurationMinutes), Modifier.weight(1f))
-            MiniStat("Tiết kiệm", WaybillUiHelper.formatPercent(r.savedPercent), Modifier.weight(1f))
-        }
-        Text(
-            "Xuất phát: ${r.origin.label ?: r.origin.source} · ${r.algorithm ?: ""}",
-            fontSize = 11.sp,
-            color = Color(0xFF64748B),
-            modifier = Modifier.padding(vertical = 4.dp)
-        )
-        Button(
-            onClick = { openUrl(context, r.googleMapsUrl) },
-            colors = ButtonDefaults.buttonColors(containerColor = SpxOrange),
-            modifier = Modifier.fillMaxWidth()
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 20.dp)
         ) {
-            Icon(Icons.Default.Navigation, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Mở toàn tuyến trên Google Maps")
-        }
-        Spacer(Modifier.height(6.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                RouteMap(r, Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(14.dp)))
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    MiniStat("Quãng đường", WaybillUiHelper.formatKm(r.totalDistanceKm), Modifier.weight(1f))
+                    MiniStat("Dự kiến", WaybillUiHelper.formatDuration(r.estimatedDurationMinutes), Modifier.weight(1f))
+                    MiniStat("Tiết kiệm", WaybillUiHelper.formatPercent(r.savedPercent), Modifier.weight(1f))
+                }
+            }
+            item {
+                Text(
+                    "Xuất phát: ${r.origin.label ?: r.origin.source} · ${r.algorithm ?: ""}",
+                    fontSize = 11.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+            item {
+                Button(
+                    onClick = { openUrl(context, r.googleMapsUrl) },
+                    colors = ButtonDefaults.buttonColors(containerColor = SpxOrange),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Navigation, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Mở toàn tuyến trên Google Maps")
+                }
+            }
             items(r.stops) { stop ->
                 Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

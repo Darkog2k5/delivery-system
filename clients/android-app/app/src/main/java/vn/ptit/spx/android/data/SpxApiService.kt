@@ -99,6 +99,24 @@ interface SpxApiService {
         @Body body: AssignShipperBody
     ): Response<StandardApiResponse<DispatchOrder>>
 
+    @GET("api/dispatch/assign/auto/settings")
+    suspend fun getAutoAssignSettings(): Response<StandardApiResponse<AutoAssignSettings>>
+
+    @PATCH("api/dispatch/assign/auto/settings")
+    suspend fun updateAutoAssignSettings(
+        @Body body: UpdateAutoAssignSettingsBody
+    ): Response<StandardApiResponse<AutoAssignSettings>>
+
+    @POST("api/dispatch/assign/auto/preview")
+    suspend fun previewAutoAssign(
+        @Body body: AutoAssignRequestBody = AutoAssignRequestBody()
+    ): Response<StandardApiResponse<AutoAssignResult>>
+
+    @POST("api/dispatch/assign/auto")
+    suspend fun runAutoAssign(
+        @Body body: AutoAssignRequestBody = AutoAssignRequestBody()
+    ): Response<StandardApiResponse<AutoAssignResult>>
+
     @GET("api/dispatch/shipper/profile")
     suspend fun getShipperProfile(
         @Query("shipperCode") shipperCode: String? = null
