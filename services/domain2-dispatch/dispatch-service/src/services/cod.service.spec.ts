@@ -35,6 +35,9 @@ describe('UC22 – CodService', () => {
     expect(r).toMatchObject({ amount: 450000, orderCount: 2, status: 'SUBMITTED' });
     expect(r.remittanceCode).toMatch(/^COD\d{8}-\d{3}$/);
     expect((await orderRepo.findOneBy({ trackingCode: 'SPX1' }))!.remittanceCode).toBe(r.remittanceCode);
+    const overview = await service.getShipperCodOverview('SHIPPER_01');
+    expect(Array.isArray(overview.activeRemittance?.trackingCodes)).toBe(true);
+    expect([...(overview.activeRemittance?.trackingCodes || [])].sort()).toEqual(['SPX1', 'SPX2']);
     await expect(service.submitRemittance('SHIPPER_01', {})).rejects.toMatchObject({
       response: { errorCode: 'ERR_REMITTANCE_PENDING' },
     });

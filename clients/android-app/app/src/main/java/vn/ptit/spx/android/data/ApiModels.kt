@@ -533,3 +533,44 @@ data class ProofUploadResult(
     val proofImageUrl: String,
     val sizeBytes: Long
 )
+
+// ---------------- UC26+: Điều phối tự động ----------------
+data class AutoAssignSettings(
+    val enabled: Boolean,
+    val maxActiveOrders: Int,
+    val updatedBy: String? = null,
+    val updatedAt: String? = null,
+    val assignedNow: Int? = null
+)
+
+data class UpdateAutoAssignSettingsBody(
+    val enabled: Boolean? = null,
+    val maxActiveOrders: Int? = null
+)
+
+data class AutoAssignRequestBody(
+    val hubCode: String? = null,
+    val trackingCodes: List<String>? = null
+)
+
+data class PlannedAssignmentItem(
+    val trackingCode: String,
+    val hubCode: String,
+    val shipperCode: String?,
+    val shipperName: String?,
+    val loadBefore: Int?,
+    val distanceKm: Double?,
+    val distanceFrom: String?,
+    val reason: String,
+    val assigned: Boolean? = null,
+    val error: String? = null
+)
+
+data class AutoAssignResult(
+    val totalOrders: Int,
+    val assignable: Int,
+    val unassignable: Int,
+    val maxActiveOrders: Int,
+    val assigned: Int? = null,
+    val items: List<PlannedAssignmentItem> = emptyList()
+)

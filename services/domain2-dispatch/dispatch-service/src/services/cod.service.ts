@@ -51,6 +51,7 @@ export class CodService {
       where: { shipperCode },
       order: { submittedAt: 'DESC' },
     })).slice(0, 20);
+    const active = remittances.find((r) => r.status === REMITTANCE_STATUS.SUBMITTED);
     return {
       shipperCode,
       codHolding: Number(shipper.codHolding || 0),
@@ -61,7 +62,7 @@ export class CodService {
         codAmount: Number(o.codAmount || 0),
         deliveredAt: o.deliveredAt || o.updatedAt,
       })),
-      activeRemittance: remittances.find((r) => r.status === REMITTANCE_STATUS.SUBMITTED) || null,
+      activeRemittance: active ? this.toView(active) : null,
       history: remittances.map((r) => this.toView(r)),
     };
   }

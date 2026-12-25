@@ -70,6 +70,10 @@ fun AdminDashboardScreen(
     var loading by remember { mutableStateOf(false) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var autoSettings by remember { mutableStateOf<AutoAssignSettings?>(null) }
+    var autoPreview by remember { mutableStateOf<AutoAssignResult?>(null) }
+    var autoBusy by remember { mutableStateOf(false) }
+    var confirmEnableAuto by remember { mutableStateOf(false) }
 
     fun loadAll() {
         scope.launch {
@@ -94,6 +98,12 @@ fun AdminDashboardScreen(
             try {
                 val mRes = api.getEtaMetrics()
                 if (mRes.isSuccessful) etaMetrics = mRes.body()?.data
+            } catch (_: Exception) {
+            }
+
+            try {
+                val sRes = api.getAutoAssignSettings()
+                if (sRes.isSuccessful) autoSettings = sRes.body()?.data
             } catch (_: Exception) {
             }
         }
@@ -253,6 +263,155 @@ fun AdminDashboardScreen(
                 }
             }
 
+            // UC26+: Auto-Assign Panel (đối xứng với Web AutoAssignPanel)
+            item {
+                val pendingCount = dash.summary.byStatus["CREATED"] ?: 0
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF5F3FF)),
+                    border = BorderStroke(1.dp, Color(0xFFDDD6FE)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Điều phối tự động", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF0F172A))
+                        Text(
+                            "Gợi ý tài xế ONLINE cùng bưu cục, giữ ít đơn nhất, gần điểm lấy nhất (tối đa ${autoSettings?.maxActiveOrders ?: 20} đơn/tài xế).",
+                            fontSize = 11.sp,
+                            color = Color(0xFF475569)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = {
+                                    val s = autoSettings ?: return@Button
+                                    if (!s.enabled) {
+                                        confirmEnableAuto = true
+                                    } else {
+                                        scope.launch {
+                                            autoBusy = true
+                                            errorMsg = null
+                                            try {
+                                                val res = api.updateAutoAssignSettings(UpdateAutoAssignSettingsBody(enabled = false))
+                                                if (res.isSuccessful) {
+                                                    autoSettings = res.body()?.data
+                                                    autoPreview = null
+                                                    toastMsg = "Đã TẮT tự động gán đơn mới."
+                                                } else {
+                                                    errorMsg = res.body()?.message ?: "Không cập nhật được cấu hình"
+                                                }
+                                            } catch (e: Exception) {
+                                                errorMsg = "Lỗi kết nối: ${e.localizedMessage}"
+                                            } finally {
+                                                autoBusy = false
+                                            }
+                                        }
+                                    }
+                                },
+                                enabled = autoSettings != null && !autoBusy,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (autoSettings?.enabled == true) Color(0xFF059669) else Color(0xFF475569)
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    if (autoSettings?.enabled == true) "Tự động: BẬT" else "Tự động: TẮT",
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        autoBusy = true
+                                        errorMsg = null
+                                        toastMsg = null
+                                        try {
+                                            val res = api.previewAutoAssign()
+                                            if (res.isSuccessful) {
+                                                autoPreview = res.body()?.data
+                                            } else {
+                                                errorMsg = res.body()?.message ?: "Không tải được gợi ý gán"
+                                            }
+                                        } catch (e: Exception) {
+                                            errorMsg = "Lỗi kết nối: ${e.localizedMessage}"
+                                        } finally {
+                                            autoBusy = false
+                                        }
+                                    }
+                                },
+                                enabled = !autoBusy && pendingCount > 0,
+                                colors = ButtonDefaults.buttonColors(containerColor = FDeliOrange),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Gợi ý gán ($pendingCount)", fontSize = 11.sp)
+                            }
+                        }
+
+                        autoPreview?.let { prev ->
+                            HorizontalDivider(color = Color(0xFFDDD6FE))
+                            Text(
+                                "${prev.totalOrders} đơn chờ · ${prev.assignable} gán được" +
+                                    if (prev.unassignable > 0) " · ${prev.unassignable} chưa có tài xế" else "",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1E293B)
+                            )
+                            prev.items.forEach { item ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(Color.White, RoundedCornerShape(8.dp))
+                                        .padding(8.dp)
+                                ) {
+                                    Text(
+                                        "${item.trackingCode} (${item.hubCode}) → ${item.shipperCode?.let { "$it · ${item.shipperName}" } ?: "Không gán được"}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (item.shipperCode != null) Color(0xFF0F172A) else Color(0xFFBE123C)
+                                    )
+                                    Text(item.reason, fontSize = 10.sp, color = Color(0xFF64748B))
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedButton(
+                                    onClick = { autoPreview = null },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Bỏ qua", fontSize = 12.sp)
+                                }
+                                Button(
+                                    onClick = {
+                                        val codes = prev.items.filter { !it.shipperCode.isNullOrBlank() }.map { it.trackingCode }
+                                        scope.launch {
+                                            autoBusy = true
+                                            errorMsg = null
+                                            try {
+                                                val res = api.runAutoAssign(AutoAssignRequestBody(trackingCodes = codes))
+                                                if (res.isSuccessful) {
+                                                    val body = res.body()?.data
+                                                    autoPreview = null
+                                                    toastMsg = "Đã tự động gán ${body?.assigned ?: 0}/${codes.size} đơn."
+                                                    loadAll()
+                                                } else {
+                                                    errorMsg = res.body()?.message ?: "Tự động gán thất bại"
+                                                }
+                                            } catch (e: Exception) {
+                                                errorMsg = "Lỗi kết nối: ${e.localizedMessage}"
+                                            } finally {
+                                                autoBusy = false
+                                            }
+                                        }
+                                    },
+                                    enabled = !autoBusy && prev.assignable > 0,
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Xác nhận gán ${prev.assignable} đơn", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // Status Filter & Search
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -384,6 +543,54 @@ fun AdminDashboardScreen(
                 }
             }
         }
+    }
+
+    if (confirmEnableAuto) {
+        AlertDialog(
+            onDismissRequest = { confirmEnableAuto = false },
+            title = { Text("Bật tự động gán đơn mới?") },
+            text = {
+                Text(
+                    "Mọi đơn mới sẽ được gán ngay cho tài xế ONLINE cùng bưu cục (ít đơn nhất, gần nhất), " +
+                        "và các đơn đang chờ cũng sẽ được gán luôn. Tiếp tục?",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmEnableAuto = false
+                        scope.launch {
+                            autoBusy = true
+                            errorMsg = null
+                            try {
+                                val res = api.updateAutoAssignSettings(UpdateAutoAssignSettingsBody(enabled = true))
+                                if (res.isSuccessful) {
+                                    val next = res.body()?.data
+                                    autoSettings = next
+                                    autoPreview = null
+                                    val now = next?.assignedNow ?: 0
+                                    toastMsg = "Đã BẬT tự động gán đơn mới" + if (now > 0) ", vừa gán $now đơn đang chờ." else "."
+                                    loadAll()
+                                } else {
+                                    errorMsg = res.body()?.message ?: "Không bật được tự động gán"
+                                }
+                            } catch (e: Exception) {
+                                errorMsg = "Lỗi kết nối: ${e.localizedMessage}"
+                            } finally {
+                                autoBusy = false
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669))
+                ) {
+                    Text("Bật tự động")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmEnableAuto = false }) { Text("Hủy") }
+            }
+        )
     }
 }
 
