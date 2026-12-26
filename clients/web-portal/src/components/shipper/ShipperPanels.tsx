@@ -141,7 +141,7 @@ export function GpsSharer({ enabled, onMessage }: { enabled: boolean; onMessage:
         type="button"
         disabled={!enabled}
         onClick={sharing ? stop : start}
-        className={`shrink-0 rounded-full px-2.5 py-0.5 font-bold ${sharing ? 'bg-emerald-500 text-white' : 'bg-white/20 text-white'} disabled:opacity-40`}
+        className={`shrink-0 rounded-full px-2.5 py-0.5 font-bold ${sharing ? 'bg-emerald-700 text-white' : 'bg-white/20 text-white'} disabled:opacity-40`}
       >
         {sharing ? 'Đang chia sẻ' : 'Chia sẻ GPS'}
       </button>
@@ -220,7 +220,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
             </div>
             <div className="rounded-xl bg-white p-2 shadow-sm">
               <div className="text-[10px] text-slate-500">Tiết kiệm</div>
-              <div className="font-black text-emerald-600">{route.savedPercent}%</div>
+              <div className="font-black text-emerald-700">{route.savedPercent}%</div>
             </div>
           </div>
           <div className="text-[10px] text-slate-500">
@@ -248,7 +248,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
                     <div className="truncate text-slate-500">{s.address}, {s.district}</div>
                     {s.locationAccuracy === 'APPROXIMATE' && (
                       <div
-                        className="mt-0.5 text-[10px] font-semibold text-amber-600"
+                        className="mt-0.5 text-[10px] font-semibold text-amber-700"
                         title="Chưa xác định được tọa độ chính xác; nút Chỉ đường vẫn tìm theo địa chỉ"
                       >
                         Vị trí trên bản đồ là gần đúng
@@ -256,7 +256,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
                     )}
                     <div className="mt-1 flex items-center justify-between">
                       {s.codAmount > 0 ? <span className="font-bold text-spx-dark">COD {vnd(s.codAmount)}</span> : <span />}
-                      <a href={s.navigationUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-sky-600">
+                      <a href={s.navigationUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-sky-700">
                         Chỉ đường <ExternalLink className="h-3 w-3" />
                       </a>
                     </div>
@@ -419,7 +419,7 @@ export function ShipperStatsPanel({ shipperCode }: { shipperCode?: string }) {
         </div>
         <div className="rounded-xl bg-white p-3 shadow-sm">
           <div className="text-[10px] text-slate-500">Tỷ lệ giao thành công</div>
-          <div className="text-base font-black text-emerald-600">{stats.totals.successRate}%</div>
+          <div className="text-base font-black text-emerald-700">{stats.totals.successRate}%</div>
           <div className="text-[10px] text-slate-500">{stats.totals.delivered} giao · {stats.totals.failed} thất bại</div>
         </div>
       </div>
@@ -502,7 +502,7 @@ export function DeliverWithProofModal({ order, onClose, onDone }: { order: Dispa
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 font-semibold text-rose-700">{error}</div>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold">Hủy</button>
-          <button type="button" disabled={busy} onClick={submit} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-4 py-1.5 font-bold text-white disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={submit} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-4 py-1.5 font-bold text-white disabled:opacity-50">
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Tải ảnh &amp; xác nhận
           </button>
         </div>

@@ -22,7 +22,7 @@ export function RatingDetail({ summary }: { summary: ShipperRatingSummary }) {
     <div className="space-y-3 text-xs">
       <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-3">
         <div className="text-center">
-          <div className="flex items-center gap-1 text-3xl font-black text-amber-500">
+          <div className="flex items-center gap-1 text-3xl font-black text-amber-700">
             {summary.averageStars.toFixed(2)} <Star className="h-6 w-6 fill-amber-400" />
           </div>
           <div className="text-slate-500">{summary.ratingCount} lượt đánh giá</div>
@@ -66,7 +66,7 @@ export function RatingDetail({ summary }: { summary: ShipperRatingSummary }) {
           {paged.pageItems.map((r, i) => (
             <div key={`${r.ratedAt}-${i}`} className="p-3">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-0.5 font-bold text-amber-500">
+                <span className="flex items-center gap-0.5 font-bold text-amber-700">
                   {Array.from({ length: 5 }, (_, k) => (
                     <Star key={k} className={`h-3.5 w-3.5 ${k < r.stars ? 'fill-amber-400' : 'text-slate-300'}`} />
                   ))}

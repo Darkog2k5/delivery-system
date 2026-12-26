@@ -115,7 +115,7 @@ export function RatingsSection() {
           <div key={s.shipperCode} className="rounded-xl border border-slate-200 p-3 text-xs">
             <div className="flex items-center justify-between">
               <b className="font-mono">{s.shipperCode}</b>
-              <span className="flex items-center gap-1 text-base font-black text-amber-500">{s.averageStars.toFixed(2)} <Star className="h-4 w-4 fill-amber-400" /> <span className="text-xs font-normal text-slate-500">({s.ratingCount})</span></span>
+              <span className="flex items-center gap-1 text-base font-black text-amber-700">{s.averageStars.toFixed(2)} <Star className="h-4 w-4 fill-amber-400" /> <span className="text-xs font-normal text-slate-500">({s.ratingCount})</span></span>
               <button type="button" className={btnGhost} onClick={() => setOpenCode(s.shipperCode)}>Xem tất cả</button>
             </div>
             <div className="mt-2 space-y-0.5">

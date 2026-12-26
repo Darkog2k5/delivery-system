@@ -79,7 +79,7 @@ export function HubsSection() {
                   <td>{h.hubName}</td>
                   <td>{h.address}, {h.district}</td>
                   <td className="font-mono text-[11px]">{Number(h.lat).toFixed(4)}, {Number(h.lng).toFixed(4)}</td>
-                  <td>{h.shipperCount} <span className="text-emerald-600">({h.onlineShippers} online)</span></td>
+                  <td>{h.shipperCount} <span className="text-emerald-700">({h.onlineShippers} online)</span></td>
                   <td>{h.activeOrders > 0 ? <Badge tone="amber">{h.activeOrders}</Badge> : 0}</td>
                   <td className="text-right">
                     <div className="inline-flex gap-1">

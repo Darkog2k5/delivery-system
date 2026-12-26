@@ -61,7 +61,7 @@ export function FeeReportSection() {
           )}
         </Card>
         <Card title="Lịch sử phiên bản bảng giá">
-          <div className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
+          <div tabIndex={0} role="region" aria-label="Lịch sử bảng giá" className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
             {history.data?.map((h) => (
               <div key={h.version} className="rounded-xl border border-slate-200 p-2.5">
                 <div className="flex justify-between"><b>v{h.version}</b><span className="text-slate-500">{fmtTime(h.createdAt)} · {h.createdBy}</span></div>

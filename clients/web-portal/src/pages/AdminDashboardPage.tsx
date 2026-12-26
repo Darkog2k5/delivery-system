@@ -276,7 +276,7 @@ export function AdminDashboardPage() {
                 <Building2 className="h-4 w-4 text-spx-dark" />
                 Mạng lưới Bưu cục / Hub Khai thác Toàn quốc ({dashboard.hubs.length})
               </h2>
-              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs max-h-56 overflow-y-auto">
+              <div tabIndex={0} role="region" aria-label="Danh sách bưu cục" className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs max-h-56 overflow-y-auto">
                 {dashboard.hubs.map((h) => (
                   <div key={h.hubCode} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
                     <div className="font-bold text-slate-900">
@@ -294,7 +294,7 @@ export function AdminDashboardPage() {
                 Đội ngũ Tài xế Shipper ({dashboard.summary.onlineShippers}/
                 {dashboard.summary.totalShippers} Online)
               </h2>
-              <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
+              <div tabIndex={0} role="region" aria-label="Danh sách tài xế" className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
                 {dashboard.shippers.map((s) => (
                   <div
                     key={s.shipperCode}
@@ -363,7 +363,7 @@ export function AdminDashboardPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="relative">
+                <div className="relative min-w-0 flex-1 sm:flex-none">
                   <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
                   <input
                     type="text"
@@ -372,7 +372,7 @@ export function AdminDashboardPage() {
                     onKeyDown={(e) => e.key === 'Enter' && loadDashboard()}
                     aria-label="Tìm vận đơn"
                     placeholder="Tìm mã FDL..., tên khách..."
-                    className="rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs w-64"
+                    className="rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs w-full sm:w-64"
                   />
                 </div>
                 <button

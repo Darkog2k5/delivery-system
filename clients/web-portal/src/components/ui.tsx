@@ -66,7 +66,7 @@ export function Alert({ kind, children, onClose }: { kind: 'error' | 'success' |
 }
 
 export function Stat({ label, value, hint, tone = 'slate' }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string }) {
-  const color = tone === 'orange' ? 'text-spx-dark' : tone === 'green' ? 'text-emerald-600' : tone === 'red' ? 'text-rose-600' : 'text-slate-900';
+  const color = tone === 'orange' ? 'text-spx-dark' : tone === 'green' ? 'text-emerald-700' : tone === 'red' ? 'text-rose-600' : 'text-slate-900';
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>

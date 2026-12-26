@@ -147,7 +147,7 @@ export function PublicTrackingPage() {
               onChange={(e) => setCodeInput(e.target.value)}
               aria-label="Mã vận đơn"
               placeholder="Nhập mã vận đơn FDeli (VD: FDL20260501089, FDL20260501010 hoặc thử FDL999)..."
-              className="w-full rounded-xl border border-slate-700 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-spx-orange focus:outline-none"
+              className="w-full rounded-xl border border-slate-700 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-500 focus:border-spx-orange focus:outline-none"
             />
           </div>
           <button

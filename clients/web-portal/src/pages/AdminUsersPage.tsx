@@ -225,7 +225,7 @@ export function AdminUsersPage() {
                         <button
                           type="button"
                           onClick={() => openAction({ kind: 'review', user: u, approved: true })}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-bold text-white hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 font-bold text-white hover:bg-emerald-800"
                         >
                           <UserCheck className="h-3.5 w-3.5" /> Duyệt
                         </button>

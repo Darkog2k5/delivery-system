@@ -78,7 +78,7 @@ function CodTab() {
         {data.settlements.length === 0 ? (
           <Empty>Chưa có kỳ đối soát nào.</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Bảng đối soát" className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-[11px] uppercase text-slate-500">
                 <tr><th className="py-2">Mã kỳ</th><th>Số đơn</th><th>Tổng COD</th><th>Trừ cước</th><th>Bồi thường</th><th>Thực nhận</th><th>Trạng thái</th><th>Thời gian</th></tr>
@@ -90,7 +90,7 @@ function CodTab() {
                     <td>{s.orderCount}</td>
                     <td>{vnd(s.totalCod)}</td>
                     <td className="text-rose-600">-{vnd(s.totalShippingFee)}</td>
-                    <td className="text-emerald-600">+{vnd(s.totalCompensation)}</td>
+                    <td className="text-emerald-700">+{vnd(s.totalCompensation)}</td>
                     <td className="font-bold">{vnd(s.netAmount)}</td>
                     <td><Badge tone={SETTLE_LABEL[s.status]?.[1]}>{SETTLE_LABEL[s.status]?.[0] || s.status}</Badge></td>
                     <td>{fmtTime(s.createdAt)}</td>
@@ -214,7 +214,7 @@ function ComplaintsTab() {
               {c.resolutionNote && (
                 <div className="mt-2 rounded-lg bg-slate-50 p-2 text-slate-700">
                   <b>Phản hồi:</b> {c.resolutionNote}
-                  {c.compensationAmount ? <> · Bồi thường <b className="text-emerald-600">{vnd(c.compensationAmount)}</b>{c.settlementCode ? ` (kỳ ${c.settlementCode})` : ' — cộng vào kỳ đối soát tới'}</> : null}
+                  {c.compensationAmount ? <> · Bồi thường <b className="text-emerald-700">{vnd(c.compensationAmount)}</b>{c.settlementCode ? ` (kỳ ${c.settlementCode})` : ' — cộng vào kỳ đối soát tới'}</> : null}
                 </div>
               )}
               <div className="mt-1 text-[10px] text-slate-500">Gửi {fmtTime(c.createdAt)}{c.resolvedAt ? ` · xử lý ${fmtTime(c.resolvedAt)}` : ''}</div>
@@ -407,7 +407,7 @@ function BulkTab() {
               </ul>
             </div>
           )}
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Bảng xem trước đơn" className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-[11px] uppercase text-slate-500">
                 <tr><th className="py-2">Dòng</th><th>Người nhận</th><th>Quận</th><th>Hàng</th><th>KL</th><th>COD</th><th>Cước</th><th>Mẫu</th><th>Mã vận đơn</th></tr>

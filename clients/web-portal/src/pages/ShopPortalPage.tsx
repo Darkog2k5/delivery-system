@@ -805,7 +805,7 @@ export function ShopPortalPage() {
                             )}
                             {order.orderStatus === 'DELIVERED' && order.assignedShipperCode && (
                               order.ratingStars ? (
-                                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-500" title={order.ratingComment || ''}>
+                                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-700" title={order.ratingComment || ''}>
                                   {order.ratingStars}<Star className="h-3 w-3 fill-amber-400" />
                                 </span>
                               ) : (

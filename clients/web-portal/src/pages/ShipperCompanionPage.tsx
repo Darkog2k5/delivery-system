@@ -158,7 +158,7 @@ function ShipperCompanionContent() {
               onClick={toggleOnline}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
                 profile?.isOnline
-                  ? 'bg-emerald-500 text-white'
+                  ? 'bg-emerald-700 text-white'
                   : 'bg-slate-700 text-slate-300'
               }`}
             >
@@ -326,7 +326,7 @@ function ShipperCompanionContent() {
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         onClick={() => handleDeliver(order)}
-                        className="flex items-center justify-center gap-1 rounded-xl bg-emerald-600 py-2 font-bold text-white hover:bg-emerald-700"
+                        className="flex items-center justify-center gap-1 rounded-xl bg-emerald-700 py-2 font-bold text-white hover:bg-emerald-800"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Giao thành công
