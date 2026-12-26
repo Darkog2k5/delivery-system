@@ -19,6 +19,8 @@ spring:
         health-check-path: /actuator/health
         health-check-interval: 10s
         health-check-critical-timeout: 1m
+        # Chỉ lấy instance còn khỏe; nếu không, bản cũ vừa tắt vẫn nhận request và gây 503
+        query-passing: true
     gateway:
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin

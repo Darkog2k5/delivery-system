@@ -22,6 +22,7 @@ services:
   consul:
     image: hashicorp/consul:1.19
     container_name: fdeli-consul
+    restart: unless-stopped
     command: agent -dev -client=0.0.0.0 -ui -log-level=warn
     ports:
       - "8500:8500"
@@ -40,6 +41,7 @@ services:
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: fdeli-rabbitmq
+    restart: unless-stopped
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -63,6 +65,7 @@ services:
   user-db:
     image: postgres:16-alpine
     container_name: fdeli-user-db
+    restart: unless-stopped
     ports:
       - "5433:5432"
     environment:
@@ -83,6 +86,7 @@ services:
   order-db:
     image: postgres:16-alpine
     container_name: fdeli-order-db
+    restart: unless-stopped
     ports:
       - "5434:5432"
     environment:
@@ -103,6 +107,7 @@ services:
   dispatch-db:
     image: mysql:8.0
     container_name: fdeli-dispatch-db
+    restart: unless-stopped
     command: --performance-schema=OFF --innodb-buffer-pool-size=64M
     ports:
       - "3307:3306"
@@ -125,6 +130,7 @@ services:
   tracking-db:
     image: mongo:7.0
     container_name: fdeli-tracking-db
+    restart: unless-stopped
     ports:
       - "27017:27017"
     environment:
