@@ -34,7 +34,7 @@ export function ShopFinancePage() {
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <Wallet className="h-6 w-6 text-spx-orange" /> Tiền &amp; Tiện ích Shop
+          <Wallet className="h-6 w-6 text-spx-dark" /> Tiền &amp; Tiện ích Shop
         </h1>
         <p className="text-sm text-slate-500">Dòng tiền COD &amp; đối soát · Khiếu nại · Mẫu hàng · Tạo đơn hàng loạt</p>
       </div>
@@ -78,7 +78,7 @@ function CodTab() {
         {data.settlements.length === 0 ? (
           <Empty>Chưa có kỳ đối soát nào.</Empty>
         ) : (
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Bảng đối soát" className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-[11px] uppercase text-slate-500">
                 <tr><th className="py-2">Mã kỳ</th><th>Số đơn</th><th>Tổng COD</th><th>Trừ cước</th><th>Bồi thường</th><th>Thực nhận</th><th>Trạng thái</th><th>Thời gian</th></tr>
@@ -86,11 +86,11 @@ function CodTab() {
               <tbody className="divide-y divide-slate-100">
                 {data.settlements.map((s) => (
                   <tr key={s.settlementCode}>
-                    <td className="py-2 font-mono font-bold">{s.settlementCode}<div className="text-[10px] font-normal text-slate-400">{s.transferRef}</div></td>
+                    <td className="py-2 font-mono font-bold">{s.settlementCode}<div className="text-[10px] font-normal text-slate-500">{s.transferRef}</div></td>
                     <td>{s.orderCount}</td>
                     <td>{vnd(s.totalCod)}</td>
                     <td className="text-rose-600">-{vnd(s.totalShippingFee)}</td>
-                    <td className="text-emerald-600">+{vnd(s.totalCompensation)}</td>
+                    <td className="text-emerald-700">+{vnd(s.totalCompensation)}</td>
                     <td className="font-bold">{vnd(s.netAmount)}</td>
                     <td><Badge tone={SETTLE_LABEL[s.status]?.[1]}>{SETTLE_LABEL[s.status]?.[0] || s.status}</Badge></td>
                     <td>{fmtTime(s.createdAt)}</td>
@@ -140,13 +140,13 @@ function CodOrdersCard({ orders }: { orders: CodOrder[] }) {
       title={`Trạng thái tiền theo vận đơn (${rows.length}${rows.length !== orders.length ? `/${orders.length}` : ''})`}
       actions={
         <>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as CodFilter)} className={selCls}>
+          <select aria-label="Lọc theo trạng thái COD" value={filter} onChange={(e) => setFilter(e.target.value as CodFilter)} className={selCls}>
             <option value="ALL">Tất cả</option>
             <option value="UNCOLLECTED">Chưa thu tiền COD</option>
             <option value="COLLECTED">Đã thu tiền COD</option>
             <option value="NONE">Không COD</option>
           </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as CodSort)} className={selCls}>
+          <select aria-label="Sắp xếp" value={sort} onChange={(e) => setSort(e.target.value as CodSort)} className={selCls}>
             <option value="default">Mới nhất</option>
             <option value="cod_desc">COD cao → thấp</option>
             <option value="cod_asc">COD thấp → cao</option>
@@ -165,8 +165,8 @@ function CodOrdersCard({ orders }: { orders: CodOrder[] }) {
               <tr>
                 <th className="py-2">Vận đơn</th>
                 <th>Người nhận</th>
-                <th><button type="button" className="uppercase hover:text-spx-orange" onClick={() => toggleSort('cod')}>COD{arrow('cod')}</button></th>
-                <th><button type="button" className="uppercase hover:text-spx-orange" onClick={() => toggleSort('fee')}>Cước{arrow('fee')}</button></th>
+                <th><button type="button" className="uppercase hover:text-spx-dark" onClick={() => toggleSort('cod')}>COD{arrow('cod')}</button></th>
+                <th><button type="button" className="uppercase hover:text-spx-dark" onClick={() => toggleSort('fee')}>Cước{arrow('fee')}</button></th>
                 <th>Tiền COD</th>
                 <th>Thanh toán cước</th>
                 <th>Kỳ đối soát</th>
@@ -214,10 +214,10 @@ function ComplaintsTab() {
               {c.resolutionNote && (
                 <div className="mt-2 rounded-lg bg-slate-50 p-2 text-slate-700">
                   <b>Phản hồi:</b> {c.resolutionNote}
-                  {c.compensationAmount ? <> · Bồi thường <b className="text-emerald-600">{vnd(c.compensationAmount)}</b>{c.settlementCode ? ` (kỳ ${c.settlementCode})` : ' — cộng vào kỳ đối soát tới'}</> : null}
+                  {c.compensationAmount ? <> · Bồi thường <b className="text-emerald-700">{vnd(c.compensationAmount)}</b>{c.settlementCode ? ` (kỳ ${c.settlementCode})` : ' — cộng vào kỳ đối soát tới'}</> : null}
                 </div>
               )}
-              <div className="mt-1 text-[10px] text-slate-400">Gửi {fmtTime(c.createdAt)}{c.resolvedAt ? ` · xử lý ${fmtTime(c.resolvedAt)}` : ''}</div>
+              <div className="mt-1 text-[10px] text-slate-500">Gửi {fmtTime(c.createdAt)}{c.resolvedAt ? ` · xử lý ${fmtTime(c.resolvedAt)}` : ''}</div>
             </div>
           ))}
         </div>
@@ -276,8 +276,8 @@ function TemplatesTab() {
             <div className="flex items-center justify-between">
               <b className="text-sm">{t.name}</b>
               <div className="flex gap-1">
-                <button className={btnGhost} onClick={() => setEditing({ id: t.id, body: { name: t.name, itemName: t.itemName, weightGram: t.weightGram, lengthCm: t.lengthCm, widthCm: t.widthCm, heightCm: t.heightCm, codAmount: t.codAmount ?? 0, note: t.note ?? '' } })}><Pencil className="h-3 w-3" /></button>
-                <button className={btnDanger} onClick={() => remove(t)}><Trash2 className="h-3 w-3" /></button>
+                <button type="button" className={btnGhost} aria-label={`Sửa mẫu ${t.name}`} onClick={() => setEditing({ id: t.id, body: { name: t.name, itemName: t.itemName, weightGram: t.weightGram, lengthCm: t.lengthCm, widthCm: t.widthCm, heightCm: t.heightCm, codAmount: t.codAmount ?? 0, note: t.note ?? '' } })}><Pencil className="h-3 w-3" /></button>
+                <button type="button" className={btnDanger} aria-label={`Xóa mẫu ${t.name}`} onClick={() => remove(t)}><Trash2 className="h-3 w-3" /></button>
               </div>
             </div>
             <div className="mt-1 text-slate-600">{t.itemName}</div>
@@ -352,20 +352,21 @@ function BulkTab() {
   return (
     <div className="space-y-5">
       <Card
-        title={<span className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-spx-orange" /> Tạo đơn hàng loạt từ file CSV</span>}
+        title={<span className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-spx-dark" /> Tạo đơn hàng loạt từ file CSV</span>}
         actions={<button className={btnGhost} onClick={downloadSample}><Download className="h-3.5 w-3.5" /> Tải file mẫu</button>}
       >
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Địa chỉ lấy hàng"><input value={sender.senderAddress} onChange={(e) => setSender({ ...sender, senderAddress: e.target.value })} className={inputCls} /></Field>
           <Field label="Quận/Huyện lấy hàng"><input value={sender.senderDistrict} onChange={(e) => setSender({ ...sender, senderDistrict: e.target.value })} className={inputCls} /></Field>
           <Field label="File CSV (UTF-8, tối đa 200 dòng)">
-            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600 hover:border-spx-orange">
+            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600 focus-within:border-spx-orange hover:border-spx-orange">
               <Upload className="h-4 w-4" /> {fileName || 'Chọn file .csv'}
-              <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+              <input type="file" accept=".csv,text/csv" aria-label="Chọn file CSV" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
             </label>
           </Field>
         </div>
         <textarea
+          aria-label="Nội dung CSV"
           rows={6}
           value={csv}
           onChange={(e) => {
@@ -406,7 +407,7 @@ function BulkTab() {
               </ul>
             </div>
           )}
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Bảng xem trước đơn" className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-[11px] uppercase text-slate-500">
                 <tr><th className="py-2">Dòng</th><th>Người nhận</th><th>Quận</th><th>Hàng</th><th>KL</th><th>COD</th><th>Cước</th><th>Mẫu</th><th>Mã vận đơn</th></tr>
@@ -415,7 +416,7 @@ function BulkTab() {
                 {result.preview.map((p, i) => (
                   <tr key={p.row}>
                     <td className="py-1.5">{p.row}</td>
-                    <td>{p.receiverName}<div className="text-[10px] text-slate-400">{p.receiverPhone}</div></td>
+                    <td>{p.receiverName}<div className="text-[10px] text-slate-500">{p.receiverPhone}</div></td>
                     <td>{p.receiverDistrict}</td>
                     <td>{p.itemName}</td>
                     <td>{p.weightGram}g</td>

@@ -44,13 +44,13 @@ export function OutboxSection() {
             }}
             className="flex flex-wrap gap-2"
           >
-            <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+            <select aria-label="Lọc theo kênh gửi" value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
               <option value="">Mọi kênh</option><option value="SMS">SMS</option><option value="EMAIL">Email</option>
             </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+            <select aria-label="Lọc theo trạng thái gửi" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
               <option value="">Mọi trạng thái</option><option value="SENT">Đã gửi</option><option value="PENDING">Đang chờ</option><option value="FAILED">Thất bại</option>
             </select>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Mã vận đơn" className="w-32 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+            <input aria-label="Mã vận đơn" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Mã vận đơn" className="w-32 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
             <button type="submit" className={btnGhost}>Lọc</button>
           </form>
         }
@@ -66,7 +66,7 @@ export function OutboxSection() {
                   <Fragment key={m.messageId}>
                     <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(open === m.messageId ? null : m.messageId)}>
                       <td className="py-2"><Badge tone={m.channel === 'SMS' ? 'blue' : 'orange'}>{m.channel}</Badge></td>
-                      <td className="font-mono">{m.recipient || '—'}<div className="text-[10px] text-slate-400">{m.targetUserCode || m.category}</div></td>
+                      <td className="font-mono"><button type="button" aria-expanded={open === m.messageId} aria-label={`Xem chi tiết tin gửi ${m.recipient || m.targetUserCode || m.messageId}`} onClick={(e) => { e.stopPropagation(); setOpen(open === m.messageId ? null : m.messageId); }} className="hover:underline">{m.recipient || '—'}</button><div className="text-[10px] text-slate-500">{m.targetUserCode || m.category}</div></td>
                       <td className="max-w-md truncate" title={m.body}>{m.subject ? <b>{m.subject}: </b> : null}{m.body}</td>
                       <td className="font-mono">{m.trackingCode || '—'}</td>
                       <td><Badge tone={m.status === 'SENT' ? 'green' : m.status === 'FAILED' ? 'red' : 'amber'}>{m.status}</Badge>{m.lastError && <div className="text-[10px] text-rose-600">{m.lastError}</div>}</td>

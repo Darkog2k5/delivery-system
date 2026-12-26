@@ -5,6 +5,7 @@ import { ApiError, getStoredUser, spxApi } from '../services/api';
 import { UserInfo } from '../types/api';
 import { formatDateTime } from '../utils/status';
 import { Pagination, usePaged } from '../components/ui';
+import { Dialog } from '../components/Dialog';
 
 const ROLE_LABEL: Record<string, string> = {
   ROLE_ADMIN: 'Quản trị viên',
@@ -102,7 +103,7 @@ export function AdminUsersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <Users className="h-6 w-6 text-spx-orange" /> Quản trị người dùng
+            <Users className="h-6 w-6 text-spx-dark" /> Quản trị người dùng
           </h1>
           <p className="text-sm text-slate-500">Khóa / mở khóa tài khoản vi phạm · Duyệt hồ sơ tài xế mới đăng ký</p>
         </div>
@@ -128,8 +129,8 @@ export function AdminUsersPage() {
         className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
       >
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500">Vai trò</label>
-          <select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
+          <label htmlFor="users-role" className="block text-[11px] font-semibold text-slate-500">Vai trò</label>
+          <select id="users-role" value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
             <option value="">Tất cả</option>
             <option value="CUSTOMER">Shop</option>
             <option value="SHIPPER">Tài xế</option>
@@ -137,8 +138,8 @@ export function AdminUsersPage() {
           </select>
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500">Trạng thái</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
+          <label htmlFor="users-status" className="block text-[11px] font-semibold text-slate-500">Trạng thái</label>
+          <select id="users-status" value={status} onChange={(e) => setStatus(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
             <option value="ALL">Tất cả</option>
             <option value="ACTIVE">Hoạt động</option>
             <option value="LOCKED">Đã khóa</option>
@@ -147,10 +148,11 @@ export function AdminUsersPage() {
           </select>
         </div>
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-[11px] font-semibold text-slate-500">Tìm theo mã, tên, SĐT</label>
+          <label htmlFor="users-keyword" className="block text-[11px] font-semibold text-slate-500">Tìm theo mã, tên, SĐT</label>
           <div className="relative mt-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
             <input
+              id="users-keyword"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="VD: SHOP_02 hoặc 0988..."
@@ -158,7 +160,7 @@ export function AdminUsersPage() {
             />
           </div>
         </div>
-        <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-spx-orange px-4 py-2 text-xs font-bold text-white hover:bg-spx-dark">
+        <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-spx-dark px-4 py-2 text-xs font-bold text-white hover:bg-spx-deep">
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Lọc
         </button>
       </form>
@@ -185,7 +187,7 @@ export function AdminUsersPage() {
           <tbody className="divide-y divide-slate-100">
             {users.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                   {loading ? 'Đang tải...' : 'Không có người dùng phù hợp'}
                 </td>
               </tr>
@@ -201,11 +203,11 @@ export function AdminUsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     {ROLE_LABEL[u.role] || u.role}
-                    {u.hubCode && <div className="text-[11px] text-slate-400">{u.hubCode}</div>}
+                    {u.hubCode && <div className="text-[11px] text-slate-500">{u.hubCode}</div>}
                   </td>
                   <td className="px-4 py-3">
                     <div>{u.phone}</div>
-                    {u.email && <div className="text-slate-400">{u.email}</div>}
+                    {u.email && <div className="text-slate-500">{u.email}</div>}
                   </td>
                   <td className="px-4 py-3">
                     {statusBadge(u)}
@@ -223,7 +225,7 @@ export function AdminUsersPage() {
                         <button
                           type="button"
                           onClick={() => openAction({ kind: 'review', user: u, approved: true })}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 font-bold text-white hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 font-bold text-white hover:bg-emerald-800"
                         >
                           <UserCheck className="h-3.5 w-3.5" /> Duyệt
                         </button>
@@ -262,7 +264,11 @@ export function AdminUsersPage() {
       <Pagination {...paged} onChange={paged.setPage} />
 
       {action && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <Dialog
+          label={`${action.kind === 'lock' ? (action.user.active === false ? 'Mở khóa' : 'Khóa') : action.approved ? 'Duyệt tài xế' : 'Từ chối tài xế'} ${action.user.userCode}`}
+          onClose={() => setAction(null)}
+          className="bg-slate-900/40"
+        >
           <form onSubmit={submitAction} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               {action.kind === 'lock' ? (
@@ -295,8 +301,8 @@ export function AdminUsersPage() {
             )}
             {action.kind === 'review' && action.approved && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Phân bổ về Hub</label>
-                <select value={hubCode} onChange={(e) => setHubCode(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                <label htmlFor="users-hub-code" className="block text-xs font-semibold text-slate-700">Phân bổ về Hub</label>
+                <select id="users-hub-code" value={hubCode} onChange={(e) => setHubCode(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
                   {Array.from(new Set([hubCode, ...HUBS])).filter(Boolean).map((h) => (
                     <option key={h} value={h}>
                       {h}
@@ -307,10 +313,11 @@ export function AdminUsersPage() {
             )}
             {!(action.kind === 'lock' && action.user.active === false) && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="users-reason" className="block text-xs font-semibold text-slate-700">
                   {action.kind === 'lock' ? 'Lý do khóa' : 'Ghi chú'}
                 </label>
                 <textarea
+                  id="users-reason"
                   maxLength={255}
                   rows={3}
                   value={reason}
@@ -330,12 +337,12 @@ export function AdminUsersPage() {
               <button type="button" onClick={() => setAction(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">
                 Hủy
               </button>
-              <button type="submit" className="rounded-xl bg-spx-orange px-4 py-2 text-xs font-bold text-white hover:bg-spx-dark">
+              <button type="submit" className="rounded-xl bg-spx-dark px-4 py-2 text-xs font-bold text-white hover:bg-spx-deep">
                 Xác nhận
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

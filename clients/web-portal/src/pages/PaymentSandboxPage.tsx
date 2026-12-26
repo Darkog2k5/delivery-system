@@ -75,7 +75,7 @@ export function PaymentSandboxPage() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
         <div className="flex items-center justify-between bg-sky-700 px-5 py-4 text-white">
           <div className="flex items-center gap-2 font-bold"><CreditCard className="h-5 w-5" /> {session?.provider || 'SPX Sandbox Pay'}</div>
-          <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">MÔI TRƯỜNG THỬ NGHIỆM</span>
+          <span className="rounded-full bg-sky-900 px-2 py-0.5 text-[11px] font-bold">MÔI TRƯỜNG THỬ NGHIỆM</span>
         </div>
         <div className="space-y-4 p-5 text-sm">
           {error && <Alert kind="error">{error}</Alert>}

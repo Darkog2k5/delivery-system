@@ -38,7 +38,7 @@ export function Navbar() {
     const active = location.pathname === path || (path === '/' && location.pathname === '/track');
     return `inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition ${
       active
-        ? 'bg-spx-light text-spx-orange'
+        ? 'bg-spx-light text-spx-deep'
         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
     }`;
   };
@@ -48,12 +48,12 @@ export function Navbar() {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">
           <Link to="/" className="flex items-center gap-2.5 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-spx-orange text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-spx-dark text-white shadow-sm">
               <Package className="h-5 w-5" />
             </div>
             <div>
               <div className="text-base font-black tracking-tight text-slate-900">
-                F<span className="text-spx-orange">Deli</span>
+                F<span className="text-spx-dark">Deli</span>
               </div>
               <div className="text-[11px] font-medium text-slate-500">
                 Smart Nationwide Logistics
@@ -139,7 +139,7 @@ export function Navbar() {
           ) : (
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-spx-orange px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-spx-dark transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-spx-dark px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-spx-deep transition"
             >
               <LogIn className="h-4 w-4" />
               Đăng nhập

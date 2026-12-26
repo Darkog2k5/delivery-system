@@ -90,12 +90,14 @@ export function NotificationBell({ userCode, role }: { userCode: string; role: s
         type="button"
         onClick={toggle}
         title="Thông báo"
+        aria-label={unread > 0 ? `Thông báo, ${unread > 99 ? '99+' : unread} chưa đọc` : 'Thông báo'}
+        aria-expanded={open}
         className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
         data-testid="notification-bell"
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-spx-orange px-1 text-[10px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-spx-dark px-1 text-[10px] font-bold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -108,7 +110,7 @@ export function NotificationBell({ userCode, role }: { userCode: string; role: s
               type="button"
               onClick={markAll}
               disabled={unread === 0}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-spx-orange disabled:text-slate-300"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-spx-dark disabled:text-slate-300"
             >
               <CheckCheck className="h-3.5 w-3.5" /> Đọc tất cả
             </button>
@@ -124,11 +126,11 @@ export function NotificationBell({ userCode, role }: { userCode: string; role: s
                 className={`block w-full border-b border-slate-50 px-4 py-2.5 text-left hover:bg-slate-50 ${n.isRead ? '' : 'bg-spx-light/50'}`}
               >
                 <div className="flex items-center gap-2">
-                  {!n.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-spx-orange" />}
+                  {!n.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-spx-dark" />}
                   <span className="truncate text-xs font-semibold text-slate-900">{n.title}</span>
                 </div>
                 <div className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">{n.message}</div>
-                <div className="mt-1 flex gap-2 text-[10px] text-slate-400">
+                <div className="mt-1 flex gap-2 text-[10px] text-slate-500">
                   <span>{CATEGORY_LABEL[n.category] || n.category}</span>
                   <span>·</span>
                   <span>{fmtTime(n.createdAt)}</span>

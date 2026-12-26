@@ -21,6 +21,7 @@ import {
   ShipperRoutePanel,
   ShipperStatsPanel,
 } from '../components/shipper/ShipperPanels';
+import { Dialog } from '../components/Dialog';
 
 type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats' | 'ratings';
 const ORDER_TABS: ShipperTab[] = ['pickup', 'delivery', 'history'];
@@ -157,7 +158,7 @@ function ShipperCompanionContent() {
               onClick={toggleOnline}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition ${
                 profile?.isOnline
-                  ? 'bg-emerald-500 text-white'
+                  ? 'bg-emerald-700 text-white'
                   : 'bg-slate-700 text-slate-300'
               }`}
             >
@@ -198,7 +199,7 @@ function ShipperCompanionContent() {
               onClick={() => setTab(t.id as ShipperTab)}
               className={`min-w-0 truncate px-1 py-2.5 text-center border-b-2 transition ${
                 tab === t.id
-                  ? 'border-spx-orange text-spx-orange'
+                  ? 'border-spx-orange text-spx-dark'
                   : 'border-transparent text-slate-500'
               }`}
             >
@@ -258,7 +259,7 @@ function ShipperCompanionContent() {
                       <strong>Giao:</strong> {order.receiverName} · {order.receiverAddress},{' '}
                       {order.receiverDistrict}
                     </div>
-                    <div className="font-bold text-spx-orange mt-1">
+                    <div className="font-bold text-spx-dark mt-1">
                       Thu hộ COD: {formatCurrency(order.codAmount)}
                     </div>
                     {formatEtaRange(order.estimatedDeliveryFrom, order.estimatedDeliveryTo) && (
@@ -279,7 +280,7 @@ function ShipperCompanionContent() {
                   {order.orderStatus === 'WAITING_FOR_PICKUP' && (
                     <div className="pt-2 border-t border-slate-100 space-y-2">
                       <div className="flex items-center gap-1.5">
-                        <QrCode className="h-4 w-4 text-slate-400 shrink-0" />
+                        <QrCode className="h-4 w-4 text-slate-500 shrink-0" />
                         <input
                           type="text"
                           value={barcodeInput[order.trackingCode] ?? order.trackingCode}
@@ -289,13 +290,14 @@ function ShipperCompanionContent() {
                               [order.trackingCode]: e.target.value,
                             })
                           }
+                          aria-label={`Mã vạch của đơn ${order.trackingCode}`}
                           placeholder="Mã Barcode quét được..."
                           className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-[11px]"
                         />
                       </div>
                       <button
                         onClick={() => handlePickup(order.trackingCode)}
-                        className="w-full rounded-xl bg-spx-orange py-2 font-bold text-white hover:bg-spx-dark"
+                        className="w-full rounded-xl bg-spx-dark py-2 font-bold text-white hover:bg-spx-deep"
                       >
                         Quét Barcode &amp; Xác nhận Đã Lấy Hàng
                       </button>
@@ -314,7 +316,7 @@ function ShipperCompanionContent() {
                   {order.orderStatus === 'IN_TRANSIT' && (
                     <button
                       onClick={() => handleTransit(order.trackingCode, 'OUT_FOR_DELIVERY')}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-spx-orange py-2 font-bold text-white hover:bg-spx-dark"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-spx-dark py-2 font-bold text-white hover:bg-spx-deep"
                     >
                       Bắt đầu Đi Giao Hàng <ArrowRight className="h-3.5 w-3.5" />
                     </button>
@@ -324,7 +326,7 @@ function ShipperCompanionContent() {
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         onClick={() => handleDeliver(order)}
-                        className="flex items-center justify-center gap-1 rounded-xl bg-emerald-600 py-2 font-bold text-white hover:bg-emerald-700"
+                        className="flex items-center justify-center gap-1 rounded-xl bg-emerald-700 py-2 font-bold text-white hover:bg-emerald-800"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Giao thành công
@@ -359,7 +361,7 @@ function ShipperCompanionContent() {
 
       {/* Fail Reason Modal */}
       {failModalCode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <Dialog label={`Báo cáo giao thất bại ${failModalCode}`} onClose={() => setFailModalCode(null)} className="bg-slate-900/60">
           <form
             onSubmit={handleFailSubmit}
             className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3"
@@ -368,6 +370,7 @@ function ShipperCompanionContent() {
               Báo cáo Giao thất bại — {failModalCode}
             </h3>
             <textarea
+              aria-label="Lý do giao thất bại"
               required
               rows={3}
               value={failReason}
@@ -390,7 +393,7 @@ function ShipperCompanionContent() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

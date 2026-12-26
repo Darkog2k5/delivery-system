@@ -61,10 +61,10 @@ export function FeeReportSection() {
           )}
         </Card>
         <Card title="Lịch sử phiên bản bảng giá">
-          <div className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
+          <div tabIndex={0} role="region" aria-label="Lịch sử bảng giá" className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
             {history.data?.map((h) => (
               <div key={h.version} className="rounded-xl border border-slate-200 p-2.5">
-                <div className="flex justify-between"><b>v{h.version}</b><span className="text-slate-400">{fmtTime(h.createdAt)} · {h.createdBy}</span></div>
+                <div className="flex justify-between"><b>v{h.version}</b><span className="text-slate-500">{fmtTime(h.createdAt)} · {h.createdBy}</span></div>
                 <div className="text-slate-600">
                   {vnd(h.baseFee)}/{h.baseDistanceKm}km · +{vnd(h.distanceStepFee)}/km · {h.baseWeightGram}g +{vnd(h.weightStepFee)}/{h.weightStepGram}g · ÷{h.volumetricDivisor} · phụ phí {h.surchargePercent}%
                 </div>
@@ -79,9 +79,9 @@ export function FeeReportSection() {
         title="Báo cáo vận hành & doanh thu"
         actions={
           <>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+            <input type="date" aria-label="Từ ngày" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
             <span className="text-xs">→</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+            <input type="date" aria-label="Đến ngày" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
           </>
         }
       >
@@ -105,7 +105,7 @@ export function FeeReportSection() {
                   </div>
                 ))}
               </div>
-              <div className="flex justify-between text-[10px] text-slate-400"><span>{r.from}</span><span>{r.to}</span></div>
+              <div className="flex justify-between text-[10px] text-slate-500"><span>{r.from}</span><span>{r.to}</span></div>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div>
@@ -164,7 +164,7 @@ export function SettlementSection() {
             title="Chạy đối soát"
             actions={
               <>
-                <input value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Mã shop (để trống = tất cả)" className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                <input aria-label="Mã shop cần đối soát" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Mã shop (để trống = tất cả)" className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
                 <button className={btnPrimary} onClick={run} disabled={busy}><Play className="h-4 w-4" /> Chạy ngay</button>
               </>
             }

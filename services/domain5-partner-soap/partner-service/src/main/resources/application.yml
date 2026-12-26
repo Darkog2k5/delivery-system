@@ -25,6 +25,8 @@ spring:
         health-check-path: /actuator/health
         health-check-interval: 10s
         health-check-critical-timeout: 1m
+        # Chỉ lấy instance còn khỏe; nếu không, bản cũ vừa tắt vẫn nhận request và gây 503
+        query-passing: true
 
 partner:
   # Có Consul: http://api-gateway (phân giải qua Service Registry). Không có: URL tĩnh.

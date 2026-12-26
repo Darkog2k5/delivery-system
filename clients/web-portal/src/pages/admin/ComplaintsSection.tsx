@@ -52,7 +52,7 @@ export function ComplaintsSection() {
       <Card
         title="Khiếu nại & bồi thường"
         actions={
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+          <select aria-label="Lọc khiếu nại" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
             <option value="">Tất cả</option>
             {Object.entries(COMPLAINT_STATUS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
           </select>
@@ -74,7 +74,7 @@ export function ComplaintsSection() {
               <div className="mt-1 font-semibold">{COMPLAINT_TYPE_LABEL[c.complaintType]} · yêu cầu {vnd(c.requestedAmount)} · hạn mức {vnd(c.maxCompensation)}</div>
               <div className="text-slate-600">{c.description}</div>
               {c.resolutionNote && <div className="mt-1 text-slate-500">→ {c.resolutionNote}{c.compensationAmount ? ` (bồi thường ${vnd(c.compensationAmount)})` : ''} · {c.handledBy}</div>}
-              <div className="text-[10px] text-slate-400">{fmtTime(c.createdAt)}</div>
+              <div className="text-[10px] text-slate-500">{fmtTime(c.createdAt)}</div>
             </div>
           ))}
         </div>
@@ -115,7 +115,7 @@ export function RatingsSection() {
           <div key={s.shipperCode} className="rounded-xl border border-slate-200 p-3 text-xs">
             <div className="flex items-center justify-between">
               <b className="font-mono">{s.shipperCode}</b>
-              <span className="flex items-center gap-1 text-base font-black text-amber-500">{s.averageStars.toFixed(2)} <Star className="h-4 w-4 fill-amber-400" /> <span className="text-xs font-normal text-slate-500">({s.ratingCount})</span></span>
+              <span className="flex items-center gap-1 text-base font-black text-amber-700">{s.averageStars.toFixed(2)} <Star className="h-4 w-4 fill-amber-400" /> <span className="text-xs font-normal text-slate-500">({s.ratingCount})</span></span>
               <button type="button" className={btnGhost} onClick={() => setOpenCode(s.shipperCode)}>Xem tất cả</button>
             </div>
             <div className="mt-2 space-y-0.5">
@@ -132,7 +132,7 @@ export function RatingsSection() {
             </div>
             {s.recent.slice(0, 3).map((r) => (
               <div key={r.trackingCode} className="mt-2 border-t border-slate-100 pt-1 text-slate-600">
-                <b>{r.stars}★</b> {r.comment || <i className="text-slate-400">không nhận xét</i>} <span className="text-[10px] text-slate-400">· {r.customerCode} · {r.trackingCode}</span>
+                <b>{r.stars}★</b> {r.comment || <i className="text-slate-500">không nhận xét</i>} <span className="text-[10px] text-slate-500">· {r.customerCode} · {r.trackingCode}</span>
               </div>
             ))}
           </div>

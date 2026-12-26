@@ -79,12 +79,12 @@ export function HubsSection() {
                   <td>{h.hubName}</td>
                   <td>{h.address}, {h.district}</td>
                   <td className="font-mono text-[11px]">{Number(h.lat).toFixed(4)}, {Number(h.lng).toFixed(4)}</td>
-                  <td>{h.shipperCount} <span className="text-emerald-600">({h.onlineShippers} online)</span></td>
+                  <td>{h.shipperCount} <span className="text-emerald-700">({h.onlineShippers} online)</span></td>
                   <td>{h.activeOrders > 0 ? <Badge tone="amber">{h.activeOrders}</Badge> : 0}</td>
                   <td className="text-right">
                     <div className="inline-flex gap-1">
-                      <button className={btnGhost} onClick={() => setEditing({ mode: 'edit', body: { hubCode: h.hubCode, hubName: h.hubName, district: h.district, address: h.address, lat: h.lat, lng: h.lng } })}><Pencil className="h-3 w-3" /></button>
-                      <button className={btnDanger} onClick={() => remove(h)} title="Chỉ xóa được khi không còn tài xế và đơn đang xử lý"><Trash2 className="h-3 w-3" /></button>
+                      <button type="button" className={btnGhost} aria-label={`Sửa bưu cục ${h.hubCode}`} onClick={() => setEditing({ mode: 'edit', body: { hubCode: h.hubCode, hubName: h.hubName, district: h.district, address: h.address, lat: h.lat, lng: h.lng } })}><Pencil className="h-3 w-3" /></button>
+                      <button type="button" className={btnDanger} aria-label={`Xóa bưu cục ${h.hubCode}`} onClick={() => remove(h)} title="Chỉ xóa được khi không còn tài xế và đơn đang xử lý"><Trash2 className="h-3 w-3" /></button>
                     </div>
                   </td>
                 </tr>
@@ -106,15 +106,15 @@ export function HubsSection() {
                 const dirty = !!transfer[s.shipperCode];
                 return (
                   <tr key={s.shipperCode}>
-                    <td className="py-2"><b>{s.fullName}</b><div className="font-mono text-[10px] text-slate-400">{s.shipperCode}</div></td>
+                    <td className="py-2"><b>{s.fullName}</b><div className="font-mono text-[10px] text-slate-500">{s.shipperCode}</div></td>
                     <td>{s.isOnline ? <Badge tone="green">Online</Badge> : <Badge>Offline</Badge>}</td>
                     <td>{s.activeOrdersCount}</td>
                     <td>
-                      <select value={t.hubCode} onChange={(e) => setTransfer({ ...transfer, [s.shipperCode]: { ...t, hubCode: e.target.value } })} className="rounded-lg border border-slate-200 px-2 py-1">
+                      <select aria-label={`Bưu cục của ${s.shipperCode}`} value={t.hubCode} onChange={(e) => setTransfer({ ...transfer, [s.shipperCode]: { ...t, hubCode: e.target.value } })} className="rounded-lg border border-slate-200 px-2 py-1">
                         {hubs.data?.map((h) => <option key={h.hubCode} value={h.hubCode}>{h.hubCode}</option>)}
                       </select>
                     </td>
-                    <td><input value={t.vehiclePlate || ''} onChange={(e) => setTransfer({ ...transfer, [s.shipperCode]: { ...t, vehiclePlate: e.target.value } })} className="w-28 rounded-lg border border-slate-200 px-2 py-1 font-mono" /></td>
+                    <td><input aria-label={`Biển số xe của ${s.shipperCode}`} value={t.vehiclePlate || ''} onChange={(e) => setTransfer({ ...transfer, [s.shipperCode]: { ...t, vehiclePlate: e.target.value } })} className="w-28 rounded-lg border border-slate-200 px-2 py-1 font-mono" /></td>
                     <td className="text-right"><button className={btnGhost} disabled={!dirty} onClick={() => saveShipper(s.shipperCode)}>Lưu</button></td>
                   </tr>
                 );

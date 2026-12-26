@@ -45,7 +45,7 @@ export function CodSection() {
       <Card
         title="Phiếu nộp tiền COD của tài xế"
         actions={
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+          <select aria-label="Lọc phiếu nộp COD" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
             <option value="">Tất cả</option>
             <option value="SUBMITTED">Chờ xác nhận</option>
             <option value="CONFIRMED">Đã nhận</option>
@@ -61,12 +61,12 @@ export function CodSection() {
               <div>
                 <div className="font-mono font-bold">{r.remittanceCode} <Badge tone={TONE[r.status]}>{LABEL[r.status]}</Badge></div>
                 <div className="text-slate-600">{r.shipperName} ({r.shipperCode}) · {r.hubCode} · {r.orderCount} đơn · nộp {fmtTime(r.submittedAt)}</div>
-                <div className="text-[11px] text-slate-400">{r.trackingCodes.join(', ')}</div>
+                <div className="text-[11px] text-slate-500">{r.trackingCodes.join(', ')}</div>
                 {r.note && <div className="text-[11px] text-slate-500">Ghi chú: {r.note}</div>}
                 {r.reviewNote && <div className="text-[11px] text-slate-500">Duyệt bởi {r.reviewedBy}: {r.reviewNote}</div>}
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-black text-spx-orange">{vnd(r.amount)}</span>
+                <span className="text-base font-black text-spx-dark">{vnd(r.amount)}</span>
                 {r.status === 'SUBMITTED' && (
                   <>
                     <button className={btnPrimary} onClick={() => open('confirm', r)}>Xác nhận</button>

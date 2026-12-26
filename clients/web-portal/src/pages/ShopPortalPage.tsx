@@ -38,6 +38,7 @@ import { ShippingLabelModal } from '../components/ShippingLabelModal';
 import { ComplaintModal, RatingModal } from '../components/shop/ShopModals';
 import { extApi } from '../services/extendedApi';
 import type { PackageTemplate } from '../types/extended';
+import { Dialog } from '../components/Dialog';
 
 const COD_STATUS_LABEL: Record<string, string> = {
   PENDING: 'COD chờ thu',
@@ -145,8 +146,9 @@ export function ShopPortalPage() {
     if (list.length === 0) return null;
     return (
       <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-        <BookUser className="h-4 w-4 shrink-0 text-spx-orange" />
+        <BookUser className="h-4 w-4 shrink-0 text-spx-dark" />
         <select
+          aria-label={type === 'PICKUP' ? 'Chọn địa chỉ lấy hàng từ sổ địa chỉ' : 'Chọn địa chỉ giao hàng từ sổ địa chỉ'}
           value={picked[type]}
           onChange={(e) => {
             const entry = list.find((a) => String(a.id) === e.target.value);
@@ -344,11 +346,11 @@ export function ShopPortalPage() {
         </div>
         <div className="flex items-center gap-4">
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right shadow-sm">
-            <div className="text-[11px] font-semibold text-slate-400">Tổng COD của Shop</div>
-            <div className="text-base font-black text-spx-orange">{formatCurrency(totalCod)}</div>
+            <div className="text-[11px] font-semibold text-slate-500">Tổng COD của Shop</div>
+            <div className="text-base font-black text-spx-dark">{formatCurrency(totalCod)}</div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right shadow-sm">
-            <div className="text-[11px] font-semibold text-slate-400">Số đơn đã tạo</div>
+            <div className="text-[11px] font-semibold text-slate-500">Số đơn đã tạo</div>
             <div className="text-base font-black text-slate-900">{orders.length} đơn</div>
           </div>
         </div>
@@ -370,7 +372,7 @@ export function ShopPortalPage() {
         {/* Form Create Order */}
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <PlusCircle className="h-5 w-5 text-spx-orange" />
+            <PlusCircle className="h-5 w-5 text-spx-dark" />
             Tạo vận đơn mới (Toàn quốc)
           </h2>
 
@@ -378,7 +380,7 @@ export function ShopPortalPage() {
             {addressBook.length === 0 && (
               <div className="text-[11px] text-slate-500">
                 Mẹo: lưu địa chỉ quen trong{' '}
-                <Link to="/profile" className="font-semibold text-spx-orange hover:underline">
+                <Link to="/profile" className="font-semibold text-spx-dark hover:underline">
                   Sổ địa chỉ
                 </Link>{' '}
                 để chọn nhanh khi tạo đơn.
@@ -387,10 +389,11 @@ export function ShopPortalPage() {
             {addressPicker('PICKUP')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-sender-district" className="block text-xs font-semibold text-slate-600">
                   Khu vực lấy hàng (Shop)
                 </label>
                 <select
+                  id="order-sender-district"
                   value={form.senderDistrict}
                   onChange={(e) => { setForm({ ...form, senderDistrict: e.target.value }); unpick('PICKUP'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
@@ -411,10 +414,11 @@ export function ShopPortalPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-sender-address" className="block text-xs font-semibold text-slate-600">
                   Địa chỉ lấy chi tiết
                 </label>
                 <input
+                  id="order-sender-address"
                   type="text"
                   required
                   value={form.senderAddress}
@@ -427,10 +431,11 @@ export function ShopPortalPage() {
             {addressPicker('DELIVERY')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-name" className="block text-xs font-semibold text-slate-600">
                   Tên người nhận
                 </label>
                 <input
+                  id="order-receiver-name"
                   type="text"
                   required
                   value={form.receiverName}
@@ -439,10 +444,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-phone" className="block text-xs font-semibold text-slate-600">
                   SĐT người nhận
                 </label>
                 <input
+                  id="order-receiver-phone"
                   type="text"
                   required
                   value={form.receiverPhone}
@@ -454,10 +460,11 @@ export function ShopPortalPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-district" className="block text-xs font-semibold text-slate-600">
                   Khu vực / Tỉnh thành nhận
                 </label>
                 <select
+                  id="order-receiver-district"
                   value={form.receiverDistrict}
                   onChange={(e) => { setForm({ ...form, receiverDistrict: e.target.value }); unpick('DELIVERY'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
@@ -477,10 +484,11 @@ export function ShopPortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-address" className="block text-xs font-semibold text-slate-600">
                   Địa chỉ giao chi tiết
                 </label>
                 <input
+                  id="order-receiver-address"
                   type="text"
                   required
                   value={form.receiverAddress}
@@ -492,8 +500,9 @@ export function ShopPortalPage() {
 
             {templates.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu</label>
+                <label htmlFor="order-template" className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu</label>
                 <select
+                  id="order-template"
                   defaultValue=""
                   onChange={(e) => applyTemplate(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
@@ -509,10 +518,11 @@ export function ShopPortalPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600">
+              <label htmlFor="order-item-name" className="block text-xs font-semibold text-slate-600">
                 Tên hàng hóa / Kiện hàng
               </label>
               <input
+                id="order-item-name"
                 type="text"
                 required
                 value={form.itemName}
@@ -523,10 +533,11 @@ export function ShopPortalPage() {
 
             <div className="grid grid-cols-4 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-actual-weight-gram" className="block text-[11px] font-semibold text-slate-600">
                   KL thực (g)
                 </label>
                 <input
+                  id="order-actual-weight-gram"
                   type="number"
                   min={1}
                   required
@@ -538,10 +549,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-length-cm" className="block text-[11px] font-semibold text-slate-600">
                   Dài (cm)
                 </label>
                 <input
+                  id="order-length-cm"
                   type="number"
                   min={1}
                   value={form.lengthCm}
@@ -550,10 +562,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-width-cm" className="block text-[11px] font-semibold text-slate-600">
                   Rộng (cm)
                 </label>
                 <input
+                  id="order-width-cm"
                   type="number"
                   min={1}
                   value={form.widthCm}
@@ -562,10 +575,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-height-cm" className="block text-[11px] font-semibold text-slate-600">
                   Cao (cm)
                 </label>
                 <input
+                  id="order-height-cm"
                   type="number"
                   min={1}
                   value={form.heightCm}
@@ -577,22 +591,24 @@ export function ShopPortalPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-cod-amount" className="block text-xs font-semibold text-slate-600">
                   Tiền thu hộ COD (VNĐ)
                 </label>
                 <input
+                  id="order-cod-amount"
                   type="number"
                   min={0}
                   value={form.codAmount}
                   onChange={(e) => setForm({ ...form, codAmount: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-spx-orange"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-spx-dark"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-note" className="block text-xs font-semibold text-slate-600">
                   Ghi chú giao hàng
                 </label>
                 <input
+                  id="order-note"
                   type="text"
                   value={form.note}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
@@ -629,11 +645,11 @@ export function ShopPortalPage() {
             {feePreview && (
               <div className="rounded-xl border border-orange-200 bg-spx-light p-3.5 text-xs">
                 <div className="flex items-center justify-between font-bold text-slate-900">
-                  <span className="inline-flex items-center gap-1.5 text-spx-orange">
+                  <span className="inline-flex items-center gap-1.5 text-spx-deep">
                     <Calculator className="h-4 w-4" />
                     Ước tính cước vận chuyển tự động
                   </span>
-                  <span className="text-base font-black text-spx-orange">
+                  <span className="text-base font-black text-spx-deep">
                     {formatCurrency(feePreview.shippingFee)}
                   </span>
                 </div>
@@ -654,7 +670,7 @@ export function ShopPortalPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white shadow-sm hover:bg-spx-dark transition disabled:opacity-60"
+              className="w-full rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white shadow-sm hover:bg-spx-deep transition disabled:opacity-60"
             >
               {submitting ? 'Đang tạo vận đơn...' : 'Tạo Vận Đơn & Sinh Tem A6'}
             </button>
@@ -665,7 +681,7 @@ export function ShopPortalPage() {
         <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Package className="h-5 w-5 text-spx-orange" />
+              <Package className="h-5 w-5 text-spx-dark" />
               Danh sách vận đơn đã gửi
             </h2>
             <button
@@ -708,7 +724,7 @@ export function ShopPortalPage() {
                           <div className="font-mono font-bold text-slate-900">
                             {order.trackingCode}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500">
                             {formatDateTime(order.createdAt)}
                           </div>
                         </td>
@@ -733,7 +749,7 @@ export function ShopPortalPage() {
                           <div className="font-semibold text-slate-800">
                             Phí: {formatCurrency(order.shippingFee)}
                           </div>
-                          <div className="font-bold text-spx-orange">
+                          <div className="font-bold text-spx-dark">
                             COD: {formatCurrency(order.codAmount)}
                           </div>
                           {order.codAmount > 0 && order.codStatus && COD_STATUS_LABEL[order.codStatus] && (
@@ -764,7 +780,7 @@ export function ShopPortalPage() {
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleOpenLabel(order.trackingCode)}
-                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
                             >
                               <Printer className="h-3.5 w-3.5" />
                               Tem A6
@@ -789,7 +805,7 @@ export function ShopPortalPage() {
                             )}
                             {order.orderStatus === 'DELIVERED' && order.assignedShipperCode && (
                               order.ratingStars ? (
-                                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-500" title={order.ratingComment || ''}>
+                                <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-700" title={order.ratingComment || ''}>
                                   {order.ratingStars}<Star className="h-3 w-3 fill-amber-400" />
                                 </span>
                               ) : (
@@ -859,7 +875,7 @@ export function ShopPortalPage() {
 
       {/* UC10: Cancel order confirmation */}
       {cancelTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <Dialog label={`Hủy vận đơn ${cancelTarget}`} onClose={() => setCancelTarget(null)} className="bg-slate-900/60">
           <form
             onSubmit={handleCancelSubmit}
             className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"
@@ -872,8 +888,9 @@ export function ShopPortalPage() {
               Chỉ hủy được khi tài xế chưa lấy hàng. Nếu đơn đã được gán tài xế, hệ thống sẽ tự
               thu hồi đơn khỏi danh sách lấy hàng của tài xế.
             </p>
-            <label className="block text-xs font-semibold text-slate-600">Lý do hủy</label>
+            <label htmlFor="order-cancel-reason" className="block text-xs font-semibold text-slate-600">Lý do hủy</label>
             <textarea
+              id="order-cancel-reason"
               rows={3}
               maxLength={255}
               value={cancelReason}
@@ -897,7 +914,7 @@ export function ShopPortalPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

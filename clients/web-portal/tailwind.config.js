@@ -7,6 +7,7 @@ export default {
         spx: {
           orange: '#EE4D2D',
           dark: '#D73211',
+          deep: '#B3260A',
           light: '#FFF3EF',
         },
       },
