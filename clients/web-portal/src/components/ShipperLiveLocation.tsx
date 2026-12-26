@@ -46,7 +46,7 @@ export function ShipperLiveLocation({ trackingCode, status }: { trackingCode: st
     <div className="mt-6 rounded-xl border border-slate-200 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <Navigation className="h-4 w-4 text-spx-orange" /> Vị trí tài xế
+          <Navigation className="h-4 w-4 text-spx-dark" /> Vị trí tài xế
         </div>
         {loc.available ? (
           <div className="text-xs text-slate-600">

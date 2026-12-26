@@ -38,7 +38,7 @@ export function AdminOperationsPage() {
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <Settings2 className="h-6 w-6 text-spx-orange" /> Vận hành hệ thống
+          <Settings2 className="h-6 w-6 text-spx-dark" /> Vận hành hệ thống
         </h1>
         <p className="text-sm text-slate-500">Bưu cục · Dòng tiền COD · Khiếu nại · Bảng giá · Báo cáo · Thông báo</p>
       </div>

@@ -183,7 +183,7 @@ export function ProfilePage() {
         setSuccess(null);
       }}
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition ${
-        tab === t ? 'bg-white text-spx-orange shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        tab === t ? 'bg-white text-spx-dark shadow-sm' : 'text-slate-600 hover:text-slate-900'
       }`}
     >
       <Icon className="h-4 w-4" />
@@ -263,7 +263,7 @@ export function ProfilePage() {
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-xl bg-spx-orange px-5 py-2.5 text-sm font-bold text-white hover:bg-spx-dark disabled:opacity-60"
+                className="rounded-xl bg-spx-dark px-5 py-2.5 text-sm font-bold text-white hover:bg-spx-deep disabled:opacity-60"
               >
                 {busy ? 'Đang lưu...' : 'Lưu thay đổi'}
               </button>
@@ -313,7 +313,7 @@ export function ProfilePage() {
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-xl bg-spx-orange px-5 py-2.5 text-sm font-bold text-white hover:bg-spx-dark disabled:opacity-60"
+                className="rounded-xl bg-spx-dark px-5 py-2.5 text-sm font-bold text-white hover:bg-spx-deep disabled:opacity-60"
               >
                 {busy ? 'Đang xử lý...' : 'Đổi mật khẩu'}
               </button>
@@ -333,7 +333,7 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setEditing({ id: null, data: { ...EMPTY_ADDRESS } })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-spx-orange px-3 py-2 text-xs font-bold text-white hover:bg-spx-dark"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-spx-dark px-3 py-2 text-xs font-bold text-white hover:bg-spx-deep"
               >
                 <Plus className="h-4 w-4" /> Thêm địa chỉ
               </button>
@@ -343,11 +343,11 @@ export function ProfilePage() {
               const list = addresses.filter((a) => a.addressType === type);
               return (
                 <div key={type} className="mt-5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     {ADDRESS_TYPE_LABEL[type]} · {list.length}
                   </div>
                   {list.length === 0 && (
-                    <div className="mt-2 rounded-xl border border-dashed border-slate-200 px-4 py-3 text-xs text-slate-400">
+                    <div className="mt-2 rounded-xl border border-dashed border-slate-200 px-4 py-3 text-xs text-slate-500">
                       Chưa có địa chỉ nào.
                     </div>
                   )}
@@ -363,7 +363,7 @@ export function ProfilePage() {
                           <div className="font-bold text-slate-900">
                             {a.label}
                             {a.isDefault && (
-                              <span className="ml-2 rounded-full bg-spx-orange px-2 py-0.5 text-[10px] text-white">
+                              <span className="ml-2 rounded-full bg-spx-dark px-2 py-0.5 text-[10px] text-white">
                                 Mặc định
                               </span>
                             )}
@@ -375,7 +375,7 @@ export function ProfilePage() {
                                 title="Đặt làm mặc định"
                       aria-label={`Đặt làm mặc định: ${a.label || a.addressLine}`}
                                 onClick={() => makeDefault(a.id)}
-                                className="rounded p-1 text-slate-400 hover:text-amber-500"
+                                className="rounded p-1 text-slate-500 hover:text-amber-500"
                               >
                                 <Star className="h-4 w-4" />
                               </button>
@@ -398,7 +398,7 @@ export function ProfilePage() {
                                   },
                                 })
                               }
-                              className="rounded p-1 text-slate-400 hover:text-spx-orange"
+                              className="rounded p-1 text-slate-500 hover:text-spx-dark"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -407,7 +407,7 @@ export function ProfilePage() {
                               title="Xóa"
                     aria-label={`Xóa địa chỉ: ${a.label || a.addressLine}`}
                               onClick={() => removeAddress(a)}
-                              className="rounded p-1 text-slate-400 hover:text-rose-600"
+                              className="rounded p-1 text-slate-500 hover:text-rose-600"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -439,7 +439,7 @@ export function ProfilePage() {
               <h2 className="text-base font-bold text-slate-900">
                 {editing.id == null ? 'Thêm địa chỉ mới' : 'Sửa địa chỉ'}
               </h2>
-              <button type="button" onClick={() => setEditing(null)} aria-label="Đóng" className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={() => setEditing(null)} aria-label="Đóng" className="text-slate-500 hover:text-slate-700">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -540,7 +540,7 @@ export function ProfilePage() {
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-xl bg-spx-orange px-4 py-2 text-xs font-bold text-white hover:bg-spx-dark disabled:opacity-60"
+                className="rounded-xl bg-spx-dark px-4 py-2 text-xs font-bold text-white hover:bg-spx-deep disabled:opacity-60"
               >
                 {busy ? 'Đang lưu...' : 'Lưu địa chỉ'}
               </button>

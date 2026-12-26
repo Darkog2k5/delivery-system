@@ -74,7 +74,7 @@ export function ShippingLabelModal({ label, onClose }: Props) {
             {/* Header */}
             <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
               <div>
-                <div className="text-lg font-black tracking-tight text-spx-orange">
+                <div className="text-lg font-black tracking-tight text-spx-dark">
                   FDELI EXPRESS
                 </div>
                 <div className="text-[10px] font-semibold uppercase text-slate-500">
@@ -146,7 +146,7 @@ export function ShippingLabelModal({ label, onClose }: Props) {
                   <div className="text-[10px] font-bold uppercase text-slate-600">
                     Tiền thu hộ (COD)
                   </div>
-                  <div className="text-base font-black text-spx-orange">
+                  <div className="text-base font-black text-spx-dark">
                     {formatCurrency(label.codAmount)}
                   </div>
                 </div>
@@ -177,7 +177,7 @@ export function ShippingLabelModal({ label, onClose }: Props) {
           </button>
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-spx-orange px-4 py-2 text-xs font-semibold text-white hover:bg-spx-dark"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-spx-dark px-4 py-2 text-xs font-semibold text-white hover:bg-spx-deep"
           >
             <Printer className="h-4 w-4" />
             In Tem A6

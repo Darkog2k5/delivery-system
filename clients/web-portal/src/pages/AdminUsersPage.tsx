@@ -103,7 +103,7 @@ export function AdminUsersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <Users className="h-6 w-6 text-spx-orange" /> Quản trị người dùng
+            <Users className="h-6 w-6 text-spx-dark" /> Quản trị người dùng
           </h1>
           <p className="text-sm text-slate-500">Khóa / mở khóa tài khoản vi phạm · Duyệt hồ sơ tài xế mới đăng ký</p>
         </div>
@@ -150,7 +150,7 @@ export function AdminUsersPage() {
         <div className="flex-1 min-w-[200px]">
           <label htmlFor="users-keyword" className="block text-[11px] font-semibold text-slate-500">Tìm theo mã, tên, SĐT</label>
           <div className="relative mt-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
             <input
               id="users-keyword"
               value={keyword}
@@ -160,7 +160,7 @@ export function AdminUsersPage() {
             />
           </div>
         </div>
-        <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-spx-orange px-4 py-2 text-xs font-bold text-white hover:bg-spx-dark">
+        <button type="submit" className="inline-flex items-center gap-1.5 rounded-xl bg-spx-dark px-4 py-2 text-xs font-bold text-white hover:bg-spx-deep">
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Lọc
         </button>
       </form>
@@ -187,7 +187,7 @@ export function AdminUsersPage() {
           <tbody className="divide-y divide-slate-100">
             {users.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
                   {loading ? 'Đang tải...' : 'Không có người dùng phù hợp'}
                 </td>
               </tr>
@@ -203,11 +203,11 @@ export function AdminUsersPage() {
                   </td>
                   <td className="px-4 py-3">
                     {ROLE_LABEL[u.role] || u.role}
-                    {u.hubCode && <div className="text-[11px] text-slate-400">{u.hubCode}</div>}
+                    {u.hubCode && <div className="text-[11px] text-slate-500">{u.hubCode}</div>}
                   </td>
                   <td className="px-4 py-3">
                     <div>{u.phone}</div>
-                    {u.email && <div className="text-slate-400">{u.email}</div>}
+                    {u.email && <div className="text-slate-500">{u.email}</div>}
                   </td>
                   <td className="px-4 py-3">
                     {statusBadge(u)}
@@ -337,7 +337,7 @@ export function AdminUsersPage() {
               <button type="button" onClick={() => setAction(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">
                 Hủy
               </button>
-              <button type="submit" className="rounded-xl bg-spx-orange px-4 py-2 text-xs font-bold text-white hover:bg-spx-dark">
+              <button type="submit" className="rounded-xl bg-spx-dark px-4 py-2 text-xs font-bold text-white hover:bg-spx-deep">
                 Xác nhận
               </button>
             </div>

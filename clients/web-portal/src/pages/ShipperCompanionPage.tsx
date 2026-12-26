@@ -199,7 +199,7 @@ function ShipperCompanionContent() {
               onClick={() => setTab(t.id as ShipperTab)}
               className={`min-w-0 truncate px-1 py-2.5 text-center border-b-2 transition ${
                 tab === t.id
-                  ? 'border-spx-orange text-spx-orange'
+                  ? 'border-spx-orange text-spx-dark'
                   : 'border-transparent text-slate-500'
               }`}
             >
@@ -259,7 +259,7 @@ function ShipperCompanionContent() {
                       <strong>Giao:</strong> {order.receiverName} · {order.receiverAddress},{' '}
                       {order.receiverDistrict}
                     </div>
-                    <div className="font-bold text-spx-orange mt-1">
+                    <div className="font-bold text-spx-dark mt-1">
                       Thu hộ COD: {formatCurrency(order.codAmount)}
                     </div>
                     {formatEtaRange(order.estimatedDeliveryFrom, order.estimatedDeliveryTo) && (
@@ -280,7 +280,7 @@ function ShipperCompanionContent() {
                   {order.orderStatus === 'WAITING_FOR_PICKUP' && (
                     <div className="pt-2 border-t border-slate-100 space-y-2">
                       <div className="flex items-center gap-1.5">
-                        <QrCode className="h-4 w-4 text-slate-400 shrink-0" />
+                        <QrCode className="h-4 w-4 text-slate-500 shrink-0" />
                         <input
                           type="text"
                           value={barcodeInput[order.trackingCode] ?? order.trackingCode}
@@ -297,7 +297,7 @@ function ShipperCompanionContent() {
                       </div>
                       <button
                         onClick={() => handlePickup(order.trackingCode)}
-                        className="w-full rounded-xl bg-spx-orange py-2 font-bold text-white hover:bg-spx-dark"
+                        className="w-full rounded-xl bg-spx-dark py-2 font-bold text-white hover:bg-spx-deep"
                       >
                         Quét Barcode &amp; Xác nhận Đã Lấy Hàng
                       </button>
@@ -316,7 +316,7 @@ function ShipperCompanionContent() {
                   {order.orderStatus === 'IN_TRANSIT' && (
                     <button
                       onClick={() => handleTransit(order.trackingCode, 'OUT_FOR_DELIVERY')}
-                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-spx-orange py-2 font-bold text-white hover:bg-spx-dark"
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-spx-dark py-2 font-bold text-white hover:bg-spx-deep"
                     >
                       Bắt đầu Đi Giao Hàng <ArrowRight className="h-3.5 w-3.5" />
                     </button>

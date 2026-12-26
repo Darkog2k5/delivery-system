@@ -106,7 +106,7 @@ export function HubsSection() {
                 const dirty = !!transfer[s.shipperCode];
                 return (
                   <tr key={s.shipperCode}>
-                    <td className="py-2"><b>{s.fullName}</b><div className="font-mono text-[10px] text-slate-400">{s.shipperCode}</div></td>
+                    <td className="py-2"><b>{s.fullName}</b><div className="font-mono text-[10px] text-slate-500">{s.shipperCode}</div></td>
                     <td>{s.isOnline ? <Badge tone="green">Online</Badge> : <Badge>Offline</Badge>}</td>
                     <td>{s.activeOrdersCount}</td>
                     <td>

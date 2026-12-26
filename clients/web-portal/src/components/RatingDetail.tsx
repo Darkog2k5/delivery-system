@@ -53,7 +53,7 @@ export function RatingDetail({ summary }: { summary: ShipperRatingSummary }) {
       <div className="flex items-center justify-between text-slate-500">
         <span>{starFilter ? `Đang lọc ${starFilter} sao (${rows.length})` : 'Tất cả nhận xét'} · bấm vào thanh sao để lọc</span>
         {starFilter > 0 && (
-          <button type="button" className="font-semibold text-spx-orange" onClick={() => setStarFilter(0)}>
+          <button type="button" className="font-semibold text-spx-dark" onClick={() => setStarFilter(0)}>
             Bỏ lọc
           </button>
         )}
@@ -71,11 +71,11 @@ export function RatingDetail({ summary }: { summary: ShipperRatingSummary }) {
                     <Star key={k} className={`h-3.5 w-3.5 ${k < r.stars ? 'fill-amber-400' : 'text-slate-300'}`} />
                   ))}
                 </span>
-                <span className="text-[10px] text-slate-400">{fmtTime(r.ratedAt)}</span>
+                <span className="text-[10px] text-slate-500">{fmtTime(r.ratedAt)}</span>
               </div>
-              <div className="mt-1 text-slate-700">{r.comment || <i className="text-slate-400">Không có nhận xét</i>}</div>
+              <div className="mt-1 text-slate-700">{r.comment || <i className="text-slate-500">Không có nhận xét</i>}</div>
               {(r.customerCode || r.trackingCode) && (
-                <div className="mt-0.5 font-mono text-[10px] text-slate-400">
+                <div className="mt-0.5 font-mono text-[10px] text-slate-500">
                   {r.customerCode} · {r.trackingCode}
                 </div>
               )}

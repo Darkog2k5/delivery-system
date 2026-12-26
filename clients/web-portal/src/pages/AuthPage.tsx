@@ -132,7 +132,7 @@ export function AuthPage() {
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md">
-        <div className="flex items-center gap-2.5 text-spx-orange">
+        <div className="flex items-center gap-2.5 text-spx-dark">
           <ShieldCheck className="h-6 w-6" />
           <h1 className="text-xl font-bold text-slate-900">
             Đăng Nhập Hệ Thống FDeli (JWT RBAC)
@@ -151,7 +151,7 @@ export function AuthPage() {
               setInfo(null);
             }}
             className={`rounded-lg py-2 transition ${
-              mode === 'login' ? 'bg-white text-spx-orange shadow-sm' : 'text-slate-600'
+              mode === 'login' ? 'bg-white text-spx-dark shadow-sm' : 'text-slate-600'
             }`}
           >
             Đăng nhập
@@ -164,7 +164,7 @@ export function AuthPage() {
               setInfo(null);
             }}
             className={`rounded-lg py-2 transition ${
-              mode === 'register' ? 'bg-white text-spx-orange shadow-sm' : 'text-slate-600'
+              mode === 'register' ? 'bg-white text-spx-dark shadow-sm' : 'text-slate-600'
             }`}
           >
             Đăng ký tài khoản
@@ -191,12 +191,12 @@ export function AuthPage() {
                 setError(null);
                 setInfo(null);
               }}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-spx-orange"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-spx-dark"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Quay lại đăng nhập
             </button>
             <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <KeyRound className="h-4 w-4 text-spx-orange" /> Khôi phục mật khẩu bằng mã khôi phục
+              <KeyRound className="h-4 w-4 text-spx-dark" /> Khôi phục mật khẩu bằng mã khôi phục
             </div>
             <p className="text-xs text-slate-500">
               Dùng một trong các mã khôi phục bạn nhận được khi đăng ký (hoặc khi tạo bộ mã mới trong Hồ sơ).
@@ -269,12 +269,12 @@ export function AuthPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white hover:bg-spx-dark transition disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white hover:bg-spx-deep transition disabled:opacity-60"
               >
                 <KeyRound className="h-4 w-4" />
                 {loading ? 'Đang xử lý...' : 'Đặt lại mật khẩu'}
               </button>
-              <p className="text-center text-[11px] text-slate-400">
+              <p className="text-center text-[11px] text-slate-500">
                 Mất cả mật khẩu lẫn mã khôi phục? Vui lòng liên hệ Quản trị viên để được cấp lại.
               </p>
             </form>
@@ -286,7 +286,7 @@ export function AuthPage() {
                 Số điện thoại hoặc Mã tài khoản
               </label>
               <div className="relative mt-1">
-                <Phone className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Phone className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
                 <input
                   id="auth-identifier"
                   type="text"
@@ -304,7 +304,7 @@ export function AuthPage() {
                 Mật khẩu
               </label>
               <div className="relative mt-1">
-                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
                 <input
                   id="auth-password"
                   type="password"
@@ -319,7 +319,7 @@ export function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white hover:bg-spx-dark transition disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white hover:bg-spx-deep transition disabled:opacity-60"
             >
               <LogIn className="h-4 w-4" />
               {loading ? 'Đang xác thực...' : 'Đăng nhập'}
@@ -329,35 +329,35 @@ export function AuthPage() {
               <button
                 type="button"
                 onClick={openForgot}
-                className="text-xs font-semibold text-spx-orange hover:underline"
+                className="text-xs font-semibold text-spx-dark hover:underline"
               >
                 Quên mật khẩu?
               </button>
             </div>
 
             <div className="border-t border-slate-100 pt-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Điền nhanh tài khoản Demo (Pass: 123456)
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                 <button
                   type="button"
                   onClick={() => fillDemo('SHOP_01')}
-                  className="rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+                  className="rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
                 >
                   Shop 01
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemo('ADMIN_01')}
-                  className="rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+                  className="rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
                 >
                   Admin 01
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemo('SHIPPER_01')}
-                  className="rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+                  className="rounded-lg border border-slate-200 py-1.5 font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
                 >
                   Shipper 01
                 </button>
@@ -442,7 +442,7 @@ export function AuthPage() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white hover:bg-spx-dark transition disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white hover:bg-spx-deep transition disabled:opacity-60"
             >
               <UserPlus className="h-4 w-4" />
               {loading ? 'Đang tạo tài khoản...' : 'Đăng ký ngay'}

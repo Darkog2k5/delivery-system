@@ -34,7 +34,7 @@ export function ShopFinancePage() {
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-          <Wallet className="h-6 w-6 text-spx-orange" /> Tiền &amp; Tiện ích Shop
+          <Wallet className="h-6 w-6 text-spx-dark" /> Tiền &amp; Tiện ích Shop
         </h1>
         <p className="text-sm text-slate-500">Dòng tiền COD &amp; đối soát · Khiếu nại · Mẫu hàng · Tạo đơn hàng loạt</p>
       </div>
@@ -86,7 +86,7 @@ function CodTab() {
               <tbody className="divide-y divide-slate-100">
                 {data.settlements.map((s) => (
                   <tr key={s.settlementCode}>
-                    <td className="py-2 font-mono font-bold">{s.settlementCode}<div className="text-[10px] font-normal text-slate-400">{s.transferRef}</div></td>
+                    <td className="py-2 font-mono font-bold">{s.settlementCode}<div className="text-[10px] font-normal text-slate-500">{s.transferRef}</div></td>
                     <td>{s.orderCount}</td>
                     <td>{vnd(s.totalCod)}</td>
                     <td className="text-rose-600">-{vnd(s.totalShippingFee)}</td>
@@ -165,8 +165,8 @@ function CodOrdersCard({ orders }: { orders: CodOrder[] }) {
               <tr>
                 <th className="py-2">Vận đơn</th>
                 <th>Người nhận</th>
-                <th><button type="button" className="uppercase hover:text-spx-orange" onClick={() => toggleSort('cod')}>COD{arrow('cod')}</button></th>
-                <th><button type="button" className="uppercase hover:text-spx-orange" onClick={() => toggleSort('fee')}>Cước{arrow('fee')}</button></th>
+                <th><button type="button" className="uppercase hover:text-spx-dark" onClick={() => toggleSort('cod')}>COD{arrow('cod')}</button></th>
+                <th><button type="button" className="uppercase hover:text-spx-dark" onClick={() => toggleSort('fee')}>Cước{arrow('fee')}</button></th>
                 <th>Tiền COD</th>
                 <th>Thanh toán cước</th>
                 <th>Kỳ đối soát</th>
@@ -217,7 +217,7 @@ function ComplaintsTab() {
                   {c.compensationAmount ? <> · Bồi thường <b className="text-emerald-600">{vnd(c.compensationAmount)}</b>{c.settlementCode ? ` (kỳ ${c.settlementCode})` : ' — cộng vào kỳ đối soát tới'}</> : null}
                 </div>
               )}
-              <div className="mt-1 text-[10px] text-slate-400">Gửi {fmtTime(c.createdAt)}{c.resolvedAt ? ` · xử lý ${fmtTime(c.resolvedAt)}` : ''}</div>
+              <div className="mt-1 text-[10px] text-slate-500">Gửi {fmtTime(c.createdAt)}{c.resolvedAt ? ` · xử lý ${fmtTime(c.resolvedAt)}` : ''}</div>
             </div>
           ))}
         </div>
@@ -352,7 +352,7 @@ function BulkTab() {
   return (
     <div className="space-y-5">
       <Card
-        title={<span className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-spx-orange" /> Tạo đơn hàng loạt từ file CSV</span>}
+        title={<span className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-spx-dark" /> Tạo đơn hàng loạt từ file CSV</span>}
         actions={<button className={btnGhost} onClick={downloadSample}><Download className="h-3.5 w-3.5" /> Tải file mẫu</button>}
       >
         <div className="grid gap-4 md:grid-cols-3">
@@ -416,7 +416,7 @@ function BulkTab() {
                 {result.preview.map((p, i) => (
                   <tr key={p.row}>
                     <td className="py-1.5">{p.row}</td>
-                    <td>{p.receiverName}<div className="text-[10px] text-slate-400">{p.receiverPhone}</div></td>
+                    <td>{p.receiverName}<div className="text-[10px] text-slate-500">{p.receiverPhone}</div></td>
                     <td>{p.receiverDistrict}</td>
                     <td>{p.itemName}</td>
                     <td>{p.weightGram}g</td>

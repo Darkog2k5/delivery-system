@@ -140,7 +140,7 @@ export function PublicTrackingPage() {
 
         <form onSubmit={handleSubmit} className="mt-5 flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-400" />
+            <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-slate-500" />
             <input
               type="text"
               value={codeInput}
@@ -153,7 +153,7 @@ export function PublicTrackingPage() {
           <button
             type="submit"
             disabled={loading}
-            className="rounded-xl bg-spx-orange px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-spx-dark transition disabled:opacity-60"
+            className="rounded-xl bg-spx-dark px-6 py-3 text-sm font-bold text-white shadow-md hover:bg-spx-deep transition disabled:opacity-60"
           >
             {loading ? 'Đang tra cứu...' : 'Tra cứu vận đơn'}
           </button>
@@ -189,7 +189,7 @@ export function PublicTrackingPage() {
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-800">
           <XCircle className="h-5 w-5 shrink-0 text-rose-600 mt-0.5" />
           <div>
-            <h3 className="text-sm font-bold">{rateLimited ? 'Tạm thời bị giới hạn tra cứu' : 'Không tìm thấy thông tin vận đơn'}</h3>
+            <h2 className="text-sm font-bold">{rateLimited ? 'Tạm thời bị giới hạn tra cứu' : 'Không tìm thấy thông tin vận đơn'}</h2>
             <p className="mt-0.5 text-sm">{errorMsg}</p>
           </div>
         </div>
@@ -200,7 +200,7 @@ export function PublicTrackingPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
               <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                <div className="text-xs font-medium uppercase tracking-wider text-slate-500">
                   Mã vận đơn FDeli
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-3">
@@ -256,8 +256,8 @@ export function PublicTrackingPage() {
                       isFailed && active
                         ? 'border-rose-300 bg-rose-50 text-rose-700'
                         : completed
-                          ? 'border-spx-orange/30 bg-spx-light text-spx-orange'
-                          : 'border-slate-100 bg-slate-50 text-slate-400'
+                          ? 'border-spx-orange/30 bg-spx-light text-spx-deep'
+                          : 'border-slate-100 bg-slate-50 text-slate-500'
                     }`}
                   >
                     <div className="text-[11px] font-bold">
@@ -348,7 +348,7 @@ export function PublicTrackingPage() {
               </div>
               <div>
                 <div className="text-xs font-semibold text-slate-500">Tiền thu hộ (COD)</div>
-                <div className="mt-1 text-lg font-black text-spx-orange">
+                <div className="mt-1 text-lg font-black text-spx-dark">
                   {formatCurrency(tracking.codAmount)}
                 </div>
                 <div className="text-xs text-slate-500">
@@ -382,7 +382,7 @@ export function PublicTrackingPage() {
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Clock className="h-4 w-4 text-spx-orange" />
+              <Clock className="h-4 w-4 text-spx-dark" />
               Nhật ký hành trình chi tiết ({tracking.timeline.length} sự kiện)
             </h2>
 
@@ -394,7 +394,7 @@ export function PublicTrackingPage() {
                       index === 0
                         ? isInterruptedStatus(evt.status)
                           ? 'bg-rose-500'
-                          : 'bg-spx-orange'
+                          : 'bg-spx-dark'
                         : 'bg-slate-300'
                     }`}
                   />
@@ -410,7 +410,7 @@ export function PublicTrackingPage() {
                     </div>
                   </div>
                   <p className="mt-1 text-sm text-slate-600">{evt.description}</p>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-slate-400">
+                  <div className="mt-1 flex items-center gap-3 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3" /> {evt.location}
                     </span>

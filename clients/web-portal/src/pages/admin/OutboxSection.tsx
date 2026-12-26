@@ -66,7 +66,7 @@ export function OutboxSection() {
                   <Fragment key={m.messageId}>
                     <tr className="cursor-pointer hover:bg-slate-50" onClick={() => setOpen(open === m.messageId ? null : m.messageId)}>
                       <td className="py-2"><Badge tone={m.channel === 'SMS' ? 'blue' : 'orange'}>{m.channel}</Badge></td>
-                      <td className="font-mono">{m.recipient || '—'}<div className="text-[10px] text-slate-400">{m.targetUserCode || m.category}</div></td>
+                      <td className="font-mono">{m.recipient || '—'}<div className="text-[10px] text-slate-500">{m.targetUserCode || m.category}</div></td>
                       <td className="max-w-md truncate" title={m.body}>{m.subject ? <b>{m.subject}: </b> : null}{m.body}</td>
                       <td className="font-mono">{m.trackingCode || '—'}</td>
                       <td><Badge tone={m.status === 'SENT' ? 'green' : m.status === 'FAILED' ? 'red' : 'amber'}>{m.status}</Badge>{m.lastError && <div className="text-[10px] text-rose-600">{m.lastError}</div>}</td>

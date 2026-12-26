@@ -64,7 +64,7 @@ export function FeeReportSection() {
           <div className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
             {history.data?.map((h) => (
               <div key={h.version} className="rounded-xl border border-slate-200 p-2.5">
-                <div className="flex justify-between"><b>v{h.version}</b><span className="text-slate-400">{fmtTime(h.createdAt)} · {h.createdBy}</span></div>
+                <div className="flex justify-between"><b>v{h.version}</b><span className="text-slate-500">{fmtTime(h.createdAt)} · {h.createdBy}</span></div>
                 <div className="text-slate-600">
                   {vnd(h.baseFee)}/{h.baseDistanceKm}km · +{vnd(h.distanceStepFee)}/km · {h.baseWeightGram}g +{vnd(h.weightStepFee)}/{h.weightStepGram}g · ÷{h.volumetricDivisor} · phụ phí {h.surchargePercent}%
                 </div>
@@ -105,7 +105,7 @@ export function FeeReportSection() {
                   </div>
                 ))}
               </div>
-              <div className="flex justify-between text-[10px] text-slate-400"><span>{r.from}</span><span>{r.to}</span></div>
+              <div className="flex justify-between text-[10px] text-slate-500"><span>{r.from}</span><span>{r.to}</span></div>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               <div>

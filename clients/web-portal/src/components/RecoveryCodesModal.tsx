@@ -50,7 +50,7 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
   return (
     <Dialog label="Mã khôi phục mật khẩu" className="bg-slate-900/60 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-center gap-2 text-spx-orange">
+        <div className="flex items-center gap-2 text-spx-dark">
           <KeyRound className="h-5 w-5" />
           <h2 className="text-lg font-bold text-slate-900">Mã khôi phục mật khẩu</h2>
         </div>
@@ -66,7 +66,7 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
               key={code}
               className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-bold tracking-wider text-slate-800"
             >
-              <span className="w-4 text-right text-[10px] font-semibold text-slate-400">{i + 1}</span>
+              <span className="w-4 text-right text-[10px] font-semibold text-slate-500">{i + 1}</span>
               {code}
             </li>
           ))}
@@ -76,7 +76,7 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
           <button
             type="button"
             onClick={copy}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
             {copied ? 'Đã sao chép' : 'Sao chép'}
@@ -84,7 +84,7 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
           <button
             type="button"
             onClick={download}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
           >
             <Download className="h-4 w-4" /> Tải về (.txt)
           </button>
@@ -104,7 +104,7 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
           type="button"
           disabled={!saved}
           onClick={onDone}
-          className="mt-4 w-full rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white transition hover:bg-spx-dark disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 w-full rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white transition hover:bg-spx-deep disabled:cursor-not-allowed disabled:opacity-50"
         >
           Tiếp tục
         </button>

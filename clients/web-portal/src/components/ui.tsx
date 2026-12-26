@@ -5,7 +5,7 @@ import { Dialog } from './Dialog';
 
 export const inputCls = 'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-spx-orange focus:outline-none';
 export const btnPrimary =
-  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-spx-orange px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-spx-dark disabled:opacity-50';
+  'inline-flex items-center justify-center gap-1.5 rounded-xl bg-spx-dark px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-spx-deep disabled:opacity-50';
 export const btnGhost =
   'inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 export const btnDanger =
@@ -36,7 +36,7 @@ const TONES: Record<string, string> = {
   red: 'bg-rose-100 text-rose-700',
   blue: 'bg-sky-100 text-sky-700',
   slate: 'bg-slate-100 text-slate-600',
-  orange: 'bg-spx-light text-spx-orange',
+  orange: 'bg-spx-light text-spx-deep',
 };
 
 export function Badge({ tone = 'slate', children }: { tone?: keyof typeof TONES | string; children: ReactNode }) {
@@ -66,7 +66,7 @@ export function Alert({ kind, children, onClose }: { kind: 'error' | 'success' |
 }
 
 export function Stat({ label, value, hint, tone = 'slate' }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string }) {
-  const color = tone === 'orange' ? 'text-spx-orange' : tone === 'green' ? 'text-emerald-600' : tone === 'red' ? 'text-rose-600' : 'text-slate-900';
+  const color = tone === 'orange' ? 'text-spx-dark' : tone === 'green' ? 'text-emerald-600' : tone === 'red' ? 'text-rose-600' : 'text-slate-900';
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
@@ -86,7 +86,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
           aria-pressed={value === t.key}
           onClick={() => onChange(t.key)}
           className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-            value === t.key ? 'bg-spx-orange text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            value === t.key ? 'bg-spx-dark text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           {t.label}
@@ -105,7 +105,7 @@ export function Modal({ title, onClose, children, wide }: { title: ReactNode; on
       >
         <div className="mb-3 flex items-center justify-between">
           <h3 id={titleId} className="text-base font-bold text-slate-900">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="text-slate-400 hover:text-slate-700">
+          <button type="button" onClick={onClose} aria-label="Đóng" className="text-slate-500 hover:text-slate-700">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -120,7 +120,7 @@ export function Field({ label, children, hint }: { label: string; children: Reac
     <label className="block">
       <span className="block text-[11px] font-semibold text-slate-500">{label}</span>
       {children}
-      {hint && <span className="mt-0.5 block text-[11px] text-slate-400">{hint}</span>}
+      {hint && <span className="mt-0.5 block text-[11px] text-slate-500">{hint}</span>}
     </label>
   );
 }
@@ -169,7 +169,7 @@ export function Pagination({
   const pages = Array.from({ length: Math.min(5, totalPages) }, (_, i) => start + i);
   const btn = (active: boolean) =>
     `min-w-[2rem] rounded-lg px-2 py-1 text-xs font-semibold ${
-      active ? 'bg-spx-orange text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+      active ? 'bg-spx-dark text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
     } disabled:opacity-40`;
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">

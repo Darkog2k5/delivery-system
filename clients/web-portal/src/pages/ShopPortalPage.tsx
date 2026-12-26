@@ -146,7 +146,7 @@ export function ShopPortalPage() {
     if (list.length === 0) return null;
     return (
       <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-        <BookUser className="h-4 w-4 shrink-0 text-spx-orange" />
+        <BookUser className="h-4 w-4 shrink-0 text-spx-dark" />
         <select
           aria-label={type === 'PICKUP' ? 'Chọn địa chỉ lấy hàng từ sổ địa chỉ' : 'Chọn địa chỉ giao hàng từ sổ địa chỉ'}
           value={picked[type]}
@@ -346,11 +346,11 @@ export function ShopPortalPage() {
         </div>
         <div className="flex items-center gap-4">
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right shadow-sm">
-            <div className="text-[11px] font-semibold text-slate-400">Tổng COD của Shop</div>
-            <div className="text-base font-black text-spx-orange">{formatCurrency(totalCod)}</div>
+            <div className="text-[11px] font-semibold text-slate-500">Tổng COD của Shop</div>
+            <div className="text-base font-black text-spx-dark">{formatCurrency(totalCod)}</div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right shadow-sm">
-            <div className="text-[11px] font-semibold text-slate-400">Số đơn đã tạo</div>
+            <div className="text-[11px] font-semibold text-slate-500">Số đơn đã tạo</div>
             <div className="text-base font-black text-slate-900">{orders.length} đơn</div>
           </div>
         </div>
@@ -372,7 +372,7 @@ export function ShopPortalPage() {
         {/* Form Create Order */}
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <PlusCircle className="h-5 w-5 text-spx-orange" />
+            <PlusCircle className="h-5 w-5 text-spx-dark" />
             Tạo vận đơn mới (Toàn quốc)
           </h2>
 
@@ -380,7 +380,7 @@ export function ShopPortalPage() {
             {addressBook.length === 0 && (
               <div className="text-[11px] text-slate-500">
                 Mẹo: lưu địa chỉ quen trong{' '}
-                <Link to="/profile" className="font-semibold text-spx-orange hover:underline">
+                <Link to="/profile" className="font-semibold text-spx-dark hover:underline">
                   Sổ địa chỉ
                 </Link>{' '}
                 để chọn nhanh khi tạo đơn.
@@ -600,7 +600,7 @@ export function ShopPortalPage() {
                   min={0}
                   value={form.codAmount}
                   onChange={(e) => setForm({ ...form, codAmount: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-spx-orange"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-spx-dark"
                 />
               </div>
               <div>
@@ -645,11 +645,11 @@ export function ShopPortalPage() {
             {feePreview && (
               <div className="rounded-xl border border-orange-200 bg-spx-light p-3.5 text-xs">
                 <div className="flex items-center justify-between font-bold text-slate-900">
-                  <span className="inline-flex items-center gap-1.5 text-spx-orange">
+                  <span className="inline-flex items-center gap-1.5 text-spx-deep">
                     <Calculator className="h-4 w-4" />
                     Ước tính cước vận chuyển tự động
                   </span>
-                  <span className="text-base font-black text-spx-orange">
+                  <span className="text-base font-black text-spx-deep">
                     {formatCurrency(feePreview.shippingFee)}
                   </span>
                 </div>
@@ -670,7 +670,7 @@ export function ShopPortalPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full rounded-xl bg-spx-orange py-2.5 text-sm font-bold text-white shadow-sm hover:bg-spx-dark transition disabled:opacity-60"
+              className="w-full rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white shadow-sm hover:bg-spx-deep transition disabled:opacity-60"
             >
               {submitting ? 'Đang tạo vận đơn...' : 'Tạo Vận Đơn & Sinh Tem A6'}
             </button>
@@ -681,7 +681,7 @@ export function ShopPortalPage() {
         <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Package className="h-5 w-5 text-spx-orange" />
+              <Package className="h-5 w-5 text-spx-dark" />
               Danh sách vận đơn đã gửi
             </h2>
             <button
@@ -724,7 +724,7 @@ export function ShopPortalPage() {
                           <div className="font-mono font-bold text-slate-900">
                             {order.trackingCode}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500">
                             {formatDateTime(order.createdAt)}
                           </div>
                         </td>
@@ -749,7 +749,7 @@ export function ShopPortalPage() {
                           <div className="font-semibold text-slate-800">
                             Phí: {formatCurrency(order.shippingFee)}
                           </div>
-                          <div className="font-bold text-spx-orange">
+                          <div className="font-bold text-spx-dark">
                             COD: {formatCurrency(order.codAmount)}
                           </div>
                           {order.codAmount > 0 && order.codStatus && COD_STATUS_LABEL[order.codStatus] && (
@@ -780,7 +780,7 @@ export function ShopPortalPage() {
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               onClick={() => handleOpenLabel(order.trackingCode)}
-                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-orange"
+                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-spx-orange hover:text-spx-dark"
                             >
                               <Printer className="h-3.5 w-3.5" />
                               Tem A6

@@ -8,7 +8,7 @@ import { LeafletMap, MapMarker } from '../LeafletMap';
 import { Badge, errMsg } from '../ui';
 import { Dialog } from '../Dialog';
 
-const panelBtn = 'w-full rounded-xl bg-spx-orange py-2 text-xs font-bold text-white hover:bg-spx-dark disabled:opacity-50';
+const panelBtn = 'w-full rounded-xl bg-spx-dark py-2 text-xs font-bold text-white hover:bg-spx-deep disabled:opacity-50';
 
 // ---------------------------------------------------------------------------
 // UC31: Chia sẻ vị trí GPS THẬT của thiết bị (Geolocation watchPosition).
@@ -198,7 +198,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
             key={t}
             type="button"
             onClick={() => setType(t)}
-            className={`rounded-lg py-1.5 ${type === t ? 'bg-white text-spx-orange shadow' : 'text-slate-600'}`}
+            className={`rounded-lg py-1.5 ${type === t ? 'bg-white text-spx-dark shadow' : 'text-slate-600'}`}
           >
             {t === 'delivery' ? 'Tuyến giao hàng' : 'Tuyến lấy hàng'}
           </button>
@@ -238,7 +238,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
               </a>
               {route.stops.map((s) => (
                 <div key={s.trackingCode} className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-spx-orange font-black text-white">{s.sequence}</div>
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-spx-dark font-black text-white">{s.sequence}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-black">{s.trackingCode}</span>
@@ -255,7 +255,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
                       </div>
                     )}
                     <div className="mt-1 flex items-center justify-between">
-                      {s.codAmount > 0 ? <span className="font-bold text-spx-orange">COD {vnd(s.codAmount)}</span> : <span />}
+                      {s.codAmount > 0 ? <span className="font-bold text-spx-dark">COD {vnd(s.codAmount)}</span> : <span />}
                       <a href={s.navigationUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-sky-600">
                         Chỉ đường <ExternalLink className="h-3 w-3" />
                       </a>
@@ -321,7 +321,7 @@ export function ShipperCodPanel({ shipperCode, onChanged }: { shipperCode?: stri
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-xl bg-white p-3 shadow-sm">
           <div className="text-[10px] text-slate-500">Đang giữ (chưa nộp)</div>
-          <div className="text-lg font-black text-spx-orange">{vnd(data.pendingAmount)}</div>
+          <div className="text-lg font-black text-spx-dark">{vnd(data.pendingAmount)}</div>
           <div className="text-[10px] text-slate-500">{data.pendingOrders.length} đơn</div>
         </div>
         <div className="rounded-xl bg-white p-3 shadow-sm">
@@ -396,7 +396,7 @@ export function ShipperStatsPanel({ shipperCode }: { shipperCode?: string }) {
     <div className="space-y-3 text-xs">
       <div className="flex gap-1">
         {[7, 14, 30].map((d) => (
-          <button key={d} type="button" onClick={() => setDays(d)} className={`flex-1 rounded-lg py-1.5 font-bold ${days === d ? 'bg-spx-orange text-white' : 'bg-white text-slate-600'}`}>
+          <button key={d} type="button" onClick={() => setDays(d)} className={`flex-1 rounded-lg py-1.5 font-bold ${days === d ? 'bg-spx-dark text-white' : 'bg-white text-slate-600'}`}>
             {d} ngày
           </button>
         ))}
@@ -432,7 +432,7 @@ export function ShipperStatsPanel({ shipperCode }: { shipperCode?: string }) {
             </div>
           ))}
         </div>
-        <div className="mt-1 flex justify-between text-[9px] text-slate-400">
+        <div className="mt-1 flex justify-between text-[9px] text-slate-500">
           <span>{stats.from}</span>
           <span>{stats.to}</span>
         </div>
@@ -496,7 +496,7 @@ export function DeliverWithProofModal({ order, onClose, onDone }: { order: Dispa
         {order.codAmount > 0 && (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={codCollected} onChange={(e) => setCodCollected(e.target.checked)} />
-            Đã thu đủ COD <b className="text-spx-orange">{vnd(order.codAmount)}</b>
+            Đã thu đủ COD <b className="text-spx-dark">{vnd(order.codAmount)}</b>
           </label>
         )}
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 font-semibold text-rose-700">{error}</div>}
@@ -532,8 +532,8 @@ export function ProofImage({ url }: { url: string }) {
       if (revoked) URL.revokeObjectURL(revoked);
     };
   }, [url]);
-  if (failed) return <span className="text-[11px] text-slate-400">Không tải được ảnh minh chứng</span>;
-  if (!src) return <span className="text-[11px] text-slate-400">Đang tải ảnh…</span>;
+  if (failed) return <span className="text-[11px] text-slate-500">Không tải được ảnh minh chứng</span>;
+  if (!src) return <span className="text-[11px] text-slate-500">Đang tải ảnh…</span>;
   return <img src={src} alt="Ảnh minh chứng giao hàng" className="max-h-40 rounded-lg border border-slate-200" />;
 }
 

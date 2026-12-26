@@ -74,7 +74,7 @@ export function ComplaintsSection() {
               <div className="mt-1 font-semibold">{COMPLAINT_TYPE_LABEL[c.complaintType]} · yêu cầu {vnd(c.requestedAmount)} · hạn mức {vnd(c.maxCompensation)}</div>
               <div className="text-slate-600">{c.description}</div>
               {c.resolutionNote && <div className="mt-1 text-slate-500">→ {c.resolutionNote}{c.compensationAmount ? ` (bồi thường ${vnd(c.compensationAmount)})` : ''} · {c.handledBy}</div>}
-              <div className="text-[10px] text-slate-400">{fmtTime(c.createdAt)}</div>
+              <div className="text-[10px] text-slate-500">{fmtTime(c.createdAt)}</div>
             </div>
           ))}
         </div>
@@ -132,7 +132,7 @@ export function RatingsSection() {
             </div>
             {s.recent.slice(0, 3).map((r) => (
               <div key={r.trackingCode} className="mt-2 border-t border-slate-100 pt-1 text-slate-600">
-                <b>{r.stars}★</b> {r.comment || <i className="text-slate-400">không nhận xét</i>} <span className="text-[10px] text-slate-400">· {r.customerCode} · {r.trackingCode}</span>
+                <b>{r.stars}★</b> {r.comment || <i className="text-slate-500">không nhận xét</i>} <span className="text-[10px] text-slate-500">· {r.customerCode} · {r.trackingCode}</span>
               </div>
             ))}
           </div>

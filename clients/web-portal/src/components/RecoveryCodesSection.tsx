@@ -51,7 +51,7 @@ export function RecoveryCodesSection({ userCode }: { userCode: string }) {
   return (
     <div className="max-w-sm space-y-4">
       <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-        <ShieldCheck className="h-4 w-4 text-spx-orange" /> Mã khôi phục mật khẩu
+        <ShieldCheck className="h-4 w-4 text-spx-dark" /> Mã khôi phục mật khẩu
       </div>
       <p className="text-xs text-slate-500">
         Dùng khi quên mật khẩu (nút "Quên mật khẩu?" ở trang đăng nhập). Mỗi mã chỉ dùng được một lần.
@@ -88,7 +88,7 @@ export function RecoveryCodesSection({ userCode }: { userCode: string }) {
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-spx-orange px-4 py-2 text-sm font-bold text-spx-orange hover:bg-orange-50 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-spx-orange px-4 py-2 text-sm font-bold text-spx-dark hover:bg-orange-50 disabled:opacity-60"
         >
           <RefreshCw className="h-4 w-4" />
           {busy ? 'Đang tạo...' : status && status.total > 0 ? 'Tạo bộ mã mới' : 'Tạo mã khôi phục'}

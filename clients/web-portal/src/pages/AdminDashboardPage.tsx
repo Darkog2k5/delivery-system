@@ -117,7 +117,7 @@ export function AdminDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
-            <LayoutDashboard className="h-6 w-6 text-spx-orange" />
+            <LayoutDashboard className="h-6 w-6 text-spx-dark" />
             FDeli Master Dashboard Điều Phối Toàn Hệ Thống
           </h1>
           <p className="text-sm text-slate-500">
@@ -162,8 +162,8 @@ export function AdminDashboardPage() {
               </div>
             </div>
             <div className="rounded-2xl border border-orange-200 bg-orange-50/50 p-4 shadow-sm">
-              <div className="text-xs font-semibold text-spx-orange">Đang đi giao</div>
-              <div className="mt-1 text-2xl font-black text-spx-orange">
+              <div className="text-xs font-semibold text-spx-dark">Đang đi giao</div>
+              <div className="mt-1 text-2xl font-black text-spx-dark">
                 {dashboard.summary.byStatus.OUT_FOR_DELIVERY || 0}
               </div>
             </div>
@@ -241,19 +241,19 @@ export function AdminDashboardPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <div className="rounded-lg bg-white border border-slate-200 p-2">
-                      <div className="text-[10px] text-slate-400">Pinball q=0.10</div>
+                      <div className="text-[10px] text-slate-500">Pinball q=0.10</div>
                       <div className="font-mono font-bold text-slate-800">
                         {etaMetrics.metrics.pinballLoss10}
                       </div>
                     </div>
                     <div className="rounded-lg bg-white border border-slate-200 p-2">
-                      <div className="text-[10px] text-slate-400">Pinball q=0.50</div>
+                      <div className="text-[10px] text-slate-500">Pinball q=0.50</div>
                       <div className="font-mono font-bold text-slate-800">
                         {etaMetrics.metrics.pinballLoss50}
                       </div>
                     </div>
                     <div className="rounded-lg bg-white border border-slate-200 p-2">
-                      <div className="text-[10px] text-slate-400">Pinball q=0.90</div>
+                      <div className="text-[10px] text-slate-500">Pinball q=0.90</div>
                       <div className="font-mono font-bold text-slate-800">
                         {etaMetrics.metrics.pinballLoss90}
                       </div>
@@ -273,7 +273,7 @@ export function AdminDashboardPage() {
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <Building2 className="h-4 w-4 text-spx-orange" />
+                <Building2 className="h-4 w-4 text-spx-dark" />
                 Mạng lưới Bưu cục / Hub Khai thác Toàn quốc ({dashboard.hubs.length})
               </h2>
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs max-h-56 overflow-y-auto">
@@ -290,7 +290,7 @@ export function AdminDashboardPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <UserCheck className="h-4 w-4 text-spx-orange" />
+                <UserCheck className="h-4 w-4 text-spx-dark" />
                 Đội ngũ Tài xế Shipper ({dashboard.summary.onlineShippers}/
                 {dashboard.summary.totalShippers} Online)
               </h2>
@@ -364,7 +364,7 @@ export function AdminDashboardPage() {
 
               <div className="flex items-center gap-2">
                 <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-500" />
                   <input
                     type="text"
                     value={searchTerm}
@@ -414,7 +414,7 @@ export function AdminDashboardPage() {
                           <div className="font-mono font-bold text-slate-900">
                             {order.trackingCode}
                           </div>
-                          <div className="text-[11px] text-slate-400">
+                          <div className="text-[11px] text-slate-500">
                             {order.hubCode} · {formatDateTime(order.updatedAt)}
                           </div>
                         </td>
@@ -437,7 +437,7 @@ export function AdminDashboardPage() {
                             </div>
                           )}
                         </td>
-                        <td className="py-3 pr-3 align-top font-bold text-spx-orange">
+                        <td className="py-3 pr-3 align-top font-bold text-spx-dark">
                           {formatCurrency(order.codAmount)}
                         </td>
                         <td className="py-3 pr-3 align-top">
@@ -458,7 +458,7 @@ export function AdminDashboardPage() {
                               </div>
                             </div>
                           ) : (
-                            <span className="text-slate-400 italic">Chưa phân công</span>
+                            <span className="text-slate-500 italic">Chưa phân công</span>
                           )}
                         </td>
                         <td className="py-3 text-right align-top">
@@ -499,7 +499,7 @@ export function AdminDashboardPage() {
                                 </select>
                                 <button
                                   onClick={() => handleAssign(order)}
-                                  className="rounded-lg bg-spx-orange px-2.5 py-1 text-[11px] font-bold text-white hover:bg-spx-dark"
+                                  className="rounded-lg bg-spx-dark px-2.5 py-1 text-[11px] font-bold text-white hover:bg-spx-deep"
                                 >
                                   Gán đơn
                                 </button>
