@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, Download, KeyRound } from 'lucide-react';
+import { Dialog } from './Dialog';
 
 interface Props {
   codes: string[];
@@ -47,7 +48,7 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <Dialog label="Mã khôi phục mật khẩu" className="bg-slate-900/60 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="flex items-center gap-2 text-spx-orange">
           <KeyRound className="h-5 w-5" />
@@ -108,6 +109,6 @@ export function RecoveryCodesModal({ codes, userCode, subtitle, onDone }: Props)
           Tiếp tục
         </button>
       </div>
-    </div>
+    </Dialog>
   );
 }

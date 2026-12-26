@@ -145,6 +145,7 @@ export function PublicTrackingPage() {
               type="text"
               value={codeInput}
               onChange={(e) => setCodeInput(e.target.value)}
+              aria-label="Mã vận đơn"
               placeholder="Nhập mã vận đơn FDeli (VD: FDL20260501089, FDL20260501010 hoặc thử FDL999)..."
               className="w-full rounded-xl border border-slate-700 bg-white py-3 pl-11 pr-4 text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-spx-orange focus:outline-none"
             />
@@ -428,9 +429,9 @@ export function PublicTrackingPage() {
 
       {recentList.length > 0 && (
         <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="text-sm font-bold text-slate-900">
+          <h2 className="text-sm font-bold text-slate-900">
             Vận đơn mẫu gần đây trên hệ thống FDeli
-          </h3>
+          </h2>
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
             {recentList.slice(0, 6).map((item) => {
               const meta = ORDER_STATUS_META[item.currentStatus] || ORDER_STATUS_META.CREATED;

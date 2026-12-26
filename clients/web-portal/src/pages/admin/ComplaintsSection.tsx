@@ -52,7 +52,7 @@ export function ComplaintsSection() {
       <Card
         title="Khiếu nại & bồi thường"
         actions={
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+          <select aria-label="Lọc khiếu nại" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
             <option value="">Tất cả</option>
             {Object.entries(COMPLAINT_STATUS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
           </select>

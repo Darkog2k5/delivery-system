@@ -1,6 +1,7 @@
-import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { ApiError } from '../services/api';
+import { Dialog } from './Dialog';
 
 export const inputCls = 'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-spx-orange focus:outline-none';
 export const btnPrimary =
@@ -50,10 +51,13 @@ export function Alert({ kind, children, onClose }: { kind: 'error' | 'success' |
         ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
         : 'border-sky-200 bg-sky-50 text-sky-700';
   return (
-    <div className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${cls}`}>
+    <div
+      role={kind === 'error' ? 'alert' : 'status'}
+      className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm ${cls}`}
+    >
       <div>{children}</div>
       {onClose && (
-        <button type="button" onClick={onClose} className="opacity-60 hover:opacity-100">
+        <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="opacity-60 hover:opacity-100">
           <X className="h-4 w-4" />
         </button>
       )}
@@ -79,6 +83,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
         <button
           key={t.key}
           type="button"
+          aria-pressed={value === t.key}
           onClick={() => onChange(t.key)}
           className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
             value === t.key ? 'bg-spx-orange text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
@@ -92,21 +97,21 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
 }
 
 export function Modal({ title, onClose, children, wide }: { title: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const titleId = useId();
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
+    <Dialog labelledBy={titleId} onClose={onClose} closeOnBackdrop className="bg-slate-900/40">
       <div
         className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white p-5 shadow-xl ${wide ? 'max-w-3xl' : 'max-w-md'}`}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-900">{title}</h3>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700">
+          <h3 id={titleId} className="text-base font-bold text-slate-900">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Đóng" className="text-slate-400 hover:text-slate-700">
             <X className="h-5 w-5" />
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -172,15 +177,15 @@ export function Pagination({
         {from}–{to} / {total}
       </span>
       <div className="flex items-center gap-1">
-        <button type="button" className={btn(false)} disabled={page <= 1} onClick={() => onChange(page - 1)}>
+        <button type="button" className={btn(false)} disabled={page <= 1} aria-label="Trang trước" onClick={() => onChange(page - 1)}>
           ‹
         </button>
         {pages.map((p) => (
-          <button key={p} type="button" className={btn(p === page)} onClick={() => onChange(p)}>
+          <button key={p} type="button" className={btn(p === page)} aria-label={`Trang ${p}`} aria-current={p === page ? 'page' : undefined} onClick={() => onChange(p)}>
             {p}
           </button>
         ))}
-        <button type="button" className={btn(false)} disabled={page >= totalPages} onClick={() => onChange(page + 1)}>
+        <button type="button" className={btn(false)} disabled={page >= totalPages} aria-label="Trang sau" onClick={() => onChange(page + 1)}>
           ›
         </button>
       </div>

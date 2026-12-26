@@ -75,8 +75,9 @@ export function RecoveryCodesSection({ userCode }: { userCode: string }) {
 
       <form onSubmit={regenerate} className="space-y-3">
         <div>
-          <label className="block text-xs font-semibold text-slate-700">Xác nhận mật khẩu hiện tại</label>
+          <label htmlFor="recovery-password" className="block text-xs font-semibold text-slate-700">Xác nhận mật khẩu hiện tại</label>
           <input
+            id="recovery-password"
             type="password"
             required
             value={password}

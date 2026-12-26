@@ -21,6 +21,7 @@ import {
   ShipperRoutePanel,
   ShipperStatsPanel,
 } from '../components/shipper/ShipperPanels';
+import { Dialog } from '../components/Dialog';
 
 type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats' | 'ratings';
 const ORDER_TABS: ShipperTab[] = ['pickup', 'delivery', 'history'];
@@ -289,6 +290,7 @@ function ShipperCompanionContent() {
                               [order.trackingCode]: e.target.value,
                             })
                           }
+                          aria-label={`Mã vạch của đơn ${order.trackingCode}`}
                           placeholder="Mã Barcode quét được..."
                           className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 font-mono text-[11px]"
                         />
@@ -359,7 +361,7 @@ function ShipperCompanionContent() {
 
       {/* Fail Reason Modal */}
       {failModalCode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <Dialog label={`Báo cáo giao thất bại ${failModalCode}`} onClose={() => setFailModalCode(null)} className="bg-slate-900/60">
           <form
             onSubmit={handleFailSubmit}
             className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl space-y-3"
@@ -368,6 +370,7 @@ function ShipperCompanionContent() {
               Báo cáo Giao thất bại — {failModalCode}
             </h3>
             <textarea
+              aria-label="Lý do giao thất bại"
               required
               rows={3}
               value={failReason}
@@ -390,7 +393,7 @@ function ShipperCompanionContent() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

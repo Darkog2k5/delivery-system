@@ -44,13 +44,13 @@ export function OutboxSection() {
             }}
             className="flex flex-wrap gap-2"
           >
-            <select value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+            <select aria-label="Lọc theo kênh gửi" value={channel} onChange={(e) => setChannel(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
               <option value="">Mọi kênh</option><option value="SMS">SMS</option><option value="EMAIL">Email</option>
             </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+            <select aria-label="Lọc theo trạng thái gửi" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
               <option value="">Mọi trạng thái</option><option value="SENT">Đã gửi</option><option value="PENDING">Đang chờ</option><option value="FAILED">Thất bại</option>
             </select>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Mã vận đơn" className="w-32 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+            <input aria-label="Mã vận đơn" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Mã vận đơn" className="w-32 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
             <button type="submit" className={btnGhost}>Lọc</button>
           </form>
         }

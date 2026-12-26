@@ -38,6 +38,7 @@ import { ShippingLabelModal } from '../components/ShippingLabelModal';
 import { ComplaintModal, RatingModal } from '../components/shop/ShopModals';
 import { extApi } from '../services/extendedApi';
 import type { PackageTemplate } from '../types/extended';
+import { Dialog } from '../components/Dialog';
 
 const COD_STATUS_LABEL: Record<string, string> = {
   PENDING: 'COD chờ thu',
@@ -147,6 +148,7 @@ export function ShopPortalPage() {
       <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
         <BookUser className="h-4 w-4 shrink-0 text-spx-orange" />
         <select
+          aria-label={type === 'PICKUP' ? 'Chọn địa chỉ lấy hàng từ sổ địa chỉ' : 'Chọn địa chỉ giao hàng từ sổ địa chỉ'}
           value={picked[type]}
           onChange={(e) => {
             const entry = list.find((a) => String(a.id) === e.target.value);
@@ -387,10 +389,11 @@ export function ShopPortalPage() {
             {addressPicker('PICKUP')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-sender-district" className="block text-xs font-semibold text-slate-600">
                   Khu vực lấy hàng (Shop)
                 </label>
                 <select
+                  id="order-sender-district"
                   value={form.senderDistrict}
                   onChange={(e) => { setForm({ ...form, senderDistrict: e.target.value }); unpick('PICKUP'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
@@ -411,10 +414,11 @@ export function ShopPortalPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-sender-address" className="block text-xs font-semibold text-slate-600">
                   Địa chỉ lấy chi tiết
                 </label>
                 <input
+                  id="order-sender-address"
                   type="text"
                   required
                   value={form.senderAddress}
@@ -427,10 +431,11 @@ export function ShopPortalPage() {
             {addressPicker('DELIVERY')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-name" className="block text-xs font-semibold text-slate-600">
                   Tên người nhận
                 </label>
                 <input
+                  id="order-receiver-name"
                   type="text"
                   required
                   value={form.receiverName}
@@ -439,10 +444,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-phone" className="block text-xs font-semibold text-slate-600">
                   SĐT người nhận
                 </label>
                 <input
+                  id="order-receiver-phone"
                   type="text"
                   required
                   value={form.receiverPhone}
@@ -454,10 +460,11 @@ export function ShopPortalPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-district" className="block text-xs font-semibold text-slate-600">
                   Khu vực / Tỉnh thành nhận
                 </label>
                 <select
+                  id="order-receiver-district"
                   value={form.receiverDistrict}
                   onChange={(e) => { setForm({ ...form, receiverDistrict: e.target.value }); unpick('DELIVERY'); }}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium"
@@ -477,10 +484,11 @@ export function ShopPortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-receiver-address" className="block text-xs font-semibold text-slate-600">
                   Địa chỉ giao chi tiết
                 </label>
                 <input
+                  id="order-receiver-address"
                   type="text"
                   required
                   value={form.receiverAddress}
@@ -492,8 +500,9 @@ export function ShopPortalPage() {
 
             {templates.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu</label>
+                <label htmlFor="order-template" className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu</label>
                 <select
+                  id="order-template"
                   defaultValue=""
                   onChange={(e) => applyTemplate(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
@@ -509,10 +518,11 @@ export function ShopPortalPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600">
+              <label htmlFor="order-item-name" className="block text-xs font-semibold text-slate-600">
                 Tên hàng hóa / Kiện hàng
               </label>
               <input
+                id="order-item-name"
                 type="text"
                 required
                 value={form.itemName}
@@ -523,10 +533,11 @@ export function ShopPortalPage() {
 
             <div className="grid grid-cols-4 gap-2">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-actual-weight-gram" className="block text-[11px] font-semibold text-slate-600">
                   KL thực (g)
                 </label>
                 <input
+                  id="order-actual-weight-gram"
                   type="number"
                   min={1}
                   required
@@ -538,10 +549,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-length-cm" className="block text-[11px] font-semibold text-slate-600">
                   Dài (cm)
                 </label>
                 <input
+                  id="order-length-cm"
                   type="number"
                   min={1}
                   value={form.lengthCm}
@@ -550,10 +562,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-width-cm" className="block text-[11px] font-semibold text-slate-600">
                   Rộng (cm)
                 </label>
                 <input
+                  id="order-width-cm"
                   type="number"
                   min={1}
                   value={form.widthCm}
@@ -562,10 +575,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600">
+                <label htmlFor="order-height-cm" className="block text-[11px] font-semibold text-slate-600">
                   Cao (cm)
                 </label>
                 <input
+                  id="order-height-cm"
                   type="number"
                   min={1}
                   value={form.heightCm}
@@ -577,10 +591,11 @@ export function ShopPortalPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-cod-amount" className="block text-xs font-semibold text-slate-600">
                   Tiền thu hộ COD (VNĐ)
                 </label>
                 <input
+                  id="order-cod-amount"
                   type="number"
                   min={0}
                   value={form.codAmount}
@@ -589,10 +604,11 @@ export function ShopPortalPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-600">
+                <label htmlFor="order-note" className="block text-xs font-semibold text-slate-600">
                   Ghi chú giao hàng
                 </label>
                 <input
+                  id="order-note"
                   type="text"
                   value={form.note}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
@@ -859,7 +875,7 @@ export function ShopPortalPage() {
 
       {/* UC10: Cancel order confirmation */}
       {cancelTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <Dialog label={`Hủy vận đơn ${cancelTarget}`} onClose={() => setCancelTarget(null)} className="bg-slate-900/60">
           <form
             onSubmit={handleCancelSubmit}
             className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"
@@ -872,8 +888,9 @@ export function ShopPortalPage() {
               Chỉ hủy được khi tài xế chưa lấy hàng. Nếu đơn đã được gán tài xế, hệ thống sẽ tự
               thu hồi đơn khỏi danh sách lấy hàng của tài xế.
             </p>
-            <label className="block text-xs font-semibold text-slate-600">Lý do hủy</label>
+            <label htmlFor="order-cancel-reason" className="block text-xs font-semibold text-slate-600">Lý do hủy</label>
             <textarea
+              id="order-cancel-reason"
               rows={3}
               maxLength={255}
               value={cancelReason}
@@ -897,7 +914,7 @@ export function ShopPortalPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

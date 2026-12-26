@@ -204,8 +204,9 @@ export function AuthPage() {
 
             <form onSubmit={handleResetPassword} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Số điện thoại hoặc Mã tài khoản</label>
+                <label htmlFor="auth-forgot-id" className="block text-xs font-semibold text-slate-700">Số điện thoại hoặc Mã tài khoản</label>
                 <input
+                  id="auth-forgot-id"
                   type="text"
                   required
                   name="username"
@@ -217,8 +218,9 @@ export function AuthPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Mã khôi phục (8 chữ số)</label>
+                <label htmlFor="auth-recovery-code" className="block text-xs font-semibold text-slate-700">Mã khôi phục (8 chữ số)</label>
                 <input
+                  id="auth-recovery-code"
                   type="text"
                   required
                   inputMode="numeric"
@@ -237,8 +239,9 @@ export function AuthPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Mật khẩu mới (tối thiểu 6 ký tự)</label>
+                <label htmlFor="auth-new-password" className="block text-xs font-semibold text-slate-700">Mật khẩu mới (tối thiểu 6 ký tự)</label>
                 <input
+                  id="auth-new-password"
                   type="password"
                   required
                   minLength={6}
@@ -250,8 +253,9 @@ export function AuthPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
+                <label htmlFor="auth-confirm-password" className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
                 <input
+                  id="auth-confirm-password"
                   type="password"
                   required
                   minLength={6}
@@ -278,12 +282,13 @@ export function AuthPage() {
         ) : mode === 'login' ? (
           <form onSubmit={handleLogin} className="mt-5 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-identifier" className="block text-xs font-semibold text-slate-700">
                 Số điện thoại hoặc Mã tài khoản
               </label>
               <div className="relative mt-1">
                 <Phone className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
+                  id="auth-identifier"
                   type="text"
                   required
                   value={identifier}
@@ -295,12 +300,13 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-password" className="block text-xs font-semibold text-slate-700">
                 Mật khẩu
               </label>
               <div className="relative mt-1">
                 <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
+                  id="auth-password"
                   type="password"
                   required
                   value={password}
@@ -361,10 +367,11 @@ export function AuthPage() {
         ) : (
           <form onSubmit={handleRegister} className="mt-5 space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-full-name" className="block text-xs font-semibold text-slate-700">
                 Họ và tên / Tên Shop
               </label>
               <input
+                id="auth-full-name"
                 type="text"
                 required
                 value={fullName}
@@ -375,10 +382,11 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-phone" className="block text-xs font-semibold text-slate-700">
                 Số điện thoại
               </label>
               <input
+                id="auth-phone"
                 type="text"
                 required
                 value={phone}
@@ -389,10 +397,11 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-role" className="block text-xs font-semibold text-slate-700">
                 Vai trò tài khoản
               </label>
               <select
+                id="auth-role"
                 value={role}
                 onChange={(e) => setRole(e.target.value as 'CUSTOMER' | 'SHIPPER')}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-spx-orange focus:outline-none"
@@ -403,10 +412,11 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-default-address" className="block text-xs font-semibold text-slate-700">
                 Địa chỉ mặc định
               </label>
               <input
+                id="auth-default-address"
                 type="text"
                 value={defaultAddress}
                 onChange={(e) => setDefaultAddress(e.target.value)}
@@ -415,10 +425,11 @@ export function AuthPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700">
+              <label htmlFor="auth-password-2" className="block text-xs font-semibold text-slate-700">
                 Mật khẩu (tối thiểu 6 ký tự)
               </label>
               <input
+                id="auth-password-2"
                 type="password"
                 required
                 minLength={6}

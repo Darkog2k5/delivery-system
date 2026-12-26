@@ -5,6 +5,7 @@ import { ApiError, getStoredUser, spxApi } from '../services/api';
 import { UserInfo } from '../types/api';
 import { formatDateTime } from '../utils/status';
 import { Pagination, usePaged } from '../components/ui';
+import { Dialog } from '../components/Dialog';
 
 const ROLE_LABEL: Record<string, string> = {
   ROLE_ADMIN: 'Quản trị viên',
@@ -128,8 +129,8 @@ export function AdminUsersPage() {
         className="mt-5 flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
       >
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500">Vai trò</label>
-          <select value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
+          <label htmlFor="users-role" className="block text-[11px] font-semibold text-slate-500">Vai trò</label>
+          <select id="users-role" value={role} onChange={(e) => setRole(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
             <option value="">Tất cả</option>
             <option value="CUSTOMER">Shop</option>
             <option value="SHIPPER">Tài xế</option>
@@ -137,8 +138,8 @@ export function AdminUsersPage() {
           </select>
         </div>
         <div>
-          <label className="block text-[11px] font-semibold text-slate-500">Trạng thái</label>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
+          <label htmlFor="users-status" className="block text-[11px] font-semibold text-slate-500">Trạng thái</label>
+          <select id="users-status" value={status} onChange={(e) => setStatus(e.target.value)} className="mt-1 rounded-xl border border-slate-200 px-3 py-2 text-xs">
             <option value="ALL">Tất cả</option>
             <option value="ACTIVE">Hoạt động</option>
             <option value="LOCKED">Đã khóa</option>
@@ -147,10 +148,11 @@ export function AdminUsersPage() {
           </select>
         </div>
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-[11px] font-semibold text-slate-500">Tìm theo mã, tên, SĐT</label>
+          <label htmlFor="users-keyword" className="block text-[11px] font-semibold text-slate-500">Tìm theo mã, tên, SĐT</label>
           <div className="relative mt-1">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
+              id="users-keyword"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="VD: SHOP_02 hoặc 0988..."
@@ -262,7 +264,11 @@ export function AdminUsersPage() {
       <Pagination {...paged} onChange={paged.setPage} />
 
       {action && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <Dialog
+          label={`${action.kind === 'lock' ? (action.user.active === false ? 'Mở khóa' : 'Khóa') : action.approved ? 'Duyệt tài xế' : 'Từ chối tài xế'} ${action.user.userCode}`}
+          onClose={() => setAction(null)}
+          className="bg-slate-900/40"
+        >
           <form onSubmit={submitAction} className="w-full max-w-md space-y-3 rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               {action.kind === 'lock' ? (
@@ -295,8 +301,8 @@ export function AdminUsersPage() {
             )}
             {action.kind === 'review' && action.approved && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Phân bổ về Hub</label>
-                <select value={hubCode} onChange={(e) => setHubCode(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+                <label htmlFor="users-hub-code" className="block text-xs font-semibold text-slate-700">Phân bổ về Hub</label>
+                <select id="users-hub-code" value={hubCode} onChange={(e) => setHubCode(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
                   {Array.from(new Set([hubCode, ...HUBS])).filter(Boolean).map((h) => (
                     <option key={h} value={h}>
                       {h}
@@ -307,10 +313,11 @@ export function AdminUsersPage() {
             )}
             {!(action.kind === 'lock' && action.user.active === false) && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label htmlFor="users-reason" className="block text-xs font-semibold text-slate-700">
                   {action.kind === 'lock' ? 'Lý do khóa' : 'Ghi chú'}
                 </label>
                 <textarea
+                  id="users-reason"
                   maxLength={255}
                   rows={3}
                   value={reason}
@@ -335,7 +342,7 @@ export function AdminUsersPage() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

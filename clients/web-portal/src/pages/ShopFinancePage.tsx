@@ -140,13 +140,13 @@ function CodOrdersCard({ orders }: { orders: CodOrder[] }) {
       title={`Trạng thái tiền theo vận đơn (${rows.length}${rows.length !== orders.length ? `/${orders.length}` : ''})`}
       actions={
         <>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as CodFilter)} className={selCls}>
+          <select aria-label="Lọc theo trạng thái COD" value={filter} onChange={(e) => setFilter(e.target.value as CodFilter)} className={selCls}>
             <option value="ALL">Tất cả</option>
             <option value="UNCOLLECTED">Chưa thu tiền COD</option>
             <option value="COLLECTED">Đã thu tiền COD</option>
             <option value="NONE">Không COD</option>
           </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as CodSort)} className={selCls}>
+          <select aria-label="Sắp xếp" value={sort} onChange={(e) => setSort(e.target.value as CodSort)} className={selCls}>
             <option value="default">Mới nhất</option>
             <option value="cod_desc">COD cao → thấp</option>
             <option value="cod_asc">COD thấp → cao</option>
@@ -276,8 +276,8 @@ function TemplatesTab() {
             <div className="flex items-center justify-between">
               <b className="text-sm">{t.name}</b>
               <div className="flex gap-1">
-                <button className={btnGhost} onClick={() => setEditing({ id: t.id, body: { name: t.name, itemName: t.itemName, weightGram: t.weightGram, lengthCm: t.lengthCm, widthCm: t.widthCm, heightCm: t.heightCm, codAmount: t.codAmount ?? 0, note: t.note ?? '' } })}><Pencil className="h-3 w-3" /></button>
-                <button className={btnDanger} onClick={() => remove(t)}><Trash2 className="h-3 w-3" /></button>
+                <button type="button" className={btnGhost} aria-label={`Sửa mẫu ${t.name}`} onClick={() => setEditing({ id: t.id, body: { name: t.name, itemName: t.itemName, weightGram: t.weightGram, lengthCm: t.lengthCm, widthCm: t.widthCm, heightCm: t.heightCm, codAmount: t.codAmount ?? 0, note: t.note ?? '' } })}><Pencil className="h-3 w-3" /></button>
+                <button type="button" className={btnDanger} aria-label={`Xóa mẫu ${t.name}`} onClick={() => remove(t)}><Trash2 className="h-3 w-3" /></button>
               </div>
             </div>
             <div className="mt-1 text-slate-600">{t.itemName}</div>
@@ -359,13 +359,14 @@ function BulkTab() {
           <Field label="Địa chỉ lấy hàng"><input value={sender.senderAddress} onChange={(e) => setSender({ ...sender, senderAddress: e.target.value })} className={inputCls} /></Field>
           <Field label="Quận/Huyện lấy hàng"><input value={sender.senderDistrict} onChange={(e) => setSender({ ...sender, senderDistrict: e.target.value })} className={inputCls} /></Field>
           <Field label="File CSV (UTF-8, tối đa 200 dòng)">
-            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600 hover:border-spx-orange">
+            <label className="mt-1 flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-600 focus-within:border-spx-orange hover:border-spx-orange">
               <Upload className="h-4 w-4" /> {fileName || 'Chọn file .csv'}
-              <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+              <input type="file" accept=".csv,text/csv" aria-label="Chọn file CSV" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
             </label>
           </Field>
         </div>
         <textarea
+          aria-label="Nội dung CSV"
           rows={6}
           value={csv}
           onChange={(e) => {

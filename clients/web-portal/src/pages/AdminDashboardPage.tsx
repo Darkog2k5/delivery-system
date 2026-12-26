@@ -334,6 +334,7 @@ export function AdminDashboardPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <select
+                  aria-label="Lọc theo trạng thái"
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
@@ -347,6 +348,7 @@ export function AdminDashboardPage() {
                 </select>
 
                 <select
+                  aria-label="Lọc theo bưu cục"
                   value={hubFilter}
                   onChange={(e) => setHubFilter(e.target.value)}
                   className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
@@ -368,6 +370,7 @@ export function AdminDashboardPage() {
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && loadDashboard()}
+                    aria-label="Tìm vận đơn"
                     placeholder="Tìm mã FDL..., tên khách..."
                     className="rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-xs w-64"
                   />
@@ -463,6 +466,7 @@ export function AdminDashboardPage() {
                             {canAssign && (
                               <>
                                 <select
+                                  aria-label={`Chọn tài xế cho đơn ${order.trackingCode}`}
                                   value={
                                     selectedShipper[order.trackingCode] || defaultShipperFor(order)
                                   }

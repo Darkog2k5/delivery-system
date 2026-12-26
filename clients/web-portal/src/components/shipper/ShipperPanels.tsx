@@ -6,6 +6,7 @@ import type { OptimizedRoute, ShipperCodOverview, ShipperRatingSummary, ShipperS
 import { RatingDetail } from '../RatingDetail';
 import { LeafletMap, MapMarker } from '../LeafletMap';
 import { Badge, errMsg } from '../ui';
+import { Dialog } from '../Dialog';
 
 const panelBtn = 'w-full rounded-xl bg-spx-orange py-2 text-xs font-bold text-white hover:bg-spx-dark disabled:opacity-50';
 
@@ -349,6 +350,7 @@ export function ShipperCodPanel({ shipperCode, onChanged }: { shipperCode?: stri
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
+            aria-label="Ghi chú nộp tiền COD"
             placeholder="Ghi chú (vd: nộp tại quầy HUB-Q1)"
             className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
           />
@@ -482,14 +484,14 @@ export function DeliverWithProofModal({ order, onClose, onDone }: { order: Dispa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+    <Dialog label={`Xác nhận giao ${order.trackingCode}`} onClose={onClose} className="bg-slate-900/60">
       <div className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 text-xs shadow-xl">
         <h3 className="text-sm font-bold text-slate-900">Xác nhận giao — {order.trackingCode}</h3>
         <div className="text-slate-600">Người nhận: <b>{order.receiverName}</b> · {order.receiverAddress}</div>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-4 text-slate-500 hover:border-spx-orange">
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-4 text-slate-500 focus-within:border-spx-orange hover:border-spx-orange">
           {preview ? <img src={preview} alt="Ảnh minh chứng" className="max-h-48 rounded-lg" /> : <Camera className="h-8 w-8" />}
           <span>{file ? `${file.name} · ${Math.round(file.size / 1024)} KB` : 'Chụp ảnh / chọn ảnh (JPG, PNG, WEBP ≤ 5MB)'}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         </label>
         {order.codAmount > 0 && (
           <label className="flex items-center gap-2">
@@ -505,7 +507,7 @@ export function DeliverWithProofModal({ order, onClose, onDone }: { order: Dispa
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

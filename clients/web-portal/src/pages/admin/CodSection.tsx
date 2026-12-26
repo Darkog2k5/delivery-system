@@ -45,7 +45,7 @@ export function CodSection() {
       <Card
         title="Phiếu nộp tiền COD của tài xế"
         actions={
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
+          <select aria-label="Lọc phiếu nộp COD" value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs">
             <option value="">Tất cả</option>
             <option value="SUBMITTED">Chờ xác nhận</option>
             <option value="CONFIRMED">Đã nhận</option>

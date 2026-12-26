@@ -79,9 +79,9 @@ export function FeeReportSection() {
         title="Báo cáo vận hành & doanh thu"
         actions={
           <>
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+            <input type="date" aria-label="Từ ngày" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
             <span className="text-xs">→</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+            <input type="date" aria-label="Đến ngày" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
           </>
         }
       >
@@ -164,7 +164,7 @@ export function SettlementSection() {
             title="Chạy đối soát"
             actions={
               <>
-                <input value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Mã shop (để trống = tất cả)" className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
+                <input aria-label="Mã shop cần đối soát" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="Mã shop (để trống = tất cả)" className="rounded-lg border border-slate-200 px-2 py-1 text-xs" />
                 <button className={btnPrimary} onClick={run} disabled={busy}><Play className="h-4 w-4" /> Chạy ngay</button>
               </>
             }

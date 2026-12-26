@@ -90,6 +90,8 @@ export function NotificationBell({ userCode, role }: { userCode: string; role: s
         type="button"
         onClick={toggle}
         title="Thông báo"
+        aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
+        aria-expanded={open}
         className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
         data-testid="notification-bell"
       >

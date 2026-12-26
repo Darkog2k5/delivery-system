@@ -20,6 +20,7 @@ import {
   DistrictLocation,
   UserInfo,
 } from '../types/api';
+import { Dialog } from '../components/Dialog';
 
 type Tab = 'info' | 'password' | 'addresses';
 
@@ -222,8 +223,9 @@ export function ProfilePage() {
         {tab === 'info' && (
           <form onSubmit={saveProfile} className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Họ và tên / Tên Shop</label>
+              <label htmlFor="profile-full-name" className="block text-xs font-semibold text-slate-700">Họ và tên / Tên Shop</label>
               <input
+                id="profile-full-name"
                 required
                 minLength={2}
                 maxLength={120}
@@ -233,12 +235,13 @@ export function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Số điện thoại (định danh, không đổi được)</label>
-              <input value={me?.phone || ''} disabled className={`${inputClass} bg-slate-50 text-slate-500`} />
+              <label htmlFor="profile-phone" className="block text-xs font-semibold text-slate-700">Số điện thoại (định danh, không đổi được)</label>
+              <input id="profile-phone" value={me?.phone || ''} disabled className={`${inputClass} bg-slate-50 text-slate-500`} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700">Email</label>
+              <label htmlFor="profile-email" className="block text-xs font-semibold text-slate-700">Email</label>
               <input
+                id="profile-email"
                 type="email"
                 value={profile.email}
                 onChange={(e) => setProfile({ ...profile, email: e.target.value })}
@@ -247,8 +250,9 @@ export function ProfilePage() {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700">Địa chỉ mặc định</label>
+              <label htmlFor="profile-default-address" className="block text-xs font-semibold text-slate-700">Địa chỉ mặc định</label>
               <input
+                id="profile-default-address"
                 maxLength={255}
                 value={profile.defaultAddress}
                 onChange={(e) => setProfile({ ...profile, defaultAddress: e.target.value })}
@@ -271,8 +275,9 @@ export function ProfilePage() {
           <div className="grid gap-8 md:grid-cols-2">
             <form onSubmit={savePassword} className="max-w-sm space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
+                <label htmlFor="profile-current" className="block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
                 <input
+                  id="profile-current"
                   type="password"
                   required
                   value={pw.current}
@@ -281,8 +286,9 @@ export function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Mật khẩu mới (6–64 ký tự)</label>
+                <label htmlFor="profile-next" className="block text-xs font-semibold text-slate-700">Mật khẩu mới (6–64 ký tự)</label>
                 <input
+                  id="profile-next"
                   type="password"
                   required
                   minLength={6}
@@ -293,8 +299,9 @@ export function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
+                <label htmlFor="profile-confirm" className="block text-xs font-semibold text-slate-700">Nhập lại mật khẩu mới</label>
                 <input
+                  id="profile-confirm"
                   type="password"
                   required
                   minLength={6}
@@ -366,6 +373,7 @@ export function ProfilePage() {
                               <button
                                 type="button"
                                 title="Đặt làm mặc định"
+                      aria-label={`Đặt làm mặc định: ${a.label || a.addressLine}`}
                                 onClick={() => makeDefault(a.id)}
                                 className="rounded p-1 text-slate-400 hover:text-amber-500"
                               >
@@ -375,6 +383,7 @@ export function ProfilePage() {
                             <button
                               type="button"
                               title="Sửa"
+                    aria-label={`Sửa địa chỉ: ${a.label || a.addressLine}`}
                               onClick={() =>
                                 setEditing({
                                   id: a.id,
@@ -396,6 +405,7 @@ export function ProfilePage() {
                             <button
                               type="button"
                               title="Xóa"
+                    aria-label={`Xóa địa chỉ: ${a.label || a.addressLine}`}
                               onClick={() => removeAddress(a)}
                               className="rounded p-1 text-slate-400 hover:text-rose-600"
                             >
@@ -420,7 +430,7 @@ export function ProfilePage() {
       </div>
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+        <Dialog label={editing.id == null ? 'Thêm địa chỉ mới' : 'Sửa địa chỉ'} onClose={() => setEditing(null)} className="bg-slate-900/40">
           <form
             onSubmit={saveAddress}
             className="w-full max-w-lg space-y-3 rounded-2xl bg-white p-6 shadow-xl"
@@ -429,14 +439,15 @@ export function ProfilePage() {
               <h2 className="text-base font-bold text-slate-900">
                 {editing.id == null ? 'Thêm địa chỉ mới' : 'Sửa địa chỉ'}
               </h2>
-              <button type="button" onClick={() => setEditing(null)} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={() => setEditing(null)} aria-label="Đóng" className="text-slate-400 hover:text-slate-700">
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Loại địa chỉ</label>
+                <label htmlFor="profile-address-type" className="block text-xs font-semibold text-slate-700">Loại địa chỉ</label>
                 <select
+                  id="profile-address-type"
                   value={editing.data.addressType}
                   onChange={(e) =>
                     setEditing({ ...editing, data: { ...editing.data, addressType: e.target.value as AddressType } })
@@ -448,8 +459,9 @@ export function ProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Tên gợi nhớ</label>
+                <label htmlFor="profile-label" className="block text-xs font-semibold text-slate-700">Tên gợi nhớ</label>
                 <input
+                  id="profile-label"
                   required
                   maxLength={60}
                   value={editing.data.label}
@@ -459,8 +471,9 @@ export function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Tên liên hệ</label>
+                <label htmlFor="profile-contact-name" className="block text-xs font-semibold text-slate-700">Tên liên hệ</label>
                 <input
+                  id="profile-contact-name"
                   required
                   maxLength={120}
                   value={editing.data.contactName}
@@ -469,8 +482,9 @@ export function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Số điện thoại</label>
+                <label htmlFor="profile-contact-phone" className="block text-xs font-semibold text-slate-700">Số điện thoại</label>
                 <input
+                  id="profile-contact-phone"
                   required
                   pattern="0\d{9,10}"
                   title="Bắt đầu bằng 0, gồm 10–11 chữ số"
@@ -480,8 +494,9 @@ export function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Quận / Huyện</label>
+                <label htmlFor="profile-district" className="block text-xs font-semibold text-slate-700">Quận / Huyện</label>
                 <select
+                  id="profile-district"
                   value={editing.data.district}
                   onChange={(e) => setEditing({ ...editing, data: { ...editing.data, district: e.target.value } })}
                   className={inputClass}
@@ -494,8 +509,9 @@ export function ProfilePage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700">Địa chỉ chi tiết</label>
+                <label htmlFor="profile-address-line" className="block text-xs font-semibold text-slate-700">Địa chỉ chi tiết</label>
                 <input
+                  id="profile-address-line"
                   required
                   maxLength={255}
                   value={editing.data.addressLine}
@@ -530,7 +546,7 @@ export function ProfilePage() {
               </button>
             </div>
           </form>
-        </div>
+        </Dialog>
       )}
     </div>
   );

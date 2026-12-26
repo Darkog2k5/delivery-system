@@ -9,6 +9,7 @@ import {
   formatDateTime,
   formatEtaRange,
 } from '../utils/status';
+import { Dialog } from './Dialog';
 
 interface Props {
   label: OrderLabel | null;
@@ -47,7 +48,7 @@ export function ShippingLabelModal({ label, onClose }: Props) {
   const etaRange = formatEtaRange(label.estimatedDeliveryFrom, label.estimatedDeliveryTo);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <Dialog label={`Tem vận đơn ${label.trackingCode}`} onClose={onClose} className="bg-slate-900/60 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 no-print">
           <div>
@@ -59,7 +60,9 @@ export function ShippingLabelModal({ label, onClose }: Props) {
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Đóng"
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
           >
             <X className="h-4 w-4" />
@@ -86,7 +89,7 @@ export function ShippingLabelModal({ label, onClose }: Props) {
 
             {/* 1D Barcode */}
             <div className="my-2 flex flex-col items-center border-b border-dashed border-slate-400 pb-2">
-              <svg ref={barcodeRef} className="max-w-full" />
+              <svg ref={barcodeRef} role="img" aria-label={`Mã vạch vận đơn ${label.trackingCode}`} className="max-w-full" />
             </div>
 
             {etaRange && (
@@ -150,7 +153,7 @@ export function ShippingLabelModal({ label, onClose }: Props) {
               </div>
 
               <div className="flex flex-col items-center">
-                <canvas ref={qrCanvasRef} className="rounded border border-slate-200" />
+                <canvas ref={qrCanvasRef} role="img" aria-label={`Mã QR tra cứu vận đơn ${label.trackingCode}`} className="rounded border border-slate-200" />
                 <span className="mt-1 text-[9px] font-medium text-slate-500">
                   Quét tra cứu FDeli
                 </span>
@@ -181,6 +184,6 @@ export function ShippingLabelModal({ label, onClose }: Props) {
           </button>
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 }
