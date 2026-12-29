@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusCircle,
@@ -41,10 +41,10 @@ import type { PackageTemplate } from '../types/extended';
 import { Dialog } from '../components/Dialog';
 
 const COD_STATUS_LABEL: Record<string, string> = {
-  PENDING: 'COD chờ thu',
-  COLLECTED: 'Shipper đã thu',
-  REMITTED: 'Đã nộp về bưu cục',
-  SETTLED: 'Đã đối soát',
+  PENDING: 'COD chá» thu',
+  COLLECTED: 'Shipper Ä‘Ã£ thu',
+  REMITTED: 'ÄÃ£ ná»™p vá» bÆ°u cá»¥c',
+  SETTLED: 'ÄÃ£ Ä‘á»‘i soÃ¡t',
 };
 const COMPLAINABLE = ['WAITING_FOR_PICKUP', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED'];
 
@@ -62,7 +62,7 @@ export function ShopPortalPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
-  const [cancelReason, setCancelReason] = useState('Khách hàng đổi ý, không mua nữa');
+  const [cancelReason, setCancelReason] = useState('KhÃ¡ch hÃ ng Ä‘á»•i Ã½, khÃ´ng mua ná»¯a');
   const [cancelling, setCancelling] = useState(false);
   const [ratingOrder, setRatingOrder] = useState<OrderItem | null>(null);
   const [complaintOrder, setComplaintOrder] = useState<OrderItem | null>(null);
@@ -70,27 +70,27 @@ export function ShopPortalPage() {
   const [templates, setTemplates] = useState<PackageTemplate[]>([]);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // UC05: sổ địa chỉ để chọn nhanh người gửi / người nhận
+  // UC05: sá»• Ä‘á»‹a chá»‰ Ä‘á»ƒ chá»n nhanh ngÆ°á»i gá»­i / ngÆ°á»i nháº­n
   const [addressBook, setAddressBook] = useState<AddressBookEntry[]>([]);
   const [senderContact, setSenderContact] = useState<{ name?: string; phone?: string }>({});
-  // Địa chỉ đang chọn trong sổ địa chỉ; bỏ chọn khi người dùng sửa tay để chọn lại vẫn tự điền.
+  // Äá»‹a chá»‰ Ä‘ang chá»n trong sá»• Ä‘á»‹a chá»‰; bá» chá»n khi ngÆ°á»i dÃ¹ng sá»­a tay Ä‘á»ƒ chá»n láº¡i váº«n tá»± Ä‘iá»n.
   const [picked, setPicked] = useState<{ PICKUP: string; DELIVERY: string }>({ PICKUP: '', DELIVERY: '' });
   const unpick = (type: 'PICKUP' | 'DELIVERY') => setPicked((p) => (p[type] ? { ...p, [type]: '' } : p));
 
   const [form, setForm] = useState({
-    senderAddress: user?.defaultAddress || '120 Lê Lợi',
-    senderDistrict: 'Quận 1',
-    receiverName: 'Nguyễn Thị Lan',
+    senderAddress: user?.defaultAddress || '120 LÃª Lá»£i',
+    senderDistrict: 'Quáº­n 1',
+    receiverName: 'Nguyá»…n Thá»‹ Lan',
     receiverPhone: '0909888777',
-    receiverAddress: '180 Võ Văn Ngân',
-    receiverDistrict: 'TP. Thủ Đức',
-    itemName: 'Áo sơ mi Linen cao cấp',
-    actualWeightGram: 2500,
-    lengthCm: 30,
-    widthCm: 20,
-    heightCm: 15,
-    codAmount: 500000,
-    note: 'Giao giờ hành chính, cho kiểm hàng',
+    receiverAddress: '180 VÃµ VÄƒn NgÃ¢n',
+    receiverDistrict: 'TP. Thá»§ Äá»©c',
+    itemName: 'Ão sÆ¡ mi Linen cao cáº¥p',
+    actualWeightGram: '2500',
+    lengthCm: '30',
+    widthCm: '20',
+    heightCm: '15',
+    codAmount: '500000',
+    note: 'Giao giá» hÃ nh chÃ­nh, cho kiá»ƒm hÃ ng',
   });
 
   useEffect(() => {
@@ -101,7 +101,7 @@ export function ShopPortalPage() {
     fdeliApi.getLocations().then(setLocations).catch(() => {});
     fetchOrders();
     if (user.role === 'ROLE_CUSTOMER') extApi.templates().then(setTemplates).catch(() => {});
-    // UC30: quay về từ cổng thanh toán Sandbox
+    // UC30: quay vá» tá»« cá»•ng thanh toÃ¡n Sandbox
     const paymentResult = searchParams.get('payment');
     const txnRef = searchParams.get('txnRef');
     if (paymentResult && txnRef) {
@@ -109,8 +109,8 @@ export function ShopPortalPage() {
         .paymentStatus(txnRef)
         .then((p) =>
           p.status === 'SUCCESS'
-            ? setSuccessMsg(`Thanh toán online thành công ${formatCurrency(p.amount)} cho vận đơn ${p.trackingCode} (mã GD ${p.gatewayTransactionNo}).`)
-            : setErrorMsg(`Thanh toán vận đơn ${p.trackingCode} chưa thành công: ${p.message || p.status}`),
+            ? setSuccessMsg(`Thanh toÃ¡n online thÃ nh cÃ´ng ${formatCurrency(p.amount)} cho váº­n Ä‘Æ¡n ${p.trackingCode} (mÃ£ GD ${p.gatewayTransactionNo}).`)
+            : setErrorMsg(`Thanh toÃ¡n váº­n Ä‘Æ¡n ${p.trackingCode} chÆ°a thÃ nh cÃ´ng: ${p.message || p.status}`),
         )
         .catch(() => {})
         .finally(() => setSearchParams({}, { replace: true }));
@@ -148,7 +148,7 @@ export function ShopPortalPage() {
       <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
         <BookUser className="h-4 w-4 shrink-0 text-spx-dark" />
         <select
-          aria-label={type === 'PICKUP' ? 'Chọn địa chỉ lấy hàng từ sổ địa chỉ' : 'Chọn địa chỉ giao hàng từ sổ địa chỉ'}
+          aria-label={type === 'PICKUP' ? 'Chá»n Ä‘á»‹a chá»‰ láº¥y hÃ ng tá»« sá»• Ä‘á»‹a chá»‰' : 'Chá»n Ä‘á»‹a chá»‰ giao hÃ ng tá»« sá»• Ä‘á»‹a chá»‰'}
           value={picked[type]}
           onChange={(e) => {
             const entry = list.find((a) => String(a.id) === e.target.value);
@@ -157,12 +157,12 @@ export function ShopPortalPage() {
           className="w-full bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
         >
           <option value="" disabled>
-            {type === 'PICKUP' ? 'Chọn địa chỉ lấy hàng từ sổ địa chỉ…' : 'Chọn người nhận từ sổ địa chỉ…'}
+            {type === 'PICKUP' ? 'Chá»n Ä‘á»‹a chá»‰ láº¥y hÃ ng tá»« sá»• Ä‘á»‹a chá»‰â€¦' : 'Chá»n ngÆ°á»i nháº­n tá»« sá»• Ä‘á»‹a chá»‰â€¦'}
           </option>
           {list.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.label} — {a.contactName}, {a.addressLine}, {a.district}
-              {a.isDefault ? ' (mặc định)' : ''}
+              {a.label} â€” {a.contactName}, {a.addressLine}, {a.district}
+              {a.isDefault ? ' (máº·c Ä‘á»‹nh)' : ''}
             </option>
           ))}
         </select>
@@ -171,7 +171,7 @@ export function ShopPortalPage() {
   };
 
   useEffect(() => {
-    if (form.actualWeightGram <= 0) {
+    if ([form.actualWeightGram, form.lengthCm, form.widthCm, form.heightCm].some(v => Number(v) <= 0)) {
       setFeePreview(null);
       setEtaPreview(null);
       return;
@@ -203,10 +203,10 @@ export function ShopPortalPage() {
       return [
         {
           region: 'NAM',
-          label: 'Miền Nam',
+          label: 'Miá»n Nam',
           items: [
-            { district: 'Quận 1', province: 'TP. Hồ Chí Minh', lat: 0, lng: 0, hubCode: 'HUB-Q1', hubName: '' },
-            { district: 'TP. Thủ Đức', province: 'TP. Hồ Chí Minh', lat: 0, lng: 0, hubCode: 'HUB-TD', hubName: '' },
+            { district: 'Quáº­n 1', province: 'TP. Há»“ ChÃ­ Minh', lat: 0, lng: 0, hubCode: 'HUB-Q1', hubName: '' },
+            { district: 'TP. Thá»§ Äá»©c', province: 'TP. Há»“ ChÃ­ Minh', lat: 0, lng: 0, hubCode: 'HUB-TD', hubName: '' },
           ] as DistrictLocation[],
         },
       ];
@@ -221,7 +221,7 @@ export function ShopPortalPage() {
       .filter((g) => g.items.length > 0);
   }, [locations]);
 
-  // UC30: tạo giao dịch và chuyển sang cổng thanh toán Sandbox
+  // UC30: táº¡o giao dá»‹ch vÃ  chuyá»ƒn sang cá»•ng thanh toÃ¡n Sandbox
   const handlePayOnline = async (trackingCode: string) => {
     setErrorMsg(null);
     setPayingCode(trackingCode);
@@ -229,7 +229,7 @@ export function ShopPortalPage() {
       const payment = await extApi.createPayment(trackingCode);
       window.location.href = payment.paymentUrl;
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Không tạo được giao dịch thanh toán');
+      setErrorMsg(err instanceof ApiError ? err.message : 'KhÃ´ng táº¡o Ä‘Æ°á»£c giao dá»‹ch thanh toÃ¡n');
       setPayingCode(null);
     }
   };
@@ -240,11 +240,11 @@ export function ShopPortalPage() {
     setForm((f) => ({
       ...f,
       itemName: t.itemName,
-      actualWeightGram: t.weightGram,
-      lengthCm: t.lengthCm,
-      widthCm: t.widthCm,
-      heightCm: t.heightCm,
-      codAmount: t.codAmount ?? f.codAmount,
+      actualWeightGram: String(t.weightGram),
+      lengthCm: String(t.lengthCm),
+      widthCm: String(t.widthCm),
+      heightCm: String(t.heightCm),
+      codAmount: String(t.codAmount ?? f.codAmount),
       note: t.note ?? f.note,
     }));
   };
@@ -288,13 +288,13 @@ export function ShopPortalPage() {
       });
       const etaText = formatEtaRange(created.estimatedDeliveryFrom, created.estimatedDeliveryTo);
       setSuccessMsg(
-        `Tạo vận đơn thành công! Mã vận đơn: ${created.trackingCode}${etaText ? ` · Dự kiến giao: ${etaText}` : ''}`,
+        `Táº¡o váº­n Ä‘Æ¡n thÃ nh cÃ´ng! MÃ£ váº­n Ä‘Æ¡n: ${created.trackingCode}${etaText ? ` Â· Dá»± kiáº¿n giao: ${etaText}` : ''}`,
       );
       await fetchOrders();
       const label = await fdeliApi.getOrderLabel(created.trackingCode);
       setActiveLabel(label);
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Tạo vận đơn thất bại');
+      setErrorMsg(err instanceof ApiError ? err.message : 'Táº¡o váº­n Ä‘Æ¡n tháº¥t báº¡i');
     } finally {
       setSubmitting(false);
     }
@@ -308,11 +308,11 @@ export function ShopPortalPage() {
     setSuccessMsg(null);
     try {
       await fdeliApi.cancelOrder(cancelTarget, cancelReason);
-      setSuccessMsg(`Đã hủy vận đơn ${cancelTarget}. Hệ thống đã thu hồi đơn khỏi tài xế.`);
+      setSuccessMsg(`ÄÃ£ há»§y váº­n Ä‘Æ¡n ${cancelTarget}. Há»‡ thá»‘ng Ä‘Ã£ thu há»“i Ä‘Æ¡n khá»i tÃ i xáº¿.`);
       setCancelTarget(null);
       await fetchOrders();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Hủy vận đơn thất bại');
+      setErrorMsg(err instanceof ApiError ? err.message : 'Há»§y váº­n Ä‘Æ¡n tháº¥t báº¡i');
       setCancelTarget(null);
     } finally {
       setCancelling(false);
@@ -324,34 +324,41 @@ export function ShopPortalPage() {
       const label = await fdeliApi.getOrderLabel(trackingCode);
       setActiveLabel(label);
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Không tải được tem vận đơn');
+      setErrorMsg(err instanceof ApiError ? err.message : 'KhÃ´ng táº£i Ä‘Æ°á»£c tem váº­n Ä‘Æ¡n');
     }
   };
 
   const totalCod = orders
     .filter((o) => o.orderStatus !== 'CANCELLED')
     .reduce((sum, o) => sum + Number(o.codAmount || 0), 0);
-  const ordersPaged = usePaged(orders, 10);
+  const [orderGroup, setOrderGroup] = useState('Táº¥t cáº£');
+  const groupOf = (status: string) => {
+    if (['CREATED', 'WAITING_FOR_PICKUP'].includes(status)) return 'Chá» láº¥y';
+    if (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(status)) return 'Äang váº­n chuyá»ƒn';
+    return 'Lá»‹ch sá»­';
+  };
+  const groupedOrders = orders.filter(o => orderGroup === 'Táº¥t cáº£' || groupOf(o.orderStatus) === orderGroup);
+  const ordersPaged = usePaged(groupedOrders, 10, orderGroup);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Cổng Chủ Shop / Người Gửi Hàng FDeli
+            Cá»•ng Chá»§ Shop / NgÆ°á»i Gá»­i HÃ ng FDeli
           </h1>
           <p className="text-sm text-slate-500">
-            Tạo vận đơn toàn quốc · Tự động tính cước · Dự báo khoảng ngày giao dự kiến · In tem nhiệt A6
+            Táº¡o váº­n Ä‘Æ¡n toÃ n quá»‘c Â· Tá»± Ä‘á»™ng tÃ­nh cÆ°á»›c Â· Dá»± bÃ¡o khoáº£ng ngÃ y giao dá»± kiáº¿n Â· In tem nhiá»‡t A6
           </p>
         </div>
         <div className="flex items-center gap-4">
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right shadow-sm">
-            <div className="text-[11px] font-semibold text-slate-500">Tổng COD của Shop</div>
+            <div className="text-[11px] font-semibold text-slate-500">Tá»•ng COD cá»§a Shop</div>
             <div className="text-base font-black text-spx-dark">{formatCurrency(totalCod)}</div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-right shadow-sm">
-            <div className="text-[11px] font-semibold text-slate-500">Số đơn đã tạo</div>
-            <div className="text-base font-black text-slate-900">{orders.length} đơn</div>
+            <div className="text-[11px] font-semibold text-slate-500">Sá»‘ Ä‘Æ¡n Ä‘Ã£ táº¡o</div>
+            <div className="text-base font-black text-slate-900">{orders.length} Ä‘Æ¡n</div>
           </div>
         </div>
       </div>
@@ -373,24 +380,24 @@ export function ShopPortalPage() {
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <PlusCircle className="h-5 w-5 text-spx-dark" />
-            Tạo vận đơn mới (Toàn quốc)
+            Táº¡o váº­n Ä‘Æ¡n má»›i (ToÃ n quá»‘c)
           </h2>
 
           <form onSubmit={handleCreateOrder} className="mt-4 space-y-3.5 text-sm">
             {addressBook.length === 0 && (
               <div className="text-[11px] text-slate-500">
-                Mẹo: lưu địa chỉ quen trong{' '}
+                Máº¹o: lÆ°u Ä‘á»‹a chá»‰ quen trong{' '}
                 <Link to="/profile" className="font-semibold text-spx-dark hover:underline">
-                  Sổ địa chỉ
+                  Sá»• Ä‘á»‹a chá»‰
                 </Link>{' '}
-                để chọn nhanh khi tạo đơn.
+                Ä‘á»ƒ chá»n nhanh khi táº¡o Ä‘Æ¡n.
               </div>
             )}
             {addressPicker('PICKUP')}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="order-sender-district" className="block text-xs font-semibold text-slate-600">
-                  Khu vực lấy hàng (Shop)
+                  Khu vá»±c láº¥y hÃ ng (Shop)
                 </label>
                 <select
                   id="order-sender-district"
@@ -415,7 +422,7 @@ export function ShopPortalPage() {
 
               <div>
                 <label htmlFor="order-sender-address" className="block text-xs font-semibold text-slate-600">
-                  Địa chỉ lấy chi tiết
+                  Äá»‹a chá»‰ láº¥y chi tiáº¿t
                 </label>
                 <input
                   id="order-sender-address"
@@ -432,7 +439,7 @@ export function ShopPortalPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="order-receiver-name" className="block text-xs font-semibold text-slate-600">
-                  Tên người nhận
+                  TÃªn ngÆ°á»i nháº­n
                 </label>
                 <input
                   id="order-receiver-name"
@@ -445,7 +452,7 @@ export function ShopPortalPage() {
               </div>
               <div>
                 <label htmlFor="order-receiver-phone" className="block text-xs font-semibold text-slate-600">
-                  SĐT người nhận
+                  SÄT ngÆ°á»i nháº­n
                 </label>
                 <input
                   id="order-receiver-phone"
@@ -461,7 +468,7 @@ export function ShopPortalPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="order-receiver-district" className="block text-xs font-semibold text-slate-600">
-                  Khu vực / Tỉnh thành nhận
+                  Khu vá»±c / Tá»‰nh thÃ nh nháº­n
                 </label>
                 <select
                   id="order-receiver-district"
@@ -485,7 +492,7 @@ export function ShopPortalPage() {
               </div>
               <div>
                 <label htmlFor="order-receiver-address" className="block text-xs font-semibold text-slate-600">
-                  Địa chỉ giao chi tiết
+                  Äá»‹a chá»‰ giao chi tiáº¿t
                 </label>
                 <input
                   id="order-receiver-address"
@@ -500,17 +507,17 @@ export function ShopPortalPage() {
 
             {templates.length > 0 && (
               <div>
-                <label htmlFor="order-template" className="block text-xs font-semibold text-slate-600">Dùng mẫu hàng đã lưu</label>
+                <label htmlFor="order-template" className="block text-xs font-semibold text-slate-600">DÃ¹ng máº«u hÃ ng Ä‘Ã£ lÆ°u</label>
                 <select
                   id="order-template"
                   defaultValue=""
                   onChange={(e) => applyTemplate(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
                 >
-                  <option value="">— Chọn mẫu hàng —</option>
+                  <option value="">â€” Chá»n máº«u hÃ ng â€”</option>
                   {templates.map((t) => (
                     <option key={t.id} value={t.id}>
-                      {t.name} · {t.itemName} · {t.weightGram}g
+                      {t.name} Â· {t.itemName} Â· {t.weightGram}g
                     </option>
                   ))}
                 </select>
@@ -519,7 +526,7 @@ export function ShopPortalPage() {
 
             <div>
               <label htmlFor="order-item-name" className="block text-xs font-semibold text-slate-600">
-                Tên hàng hóa / Kiện hàng
+                TÃªn hÃ ng hÃ³a / Kiá»‡n hÃ ng
               </label>
               <input
                 id="order-item-name"
@@ -534,43 +541,46 @@ export function ShopPortalPage() {
             <div className="grid grid-cols-4 gap-2">
               <div>
                 <label htmlFor="order-actual-weight-gram" className="block text-[11px] font-semibold text-slate-600">
-                  KL thực (g)
+                  KL thá»±c (g)
                 </label>
                 <input
                   id="order-actual-weight-gram"
                   type="number"
                   min={1}
                   required
+                  onBlur={() => setForm(prev => ({ ...prev, actualWeightGram: prev.actualWeightGram.replace(/^0+(?=\d)/, '') }))}
                   value={form.actualWeightGram}
                   onChange={(e) =>
-                    setForm({ ...form, actualWeightGram: Number(e.target.value) })
+                    setForm({ ...form, actualWeightGram: e.target.value })
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
               <div>
                 <label htmlFor="order-length-cm" className="block text-[11px] font-semibold text-slate-600">
-                  Dài (cm)
+                  DÃ i (cm)
                 </label>
                 <input
                   id="order-length-cm"
                   type="number"
-                  min={1}
+                  min={1} required
+                  onBlur={() => setForm(prev => ({ ...prev, lengthCm: prev.lengthCm.replace(/^0+(?=\d)/, '') }))}
                   value={form.lengthCm}
-                  onChange={(e) => setForm({ ...form, lengthCm: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, lengthCm: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
               <div>
                 <label htmlFor="order-width-cm" className="block text-[11px] font-semibold text-slate-600">
-                  Rộng (cm)
+                  Rá»™ng (cm)
                 </label>
                 <input
                   id="order-width-cm"
                   type="number"
-                  min={1}
+                  min={1} required
+                  onBlur={() => setForm(prev => ({ ...prev, widthCm: prev.widthCm.replace(/^0+(?=\d)/, '') }))}
                   value={form.widthCm}
-                  onChange={(e) => setForm({ ...form, widthCm: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, widthCm: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
@@ -581,9 +591,10 @@ export function ShopPortalPage() {
                 <input
                   id="order-height-cm"
                   type="number"
-                  min={1}
+                  min={1} required
+                  onBlur={() => setForm(prev => ({ ...prev, heightCm: prev.heightCm.replace(/^0+(?=\d)/, '') }))}
                   value={form.heightCm}
-                  onChange={(e) => setForm({ ...form, heightCm: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, heightCm: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
@@ -592,20 +603,21 @@ export function ShopPortalPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="order-cod-amount" className="block text-xs font-semibold text-slate-600">
-                  Tiền thu hộ COD (VNĐ)
+                  Tiá»n thu há»™ COD (VNÄ)
                 </label>
                 <input
                   id="order-cod-amount"
                   type="number"
                   min={0}
+                  onBlur={() => setForm(prev => ({ ...prev, codAmount: prev.codAmount.replace(/^0+(?=\d)/, '') }))}
                   value={form.codAmount}
-                  onChange={(e) => setForm({ ...form, codAmount: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, codAmount: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-spx-dark"
                 />
               </div>
               <div>
                 <label htmlFor="order-note" className="block text-xs font-semibold text-slate-600">
-                  Ghi chú giao hàng
+                  Ghi chÃº giao hÃ ng
                 </label>
                 <input
                   id="order-note"
@@ -623,7 +635,7 @@ export function ShopPortalPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-bold text-emerald-800">
                     <CalendarClock className="h-4 w-4 text-emerald-600" />
-                    Thời gian giao hàng dự kiến
+                    Thá»i gian giao hÃ ng dá»± kiáº¿n
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     <Sparkles className="h-3 w-3" />
@@ -631,12 +643,12 @@ export function ShopPortalPage() {
                   </span>
                 </div>
                 <div className="mt-1.5 text-base font-black text-emerald-950">
-                  Dự kiến nhận: {etaPreview.displayRange}
+                  Dá»± kiáº¿n nháº­n: {etaPreview.displayRange}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-emerald-800">
-                  <span>Ước tính: ~{etaPreview.minHours}h – {etaPreview.maxHours}h</span>
-                  <span>·</span>
-                  <span>Luồng Hub: {etaPreview.originHubCode} → {etaPreview.destinationHubCode}</span>
+                  <span>Æ¯á»›c tÃ­nh: ~{etaPreview.minHours}h â€“ {etaPreview.maxHours}h</span>
+                  <span>Â·</span>
+                  <span>Luá»“ng Hub: {etaPreview.originHubCode} â†’ {etaPreview.destinationHubCode}</span>
                 </div>
               </div>
             )}
@@ -647,18 +659,18 @@ export function ShopPortalPage() {
                 <div className="flex items-center justify-between font-bold text-slate-900">
                   <span className="inline-flex items-center gap-1.5 text-spx-deep">
                     <Calculator className="h-4 w-4" />
-                    Ước tính cước vận chuyển tự động
+                    Æ¯á»›c tÃ­nh cÆ°á»›c váº­n chuyá»ƒn tá»± Ä‘á»™ng
                   </span>
                   <span className="text-base font-black text-spx-deep">
                     {formatCurrency(feePreview.shippingFee)}
                   </span>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                  <div>Khoảng cách: {feePreview.distanceKm} km</div>
-                  <div>KL quy đổi: {feePreview.volumetricWeightGram} g</div>
-                  <div>KL tính cước: {feePreview.chargeableWeightGram} g</div>
+                  <div>Khoáº£ng cÃ¡ch: {feePreview.distanceKm} km</div>
+                  <div>KL quy Ä‘á»•i: {feePreview.volumetricWeightGram} g</div>
+                  <div>KL tÃ­nh cÆ°á»›c: {feePreview.chargeableWeightGram} g</div>
                   <div className="whitespace-nowrap">
-                    Phí: {formatCurrency(feePreview.baseFee)} +{' '}
+                    PhÃ­: {formatCurrency(feePreview.baseFee)} +{' '}
                     {formatCurrency(
                       feePreview.distanceSurcharge + feePreview.weightSurcharge,
                     )}
@@ -672,7 +684,7 @@ export function ShopPortalPage() {
               disabled={submitting}
               className="w-full rounded-xl bg-spx-dark py-2.5 text-sm font-bold text-white shadow-sm hover:bg-spx-deep transition disabled:opacity-60"
             >
-              {submitting ? 'Đang tạo vận đơn...' : 'Tạo Vận Đơn & Sinh Tem A6'}
+              {submitting ? 'Äang táº¡o váº­n Ä‘Æ¡n...' : 'Táº¡o Váº­n ÄÆ¡n & Sinh Tem A6'}
             </button>
           </form>
         </div>
@@ -682,32 +694,36 @@ export function ShopPortalPage() {
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <Package className="h-5 w-5 text-spx-dark" />
-              Danh sách vận đơn đã gửi
+              Danh sÃ¡ch váº­n Ä‘Æ¡n Ä‘Ã£ gá»­i
             </h2>
             <button
               onClick={fetchOrders}
               className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
             >
-              Làm mới
+              LÃ m má»›i
             </button>
           </div>
 
+          {<div className="flex flex-wrap gap-2 my-3">{['Táº¥t cáº£', 'Chá» láº¥y', 'Äang váº­n chuyá»ƒn', 'Lá»‹ch sá»­'].map(group => (
+            <button key={group} aria-pressed={group === orderGroup} onClick={() => setOrderGroup(group)}
+              className={`rounded-lg border px-2 py-1 text-xs ${group === orderGroup ? 'bg-slate-900 text-white' : ''}`}>{group}</button>
+          ))}</div>}
           {loadingOrders ? (
-            <div className="py-10 text-center text-sm text-slate-500">Đang tải đơn hàng...</div>
-          ) : orders.length === 0 ? (
+            <div className="py-10 text-center text-sm text-slate-500">Äang táº£i Ä‘Æ¡n hÃ ng...</div>
+          ) : groupedOrders.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-500">
-              Chưa có vận đơn nào. Hãy tạo vận đơn đầu tiên ở biểu mẫu bên trái!
+              ChÆ°a cÃ³ váº­n Ä‘Æ¡n trong má»¥c nÃ y.
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                    <th className="py-2.5 pr-3">Mã vận đơn</th>
-                    <th className="py-2.5 pr-3">Người nhận &amp; Tuyến</th>
-                    <th className="py-2.5 pr-3">Cước / COD</th>
-                    <th className="py-2.5 pr-3">Trạng thái</th>
-                    <th className="py-2.5 text-right">Thao tác</th>
+                    <th className="py-2.5 pr-3">MÃ£ váº­n Ä‘Æ¡n</th>
+                    <th className="py-2.5 pr-3">NgÆ°á»i nháº­n &amp; Tuyáº¿n</th>
+                    <th className="py-2.5 pr-3">CÆ°á»›c / COD</th>
+                    <th className="py-2.5 pr-3">Tráº¡ng thÃ¡i</th>
+                    <th className="py-2.5 text-right">Thao tÃ¡c</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -733,12 +749,12 @@ export function ShopPortalPage() {
                             {order.receiverName} ({order.receiverPhone})
                           </div>
                           <div className="text-[11px] text-slate-500">
-                            {order.senderDistrict} → {order.receiverDistrict} · {order.itemName}
+                            {order.senderDistrict} â†’ {order.receiverDistrict} Â· {order.itemName}
                           </div>
                           {etaRange && (
                             <div className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                               <CalendarClock className="h-3 w-3" />
-                              Dự kiến giao: {etaRange}
+                              Dá»± kiáº¿n giao: {etaRange}
                               {order.routeType && ROUTE_TYPE_LABELS[order.routeType]
                                 ? ` (${ROUTE_TYPE_LABELS[order.routeType]})`
                                 : ''}
@@ -747,7 +763,7 @@ export function ShopPortalPage() {
                         </td>
                         <td className="py-3 pr-3 align-top whitespace-nowrap">
                           <div className="font-semibold text-slate-800">
-                            Phí: {formatCurrency(order.shippingFee)}
+                            PhÃ­: {formatCurrency(order.shippingFee)}
                           </div>
                           <div className="font-bold text-spx-dark">
                             COD: {formatCurrency(order.codAmount)}
@@ -757,7 +773,7 @@ export function ShopPortalPage() {
                           )}
                           {order.paymentStatus === 'PAID' && (
                             <span className="mt-0.5 inline-block rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                              Đã TT online
+                              ÄÃ£ TT online
                             </span>
                           )}
                         </td>
@@ -772,7 +788,7 @@ export function ShopPortalPage() {
                               className="mt-1 max-w-[160px] whitespace-normal text-[10px] text-slate-500"
                               title={order.cancelReason}
                             >
-                              Lý do: {order.cancelReason}
+                              LÃ½ do: {order.cancelReason}
                             </div>
                           )}
                         </td>
@@ -790,17 +806,17 @@ export function ShopPortalPage() {
                               className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
                             >
                               <ExternalLink className="h-3 w-3" />
-                              Hành trình
+                              HÃ nh trÃ¬nh
                             </Link>
                             {order.paymentStatus !== 'PAID' && order.orderStatus !== 'CANCELLED' && !order.settlementCode && (
                               <button
                                 onClick={() => handlePayOnline(order.trackingCode)}
                                 disabled={payingCode === order.trackingCode}
-                                title="Thanh toán cước online qua cổng Sandbox"
+                                title="Thanh toÃ¡n cÆ°á»›c online qua cá»•ng Sandbox"
                                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-sky-200 px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-50 disabled:opacity-50"
                               >
                                 <CreditCard className="h-3 w-3" />
-                                Thanh toán
+                                Thanh toÃ¡n
                               </button>
                             )}
                             {order.orderStatus === 'DELIVERED' && order.assignedShipperCode && (
@@ -814,14 +830,14 @@ export function ShopPortalPage() {
                                   className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-200 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-50"
                                 >
                                   <Star className="h-3 w-3" />
-                                  Đánh giá
+                                  ÄÃ¡nh giÃ¡
                                 </button>
                               )
                             )}
                             {COMPLAINABLE.includes(order.orderStatus) && (
                               <button
                                 onClick={() => setComplaintOrder(order)}
-                                title="Khiếu nại / yêu cầu bồi thường"
+                                title="Khiáº¿u náº¡i / yÃªu cáº§u bá»“i thÆ°á»ng"
                                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
                               >
                                 <MessageSquareWarning className="h-3 w-3" />
@@ -833,7 +849,7 @@ export function ShopPortalPage() {
                                 className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
                               >
                                 <Ban className="h-3 w-3" />
-                                Hủy đơn
+                                Há»§y Ä‘Æ¡n
                               </button>
                             )}
                           </div>
@@ -875,20 +891,20 @@ export function ShopPortalPage() {
 
       {/* UC10: Cancel order confirmation */}
       {cancelTarget && (
-        <Dialog label={`Hủy vận đơn ${cancelTarget}`} onClose={() => setCancelTarget(null)} className="bg-slate-900/60">
+        <Dialog label={`Há»§y váº­n Ä‘Æ¡n ${cancelTarget}`} onClose={() => setCancelTarget(null)} className="bg-slate-900/60">
           <form
             onSubmit={handleCancelSubmit}
             className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-xl"
           >
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Ban className="h-4 w-4 text-rose-600" />
-              Hủy vận đơn {cancelTarget}
+              Há»§y váº­n Ä‘Æ¡n {cancelTarget}
             </h3>
             <p className="text-xs text-slate-500">
-              Chỉ hủy được khi tài xế chưa lấy hàng. Nếu đơn đã được gán tài xế, hệ thống sẽ tự
-              thu hồi đơn khỏi danh sách lấy hàng của tài xế.
+              Chá»‰ há»§y Ä‘Æ°á»£c khi tÃ i xáº¿ chÆ°a láº¥y hÃ ng. Náº¿u Ä‘Æ¡n Ä‘Ã£ Ä‘Æ°á»£c gÃ¡n tÃ i xáº¿, há»‡ thá»‘ng sáº½ tá»±
+              thu há»“i Ä‘Æ¡n khá»i danh sÃ¡ch láº¥y hÃ ng cá»§a tÃ i xáº¿.
             </p>
-            <label htmlFor="order-cancel-reason" className="block text-xs font-semibold text-slate-600">Lý do hủy</label>
+            <label htmlFor="order-cancel-reason" className="block text-xs font-semibold text-slate-600">LÃ½ do há»§y</label>
             <textarea
               id="order-cancel-reason"
               rows={3}
@@ -903,14 +919,14 @@ export function ShopPortalPage() {
                 onClick={() => setCancelTarget(null)}
                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold"
               >
-                Không hủy
+                KhÃ´ng há»§y
               </button>
               <button
                 type="submit"
                 disabled={cancelling}
                 className="rounded-lg bg-rose-600 px-4 py-1.5 text-xs font-bold text-white disabled:opacity-60"
               >
-                {cancelling ? 'Đang hủy...' : 'Xác nhận hủy đơn'}
+                {cancelling ? 'Äang há»§y...' : 'XÃ¡c nháº­n há»§y Ä‘Æ¡n'}
               </button>
             </div>
           </form>
@@ -919,3 +935,4 @@ export function ShopPortalPage() {
     </div>
   );
 }
+

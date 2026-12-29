@@ -63,7 +63,7 @@ export function RatingModal({ order, onClose, onDone }: { order: OrderItem; onCl
 export function ComplaintModal({ order, onClose, onDone }: { order: OrderItem; onClose: () => void; onDone: (msg: string) => void }) {
   const [type, setType] = useState<ComplaintType>(order.orderStatus === 'DELIVERED' ? 'DAMAGED' : 'LATE');
   const [description, setDescription] = useState('');
-  const [amount, setAmount] = useState<number>(0);
+  const [amount, setAmount] = useState('0');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -83,7 +83,7 @@ export function ComplaintModal({ order, onClose, onDone }: { order: OrderItem; o
         trackingCode: order.trackingCode,
         complaintType: type,
         description: description.trim(),
-        requestedAmount: amount || undefined,
+        requestedAmount: Number(amount) || undefined,
       });
       onDone(`Đã gửi khiếu nại ${c.complaintCode}. Bộ phận CSKH sẽ phản hồi qua thông báo & email.`);
     } catch (err) {
@@ -107,7 +107,7 @@ export function ComplaintModal({ order, onClose, onDone }: { order: OrderItem; o
           <textarea rows={4} required minLength={10} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
         </Field>
         <Field label="Số tiền yêu cầu bồi thường (đ)" hint={`Tối đa theo chính sách: ${cap}`}>
-          <input type="number" min={0} step={1000} value={amount} onChange={(e) => setAmount(Number(e.target.value))} className={inputCls} />
+          <input type="number" min={0} step={1000} value={amount} onBlur={() => setAmount(v => v.replace(/^0+(?=\d)/, ''))} onChange={(e) => setAmount(e.target.value)} className={inputCls} />
         </Field>
         {error && <Alert kind="error">{error}</Alert>}
         <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>

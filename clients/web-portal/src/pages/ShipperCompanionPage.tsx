@@ -26,11 +26,10 @@ import { Dialog } from '../components/Dialog';
 type ShipperTab = 'pickup' | 'delivery' | 'history' | 'route' | 'cod' | 'stats' | 'ratings';
 const ORDER_TABS: ShipperTab[] = ['pickup', 'delivery', 'history'];
 
-/** Trang tài xế chỉ dành cho Shipper (và Admin xem thay SHIPPER_01); Shop bị chuyển về cổng Shop. */
 export function ShipperCompanionPage() {
   const user = getStoredUser();
   if (!user) return <Navigate to='/login' replace />;
-  if (user.role !== 'ROLE_SHIPPER' && user.role !== 'ROLE_ADMIN') return <Navigate to='/shop' replace />;
+  if (user.role !== 'ROLE_SHIPPER') return <Navigate to={user.role === 'ROLE_ADMIN' ? '/admin' : '/shop'} replace />;
   return <ShipperCompanionContent />;
 }
 
@@ -51,10 +50,9 @@ function ShipperCompanionContent() {
   const loadData = async () => {
     setErrMsg(null);
     try {
-      const code = user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined;
       const [p, list] = await Promise.all([
-        fdeliApi.getShipperProfile(code),
-        ORDER_TABS.includes(tab) ? fdeliApi.getShipperOrders(tab, code) : Promise.resolve([] as DispatchOrder[]),
+        fdeliApi.getShipperProfile(),
+        ORDER_TABS.includes(tab) ? fdeliApi.getShipperOrders(tab) : Promise.resolve([] as DispatchOrder[]),
       ]);
       setProfile(p);
       setOrders(list);
@@ -71,6 +69,16 @@ function ShipperCompanionContent() {
     }
     loadData();
   }, [tab]);
+
+  useEffect(() => {
+    if (!msg) return;
+    const timer = window.setTimeout(() => setMsg(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [msg]);
+
+  const [deliveryFilter, setDeliveryFilter] = useState('');
+  const visibleOrders = tab === 'delivery' && deliveryFilter
+    ? orders.filter(o => o.orderStatus === deliveryFilter) : orders;
 
   const toggleOnline = async () => {
     if (!profile) return;
@@ -101,7 +109,7 @@ function ShipperCompanionContent() {
     setMsg(null);
     try {
       await fdeliApi.advanceTransit(trackingCode, target);
-      setMsg(`Đã cập nhật ${trackingCode} -> ${target}`);
+      setMsg(`Đã cập nhật ${trackingCode} · ${ORDER_STATUS_META[target]?.label ?? target}`);
       await loadData();
     } catch (err) {
       setErrMsg(err instanceof ApiError ? err.message : 'Lỗi cập nhật trạng thái');
@@ -215,24 +223,33 @@ function ShipperCompanionContent() {
             </div>
           )}
           {msg && (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-semibold text-emerald-700">
+            <div role="status" className="fixed top-4 inset-x-4 mx-auto max-w-md z-50 shadow-lg rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-semibold text-emerald-700">
               {msg}
             </div>
           )}
 
-          {tab === 'route' && <ShipperRoutePanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
+          {tab === 'route' && <ShipperRoutePanel />}
           {tab === 'cod' && (
-            <ShipperCodPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} onChanged={loadData} />
+            <ShipperCodPanel onChanged={loadData} />
           )}
-          {tab === 'stats' && <ShipperStatsPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
-          {tab === 'ratings' && <ShipperRatingsPanel shipperCode={user?.role === 'ROLE_ADMIN' ? 'SHIPPER_01' : undefined} />}
+          {tab === 'stats' && <ShipperStatsPanel />}
+          {tab === 'ratings' && <ShipperRatingsPanel />}
 
-          {!ORDER_TABS.includes(tab) ? null : orders.length === 0 ? (
+          {tab === 'delivery' && <div className="flex flex-wrap gap-2">
+            {['', 'PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].map(status => (
+              <button key={status} aria-pressed={deliveryFilter === status}
+                className={`rounded-lg border px-2 py-1 text-xs ${deliveryFilter === status ? 'bg-slate-900 text-white' : 'bg-white'}`}
+                onClick={() => setDeliveryFilter(status)}>
+                {status ? ORDER_STATUS_META[status].label : 'Tất cả'} ({status ? orders.filter(o => o.orderStatus === status).length : orders.length})
+              </button>
+            ))}
+          </div>}
+          {!ORDER_TABS.includes(tab) ? null : visibleOrders.length === 0 ? (
             <div className="py-16 text-center text-xs text-slate-500">
               Không có đơn hàng nào trong mục này.
             </div>
           ) : (
-            orders.map((order) => {
+            visibleOrders.map((order) => {
               const meta =
                 ORDER_STATUS_META[order.orderStatus] || ORDER_STATUS_META.CREATED;
               return (
@@ -253,10 +270,12 @@ function ShipperCompanionContent() {
 
                   <div className="text-slate-600">
                     <div>
-                      <strong>Lấy:</strong> {order.senderAddress}, {order.senderDistrict}
+                      <strong>Kiện hàng:</strong> {order.itemName}
+                    </div>
+                    <div><strong>Lấy:</strong> {order.senderName} · {order.senderAddress}, {order.senderDistrict}
                     </div>
                     <div>
-                      <strong>Giao:</strong> {order.receiverName} · {order.receiverAddress},{' '}
+                      <strong>Giao:</strong> {order.receiverName} · {order.receiverPhone} · {order.receiverAddress},{' '}
                       {order.receiverDistrict}
                     </div>
                     <div className="font-bold text-spx-dark mt-1">

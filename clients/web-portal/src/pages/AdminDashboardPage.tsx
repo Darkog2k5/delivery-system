@@ -390,6 +390,7 @@ export function AdminDashboardPage() {
                   <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
                     <th className="py-2.5 pr-3">Mã vận đơn</th>
                     <th className="py-2.5 pr-3">Tuyến &amp; Dự kiến giao</th>
+                    <th className="py-2.5 pr-3">Cước vận chuyển</th>
                     <th className="py-2.5 pr-3">COD</th>
                     <th className="py-2.5 pr-3">Trạng thái</th>
                     <th className="py-2.5 pr-3">Tài xế phụ trách</th>
@@ -438,7 +439,9 @@ export function AdminDashboardPage() {
                           )}
                         </td>
                         <td className="py-3 pr-3 align-top font-bold text-spx-dark">
-                          {formatCurrency(order.codAmount)}
+                          {formatCurrency(order.shippingFee)}
+                        </td>
+                        <td className="py-3 pr-3 align-top font-bold text-spx-dark">{formatCurrency(order.codAmount)}
                         </td>
                         <td className="py-3 pr-3 align-top">
                           <span
