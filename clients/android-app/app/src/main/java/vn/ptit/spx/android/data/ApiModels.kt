@@ -76,7 +76,8 @@ data class FeeCalculationResult(
     val originHubCode: String,
     val destinationHubCode: String,
     val routeType: String? = null,
-    val routeTypeLabel: String? = null
+    val routeTypeLabel: String? = null,
+    val warnings: List<String>? = null
 )
 
 data class EtaPredictRequest(

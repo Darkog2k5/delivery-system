@@ -73,7 +73,7 @@ public class OrderService {
     public ShippingFeeCalculator.FeeCalculationResult calculateFee(CalculateFeeRequest request) {
         LocationCatalog.DistrictLocation origin = LocationCatalog.resolveOrThrow(request.senderDistrict(), "senderDistrict");
         LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(request.receiverDistrict(), "receiverDistrict");
-        double roadDistanceKm = osrmRoadDistanceClient.roadDistanceKm(
+        OsrmRoadDistanceClient.RoadDistance road = osrmRoadDistanceClient.measure(
                 origin, request.senderAddress(), dest, request.receiverAddress());
         return ShippingFeeCalculator.calculate(
                 request.senderDistrict(),
@@ -84,8 +84,8 @@ public class OrderService {
                 request.widthCm(),
                 request.heightCm(),
                 feeConfigService.currentRule(),
-                roadDistanceKm
-        );
+                road.km()
+        ).withWarnings(road.warnings());
     }
 
     @Transactional

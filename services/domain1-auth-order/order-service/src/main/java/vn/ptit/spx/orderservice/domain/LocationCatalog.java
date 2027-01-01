@@ -18,6 +18,9 @@ public final class LocationCatalog {
             String hubName
     ) {}
 
+    /** Quãng đường tạm tính trong cùng một khu vực khi chưa đo được giữa hai địa chỉ cụ thể. */
+    public static final double SAME_DISTRICT_DEFAULT_KM = 3.0;
+
     private static final List<DistrictLocation> LOCATIONS = List.of(
             // Miền Nam - TP. Hồ Chí Minh (10 Quận/Huyện gốc)
             new DistrictLocation("Quận 1", "TP. Hồ Chí Minh", "NAM", 10.7769, 106.7009, "HUB-Q1", "Bưu cục Trung tâm Quận 1"),
@@ -120,7 +123,7 @@ public final class LocationCatalog {
      */
     public static double osrmRoadDistanceKm(DistrictLocation origin, DistrictLocation dest) {
         if (origin.district().equalsIgnoreCase(dest.district())) {
-            return 0.0;
+            return SAME_DISTRICT_DEFAULT_KM;
         }
         return OsrmRoadDistanceMatrix.distanceKm(origin.district(), dest.district());
     }

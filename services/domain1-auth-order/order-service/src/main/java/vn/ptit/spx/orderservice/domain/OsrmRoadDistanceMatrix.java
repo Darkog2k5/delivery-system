@@ -49,6 +49,7 @@ public final class OsrmRoadDistanceMatrix {
 
     private OsrmRoadDistanceMatrix() {}
 
+    /** Lấy chiều ngắn hơn để cước đi và về bằng nhau, không phụ thuộc điểm đại diện nằm bên nào của đường một chiều. */
     public static double distanceKm(String originDistrict, String destDistrict) {
         Integer i = DISTRICT_INDEX.get(originDistrict.trim().toLowerCase());
         Integer j = DISTRICT_INDEX.get(destDistrict.trim().toLowerCase());
@@ -56,7 +57,7 @@ public final class OsrmRoadDistanceMatrix {
             throw new IllegalArgumentException(
                     "Không có dữ liệu khoảng cách đường bộ OSRM cho tuyến: " + originDistrict + " -> " + destDistrict);
         }
-        return DISTANCES_KM[i][j];
+        return Math.min(DISTANCES_KM[i][j], DISTANCES_KM[j][i]);
     }
 
     public static double durationMinutes(String originDistrict, String destDistrict) {

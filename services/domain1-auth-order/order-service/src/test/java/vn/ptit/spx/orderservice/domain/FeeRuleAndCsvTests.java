@@ -13,7 +13,8 @@ class FeeRuleAndCsvTests {
     @Test
     void defaultRuleKeepsTheMvpTariff() {
         var r = ShippingFeeCalculator.calculate("Quận 1", "Quận 1", 400, null, 10.0, 10.0, 10.0);
-        assertEquals(15_000L, r.shippingFee());
+        assertEquals(3.0, r.distanceKm(), "cùng khu vực, chưa có địa chỉ -> tạm tính 3 km");
+        assertEquals(20_000L, r.shippingFee());
         assertEquals(1, r.feeConfigVersion());
         assertEquals(0L, r.surchargeFee());
     }

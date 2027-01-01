@@ -3,6 +3,8 @@ package vn.ptit.spx.orderservice.domain;
 import org.springframework.http.HttpStatus;
 import vn.ptit.spx.orderservice.exception.ApiException;
 
+import java.util.List;
+
 /**
  * Implements nationwide shipping fee calculation parameterised by {@link FeeRule}
  * (supporting runtime tariff updates via Admin UC28):
@@ -52,8 +54,16 @@ public final class ShippingFeeCalculator {
             String destinationHubCode,
             String routeType,
             String routeTypeLabel,
-            int feeConfigVersion
-    ) {}
+            int feeConfigVersion,
+            /** Điều shop cần kiểm tra lại, vd. địa chỉ không thuộc khu vực đã chọn. */
+            List<String> warnings
+    ) {
+        public FeeCalculationResult withWarnings(List<String> newWarnings) {
+            return new FeeCalculationResult(distanceKm, actualWeightGram, volumetricWeightGram, chargeableWeightGram,
+                    baseFee, distanceSurcharge, weightSurcharge, surchargeFee, shippingFee, originHubCode,
+                    destinationHubCode, routeType, routeTypeLabel, feeConfigVersion, List.copyOf(newWarnings));
+        }
+    }
 
     private ShippingFeeCalculator() {}
 
@@ -168,7 +178,8 @@ public final class ShippingFeeCalculator {
                 dest.hubCode(),
                 routeType,
                 routeTypeLabel,
-                rule.version()
+                rule.version(),
+                List.of()
         );
     }
 }
