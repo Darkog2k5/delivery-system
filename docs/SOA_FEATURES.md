@@ -122,7 +122,7 @@ docker-compose, tắt khi chạy thật).
 ```
 saga SAGA-2D3685CE → COMPENSATED
   DONE        AUTHENTICATE             user-service   Đăng nhập Shop SHOP_01
-  DONE        QUOTE                    order-service  Cước 62500đ · 9.91 km · Nội tỉnh / Nội thành
+  DONE        QUOTE                    order-service  Cước 72500đ · 11.78 km · Nội tỉnh / Nội thành
   DONE        CREATE_ORDER             order-service  Đã tạo vận đơn FDL20261218Y96E7Z4V
   SKIPPED     OPEN_PAYMENT             order-service  Đối tác không yêu cầu thanh toán trước
   FAILED      ISSUE_LABEL              order-service  Lỗi cố ý tại bước ISSUE_LABEL (demoFailAtStep)

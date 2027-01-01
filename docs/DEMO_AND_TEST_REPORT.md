@@ -21,7 +21,7 @@ Cả **Web Portal (`http://localhost:3000`)** và **Android App (`clients/androi
 - Đăng nhập tài khoản **`SHOP_01` / `123456`** -> Mở phân hệ **Gửi hàng / Shop**.
 - Thử đổi điểm nhận từ `TP. Thủ Đức` (Nội tỉnh) sang `Hoàn Kiếm - Hà Nội` (Liên miền Bắc – Nam):
   - Khung **Thời gian giao hàng dự kiến** lập tức gọi **ETA AI Service (`:8085`)** bằng giải thuật *Gradient Boosting Quantile Regression* để hiển thị khoảng ngày nhận hàng `[từ ngày - đến ngày]` tương ứng từng loại tuyến.
-  - Khung **Ước tính cước tự động (`UC08`)** cập nhật khoảng cách Haversine và tổng cước vận chuyển.
+  - Khung **Ước tính cước tự động (`UC08`)** cập nhật quãng đường bộ và tổng cước vận chuyển.
 - Bấm **Tạo Vận Đơn & Sinh Tem A6** -> Sinh mã vận đơn `FDL...` trạng thái `CREATED`, bật hộp thoại **Tem nhiệt FDELI EXPRESS khổ A6 (`100 x 150 mm`)** kèm mã vạch **1D Code 128**, **2D QR Code** và dòng **Giao dự kiến** (hỗ trợ in trực tiếp trên cả Chrome lẫn Android `PrintManager`).
 
 ### Màn 3: Quản trị viên Giám sát Master Dashboard, Gán Tự động & Xem Chỉ Số AI (`UC26` — Chrome & Android)
@@ -49,10 +49,10 @@ Cả **Web Portal (`http://localhost:3000`)** và **Android App (`clients/androi
 | :--- | :--- | :--- |
 | `api-gateway` (`:8080`) | Java 17 · Spring Cloud Gateway | `mvn clean package`: **BUILD SUCCESS**, 5/5 unit tests pass |
 | `user-service` (`:8081`) | Java 17 · Spring Boot · JPA | `mvn clean package`: **BUILD SUCCESS**, 2/2 unit tests pass |
-| `order-service` (`:8082`) | Java 17 · Spring Boot · AMQP | `mvn clean package`: **BUILD SUCCESS**, 31/31 unit tests pass |
-| `dispatch-service` (`:8083`) | TypeScript · NestJS · TypeORM | `npm run build && npm test`: **PASS 3/3** (`waybill-state-machine.spec.ts`) |
+| `order-service` (`:8082`) | Java 17 · Spring Boot · AMQP | `mvn clean package`: **BUILD SUCCESS**, 32/32 unit tests pass |
+| `dispatch-service` (`:8083`) | TypeScript · NestJS · TypeORM | `npm run build && npm test`: **PASS 71/71** |
 | `tracking-service` (`:8084`) | C# · .NET 9 · MongoDB/CQRS | `dotnet test && dotnet build -c Release`: **PASS 2/2**, 0 errors |
-| `eta-service` (`:8085`) | Python · FastAPI · Quantile GBM | `pytest`: **PASS 13/13** (`MAE=9.44h`, `R²=0.7827`, đúng khoảng ngày `96.4%`) |
+| `eta-service` (`:8085`) | Python · FastAPI · Quantile GBM | `pytest`: **PASS 14/14** (`MAE=10.20h`, `R²=0.7822`, đúng khoảng ngày `95.9%`) |
 | `web-portal` (`:3000`) | React 18 · Vite · Tailwind | `tsc -b && vite build`: **PASS**, production bundle sạch |
 | `android-app` | Kotlin 2.0 · Jetpack Compose · ZXing | Biên dịch APK & Unit Tests (`WaybillUiHelperTest`) **PASS** |
 | `docker-compose.yml` | Docker Compose (`fdeli-network`) | `docker compose config --quiet`: **Exit code 0** |
@@ -65,7 +65,7 @@ Thực thi qua `node scripts/e2e-test.mjs` đi qua cửa ngõ duy nhất **API G
 | **TC-01** | `UC01` | Đăng ký tài khoản mới (`0901234567`) & chặn trùng SĐT | Lần 1 `201 Created`, Lần 2 `409 Conflict` | **PASS** |
 | **TC-02** | `UC02` | Đăng nhập 3 vai trò `SHOP_01`, `SHIPPER_01`, `ADMIN_01` | Cả 3 trả `200 OK` đúng chuẩn JSON 3 trường & JWT RBAC | **PASS** |
 | **TC-03** | `UC02` | Bảo mật RBAC tại Gateway: Token `CUSTOMER` gọi API `ADMIN` | Gateway `:8080` chặn ngay với `403 Forbidden` (`ERR_FORBIDDEN`) | **PASS** |
-| **TC-04** | `UC08` | Tính cước Quận 1 → TP. Thủ Đức (`2.5 kg`, `30x20x15 cm`) | `200 OK`, `Distance=9.91km`, `volumetric=1800g`, `Fee=65000đ` | **PASS** |
+| **TC-04** | `UC08` | Tính cước Quận 1 → TP. Thủ Đức (`2.5 kg`, `30x20x15 cm`) | `200 OK`, `Distance=11.78km` (đường bộ), `volumetric=1800g`, `Fee=75000đ` | **PASS** |
 | **TC-05** | `UC06`, `UC09` | Shop tạo vận đơn liên miền (`Quận 1` → `Hoàn Kiếm - Hà Nội`) & lấy tem A6 | `201 Created` (`FDL...`, có ngày giao dự kiến) & Label `CODE128` `200 OK` | **PASS** |
 | **TC-06** | `UC11` | Tra cứu công khai không token (`FDL20260501089`, đơn mới tạo và `FDL999`) | `FDL20260501089` -> `200 OK` (timeline + ETA); `FDL999` -> `404 Not Found` | **PASS** |
 | **TC-07** | `UC26` | Admin xem Master Dashboard (`CREATED`) & gán cho `SHIPPER_01` | `200 OK` (`WAITING_FOR_PICKUP`), đồng bộ sang Tracking `< 500ms` | **PASS** |
@@ -81,8 +81,8 @@ Thực thi qua `node scripts/e2e-test.mjs` đi qua cửa ngõ duy nhất **API G
 - **Độ trễ phản hồi API trung bình:** `183.47 ms` (đạt ngưỡng `< 500 ms`).
 - **Độ trễ đồng bộ sự kiện liên miền:** `~558 ms` (đạt ngưỡng `< 1000 ms`).
 - **Kết quả kiểm định mô hình AI ETA trên tập Test (2.000/10.000 đơn mô phỏng):**
-  - `MAE = 9.44 giờ` · `RMSE = 17.33 giờ` · `R² = 0.7827`
-  - `Pinball Loss`: `q=0.10 -> 1.747`, `q=0.50 -> 4.721`, `q=0.90 -> 2.550`
-  - `Tỷ lệ bao phủ khoảng giờ [q10, q90]`: `78.4%` · `Tỷ lệ giao đúng khoảng ngày khách thấy`: `96.4%` (trước đây ghi `99.3%` do công thức cũ nới rộng khoảng ngày)
+  - `MAE = 10.20 giờ` · `RMSE = 19.00 giờ` · `R² = 0.7822`
+  - `Pinball Loss`: `q=0.10 -> 1.874`, `q=0.50 -> 5.101`, `q=0.90 -> 2.752`
+  - `Tỷ lệ bao phủ khoảng giờ [q10, q90]`: `78.9%` · `Tỷ lệ giao đúng khoảng ngày khách thấy`: `95.9%`
   - Sai số theo từng tuyến, so sánh với hồi quy tuyến tính và các hạn chế: xem [ARCHITECTURE_SOA.md](./ARCHITECTURE_SOA.md) mục 3.3 – 3.5
-  - `Top Feature Importance`: Khoảng cách Haversine (`52.59%`), Cùng Hub (`9.77%`), Khung giờ đặt đơn (`6.92%`), Phân tầng tuyến Bắc–Trung–Nam (`6.73%`), Khối lượng tính cước (`5.78%`), Hàng cồng kềnh (`5.37%`).
+  - `Top Feature Importance`: Quãng đường bộ (`54.96%`), Cùng Hub (`9.13%`), Khung giờ đặt đơn (`6.95%`), Phân tầng tuyến Bắc–Trung–Nam (`6.07%`), Khối lượng tính cước (`5.61%`), Hàng cồng kềnh (`5.24%`).

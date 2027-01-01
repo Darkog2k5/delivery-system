@@ -37,7 +37,7 @@ flowchart LR
 | Bounded Context | Phụ trách | Dịch vụ & Cổng | Lưu trữ độc lập (Database-per-Service) | Trách nhiệm cốt lõi |
 | :--- | :--- | :--- | :--- | :--- |
 | **Gateway & RBAC** | Trần Nguyên An | `api-gateway` (`:8080`) | Stateless | Định tuyến tập trung, CORS, xác thực JWT, phân quyền 3 vai trò (`ROLE_CUSTOMER`, `ROLE_SHIPPER`, `ROLE_ADMIN`), gắn header `X-User-*` xuống downstream. |
-| **Miền 1: Core Auth & Order** | Trần Nguyên An | `user-service` (`:8081`), `order-service` (`:8082`) | PostgreSQL (`user_db`, `order_db`) — ACID | Đăng ký/đăng nhập BCrypt, cấp JWT, danh mục 28 địa điểm toàn quốc, tính cước Haversine theo bậc cự ly (`UC08`), tạo vận đơn `FDL...` tích hợp khoảng ngày giao dự kiến, sinh tem nhiệt A6 (`UC09`). |
+| **Miền 1: Core Auth & Order** | Trần Nguyên An | `user-service` (`:8081`), `order-service` (`:8082`) | PostgreSQL (`user_db`, `order_db`) — ACID | Đăng ký/đăng nhập BCrypt, cấp JWT, danh mục 28 địa điểm toàn quốc, tính cước theo bậc quãng đường bộ (`UC08`), tạo vận đơn `FDL...` tích hợp khoảng ngày giao dự kiến, sinh tem nhiệt A6 (`UC09`). |
 | **Miền 2: Dispatch & Operations** | Đỗ Cao Cường | `dispatch-service` (`:8083`) | MySQL 8.0 (`dispatch_db`) | Quản lý 8 bưu cục Hub toàn quốc, trạng thái Online/Offline tài xế (`UC16`), Master Dashboard (`UC26`), gán đơn, đối chiếu Barcode lấy hàng (`UC18`), giao thành công/thất bại (`UC20`, `UC21`). |
 | **Miền 3: Tracking & Notification** | Phạm Tuấn Kiệt | `tracking-service` (`:8084`) | MongoDB 7.0 (`tracking_db`) | Tiêu thụ sự kiện bất đồng bộ, chiếu dữ liệu vào CQRS Read Model (`tracking_read_models`) kèm mốc giao dự kiến, Event Store (`tracking_events`), phục vụ tra cứu công khai `UC11` và thông báo `UC15`. |
 | **Miền 4: AI ETA Prediction** | Nhóm phát triển | `eta-service` (`:8085`) | Joblib Model & Metrics JSON | Huấn luyện và suy luận thời gian giao hàng dự kiến trên toàn quốc bằng **Gradient Boosting Quantile Regression**, trả về khoảng ngày giao `[từ ngày - đến ngày]` và bộ chỉ số kiểm định mô hình. |
@@ -60,27 +60,33 @@ Bài toán dự báo thời gian giao hàng toàn quốc sử dụng dữ liệu
 ### 3.2. Quy đổi Khoảng Ngày Giao Dự Kiến `[Từ ngày - Đến ngày]`
 - Hệ thống huấn luyện 3 mô hình độc lập tương ứng với $\tau = 0.10$ (cận dưới sớm nhất $\hat{y}_{0.10}$), $\tau = 0.50$ (trung vị $\hat{y}_{0.50}$) và $\tau = 0.90$ (cận trên an toàn $\hat{y}_{0.90}$).
 - Khoảng $[\hat{y}_{0.10}, \hat{y}_{0.90}]$ bao phủ kỳ vọng 80% phân phối xác suất thời gian giao thực tế, được cộng vào thời điểm đặt hàng theo múi giờ `UTC+7` để sinh ra khoảng ngày lịch trực quan (ví dụ: `Dự kiến nhận: 13/12/2026 - 15/12/2026`).
-- **9 đặc trưng đầu vào ($X$):** `distance_km` (Haversine), `route_type_code` (`0`: Nội tỉnh, `1`: Nội miền, `2`: Cận miền, `3`: Liên miền Bắc–Nam), `same_hub`, `chargeable_weight_gram`, `is_bulky`, `order_hour`, `is_after_cutoff`, `is_weekend`, `is_peak_day`.
+- **9 đặc trưng đầu vào ($X$):** `road_distance_km` (quãng đường bộ), `route_type_code` (`0`: Nội tỉnh, `1`: Nội miền, `2`: Cận miền, `3`: Liên miền Bắc–Nam), `same_hub`, `chargeable_weight_gram`, `is_bulky`, `order_hour`, `is_after_cutoff`, `is_weekend`, `is_peak_day`.
+
+**Quãng đường bộ lấy từ đâu.** Hệ thống nhận đơn theo 28 khu vực cố định, nên quãng đường giữa mọi cặp được lấy một lần từ OSRM và lưu thành file `road_distances_km.json`. Order Service (tính cước) và ETA Service (dự báo) dùng cùng nội dung file này; tạo đơn không phải gọi ra ngoài. Mỗi cặp lấy chiều ngắn hơn, vì điểm đại diện của khu vực có thể nằm trên đường một chiều hoặc làn lên cầu (Quận 7 → Quận 1 ra 15,3 km, chiều ngược lại 6,1 km). Khi thêm khu vực, chạy lại `python scripts/build-road-distances.py`; nếu quên, service báo lỗi ngay lúc khởi động.
+
+**Vì sao không dùng đường chim bay.** Đường bộ trong danh mục thường dài hơn khoảng 1,3 lần và tỷ lệ này không đều giữa các tuyến (phải vòng qua sông, núi). Các hệ thống lớn cũng dựa vào mạng đường: Uber tính thời gian đến bằng cách cộng thời gian đi từng đoạn đường rồi cho mô hình học máy chỉnh lại [6], Grab tìm tài xế theo quãng đường hoặc thời gian đi thật [7]. Riêng cước bưu chính (GHTK) tính theo vùng nội tỉnh / nội miền / liên miền và khối lượng [8]; cách tính theo km của FDeli gần với dịch vụ giao nhanh.
 
 ### 3.3. Kết quả đánh giá & lý do chọn mô hình
 Dữ liệu: **10.000 đơn mô phỏng** (chưa phải đơn giao thật), 8.000 đơn để học và 2.000 đơn để kiểm tra. "Đúng khoảng ngày" là tỷ lệ đơn có ngày giao nằm trong đúng khoảng ngày hiển thị cho khách.
 
 | Mô hình | MAE (giờ) | RMSE (giờ) | R² | Cho ra khoảng ngày |
 | :--- | :---: | :---: | :---: | :---: |
-| Gradient Boosting Quantile (đang dùng) | **9,44** | 17,33 | 0,7827 | Có (q10 – q90) |
-| Hồi quy tuyến tính (đối chứng) | 9,78 | **17,18** | **0,7865** | Không |
+| Gradient Boosting Quantile (đang dùng) | **10,20** | 19,00 | 0,7822 | Có (q10 – q90) |
+| Hồi quy tuyến tính (đối chứng) | 10,45 | **18,65** | **0,7901** | Không |
 
 | Tuyến | Số đơn kiểm tra | Thời gian giao trung bình (giờ) | MAE đang dùng (giờ) | MAE hồi quy (giờ) | Đúng khoảng ngày |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | Nội tỉnh / Nội thành | 923 | 27,6 | **2,16** | 2,37 | 99,7% |
-| Nội miền | 355 | 44,0 | **5,94** | 7,26 | 98,3% |
-| Cận miền | 401 | 79,8 | 15,26 | **15,24** | 92,0% |
-| Liên miền Bắc – Nam | 321 | 111,3 | **26,97** | 27,09 | 90,3% |
-| **Tất cả** | **2.000** | – | **9,44** | 9,78 | **96,4%** |
+| Nội miền | 355 | 44,9 | **6,22** | 7,34 | 98,6% |
+| Cận miền | 401 | 85,0 | **16,34** | 16,48 | 90,8% |
+| Liên miền Bắc – Nam | 321 | 119,8 | 30,07 | **29,61** | 88,5% |
+| **Tất cả** | **2.000** | – | **10,20** | 10,45 | **95,9%** |
+
+Các số này **không so trực tiếp được** với bản dùng đường chim bay trước đó (MAE 9,44 giờ, đúng khoảng ngày 96,4%). Thời gian giao trong dữ liệu mô phỏng được tính từ quãng đường, nên đổi sang đường bộ làm chính các đơn kiểm tra giao lâu hơn (liên miền từ 111 lên 120 giờ) và sai số tính bằng giờ tăng theo. Lợi ích của đường bộ phải đo trên đơn giao thật.
 
 **Vì sao chọn Gradient Boosting Quantile:**
 - Khách cần một **khoảng ngày**, không phải một con số. Mô hình học trực tiếp ba phân vị 10%, 50%, 90% nên khoảng tự rộng ra ở tuyến dài, khó đoán. Hồi quy tuyến tính thông thường chỉ cho một giá trị trung bình.
-- MAE thấp hơn 0,34 giờ (khoảng 3,5%), rõ nhất ở tuyến nội miền (5,94 so với 7,26 giờ).
+- MAE thấp hơn 0,25 giờ (khoảng 2,4%), rõ nhất ở tuyến nội miền (6,22 so với 7,34 giờ); riêng tuyến liên miền thì hồi quy tuyến tính nhỉnh hơn.
 - Chênh lệch tổng thể **không lớn**, và hồi quy tuyến tính nhỉnh hơn về RMSE, R². Lý do là hai chỉ số này đo theo giá trị trung bình, còn mô hình đang dùng tối ưu trung vị; ngoài ra công thức sinh dữ liệu mô phỏng khá gần tuyến tính. Vì vậy lý do chính để chọn là khả năng dự báo khoảng, không phải độ chính xác vượt trội.
 
 ### 3.4. Cải thiện từ thực tế: so sánh và học lại
@@ -93,14 +99,14 @@ Dữ liệu: **10.000 đơn mô phỏng** (chưa phải đơn giao thật), 8.00
 
 | Lần học | MAE trước → sau (giờ) | Đúng khoảng ngày trước → sau | Quyết định |
 | :---: | :---: | :---: | :--- |
-| 1 | 12,80 → 11,81 | 93,4% → 94,3% | Dùng bản mới |
-| 2 (cùng dữ liệu) | 11,81 → 11,81 | 94,3% → 94,3% | Giữ bản cũ |
+| 1 | 14,01 → 12,56 | 91,8% → 93,4% | Dùng bản mới |
+| 2 (cùng dữ liệu) | 12,56 → 12,56 | 93,4% → 93,4% | Giữ bản cũ |
 
 ### 3.5. Hạn chế
 - **Chưa có dữ liệu giao hàng thật.** Mọi con số ở mục 3.3 và 3.4 đo trên đơn mô phỏng, chỉ cho thấy mô hình học được quy luật đã giả định, chưa chứng minh độ chính xác ngoài thực tế.
-- Tuyến cận miền và liên miền còn sai nhiều (MAE khoảng 15 và 27 giờ).
+- Tuyến cận miền và liên miền còn sai nhiều (MAE khoảng 16 và 30 giờ).
 - Chưa có đặc trưng về thời tiết, tắc đường hay tình trạng quá tải của bưu cục.
-- Lần học đầu chỉ giảm sai số khoảng 8% trên tập kiểm tra nhỏ (122 đơn), cần nhiều đơn thật hơn để khẳng định.
+- Lần học đầu chỉ giảm sai số khoảng 10% trên tập kiểm tra nhỏ (122 đơn), cần nhiều đơn thật hơn để khẳng định.
 
 ### 3.6. Tài liệu Tham khảo Học thuật & Công nghiệp
 1. Jerome H. Friedman (2001), *"Greedy Function Approximation: A Gradient Boosting Machine"*, *The Annals of Statistics*, 29(5), 1189–1232.
@@ -108,6 +114,10 @@ Dữ liệu: **10.000 đơn mô phỏng** (chưa phải đơn giao thật), 8.00
 3. Scikit-Learn Documentation — `GradientBoostingRegressor(loss='quantile')`: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingRegressor.html
 4. Yaniv Romano, Evan Patterson & Emmanuel J. Candès (2019), *"Conformalized Quantile Regression"*, *NeurIPS 2019* (https://arxiv.org/abs/1905.03222).
 5. Leye Wu et al. (2023), *"LaDe: The First Comprehensive Last-mile Delivery Dataset from Industry"*, Cainiao AI / Alibaba (https://arxiv.org/abs/2306.10675).
+6. Uber Engineering, *"DeepETA: How Uber Predicts Arrival Times Using Deep Learning"* (https://www.uber.com/en-US/blog/deepeta-how-uber-predicts-arrival-times/).
+7. Grab Engineering, *"Pharos – Searching Nearby Drivers on Road Network at Scale"* (https://engineering.grab.com/pharos-searching-nearby-drivers-on-road-network-at-scale).
+8. GHTK, *Bảng giá dịch vụ* (https://ghtk.vn/bang-gia-dich-vu-ghtk).
+9. Dữ liệu đường bộ: OSRM (https://project-osrm.org), © OpenStreetMap contributors, giấy phép ODbL.
 
 ---
 
@@ -145,7 +155,7 @@ sequenceDiagram
     Shop->>Client: Chọn điểm gửi, điểm nhận toàn quốc & khối lượng
     par Xem trước cước & ngày giao dự kiến
         Client->>GW: POST /api/orders/calculate-fee
-        GW->>Order: Tính Haversine & bậc cước
+        GW->>Order: Tra quãng đường bộ & bậc cước
         Order-->>Client: 200 OK (distanceKm, shippingFee, routeType)
     and
         Client->>GW: POST /api/eta/predict

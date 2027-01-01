@@ -54,7 +54,7 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 
 ### Miền 1B — Order & Waybill Service (`:8082`)
 - `GET /api/orders/locations` — Danh mục 28 khu vực Quận/Huyện & Tỉnh/Thành phố toàn quốc kèm `province`, `region` (`BAC | TRUNG | NAM`), tọa độ `(lat, lng)` và `hubCode`.
-- `POST /api/orders/calculate-fee` — Tính khoảng cách Haversine, phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước (`UC08`).
+- `POST /api/orders/calculate-fee` — Lấy quãng đường bộ giữa hai khu vực, phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước (`UC08`).
 - `POST /api/orders` — Tạo vận đơn mới mã `FDL...`, tích hợp khoảng ngày giao dự kiến (`estimatedDeliveryFrom`, `estimatedDeliveryTo`, `routeType`), trạng thái `CREATED`, phát sự kiện `order.created` (`UC06`).
 - `GET /api/orders/my` — Danh sách vận đơn của Shop đang đăng nhập.
 - `GET /api/orders/{trackingCode}/label` — Dữ liệu tem nhiệt khổ A6 (`100x150 mm`) chuẩn `CODE128` + QR link tra cứu + mốc ngày giao dự kiến (`UC09`).
@@ -66,7 +66,7 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 ### Miền 2 — Dispatch & Operations Service (`:8083`)
 - `GET /api/dispatch/dashboard?status=&hubCode=&search=` — Master Dashboard tổng hợp KPI, đơn hàng kèm ETA, Shipper và 8 Hub toàn quốc (`UC26`).
 - `POST /api/dispatch/assign` — Gán đơn cho Shipper (`CREATED -> WAITING_FOR_PICKUP`) và phát sự kiện `dispatch.status.updated`.
-- `POST /api/dispatch/assign/auto/preview` — Gợi ý gán tự động, không thay đổi dữ liệu. Body `{ "hubCode"?, "trackingCodes"? }` (tối đa 500 mã). Mỗi đơn `CREATED` được ghép với tài xế **cùng bưu cục**, đang `ONLINE`, chưa vượt số đơn tối đa; ưu tiên tài xế ít đơn nhất rồi gần điểm lấy hàng nhất (GPS trong 30 phút, nếu không có thì tính từ bưu cục). Không gán chéo bưu cục. Trả `{ totalOrders, assignable, unassignable, maxActiveOrders, items[{ trackingCode, shipperCode|null, reason, ... }] }` (`ROLE_ADMIN`, `UC26`).
+- `POST /api/dispatch/assign/auto/preview` — Gợi ý gán tự động, không thay đổi dữ liệu. Body `{ "hubCode"?, "trackingCodes"? }` (tối đa 500 mã). Mỗi đơn `CREATED` được ghép với tài xế **cùng bưu cục**, đang `ONLINE`, chưa vượt số đơn tối đa; ưu tiên tài xế ít đơn nhất rồi gần điểm lấy hàng nhất theo đường bộ (GPS trong 30 phút, nếu không có thì tính từ bưu cục; `distanceSource` = `ROAD` / `STRAIGHT_LINE`). Không gán chéo bưu cục. Trả `{ totalOrders, assignable, unassignable, maxActiveOrders, items[{ trackingCode, shipperCode|null, reason, ... }] }` (`ROLE_ADMIN`, `UC26`).
 - `POST /api/dispatch/assign/auto` — Thực hiện gán theo cùng thuật toán (mỗi đơn đi qua luồng gán thường, timeline ghi "Hệ thống tự động điều phối…"); trả thêm `assigned` (`ROLE_ADMIN`).
 - `GET` / `PATCH /api/dispatch/assign/auto/settings` — Đọc / đổi cấu hình `{ "enabled": boolean, "maxActiveOrders": 1..100 }` (mặc định **tắt**, tối đa 20 đơn/tài xế). Khi bật, đơn mới tạo được tự gán ngay khi Dispatch nhận `order.created`, và các đơn đang chờ được gán luôn (`assignedNow`) (`ROLE_ADMIN`).
 - `GET /api/dispatch/shipper/profile` — Thông tin & trạng thái hoạt động Shipper (`UC16`).
