@@ -5,7 +5,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { DispatchOrderEntity } from '../entities/dispatch-order.entity';
 import { HubEntity } from '../entities/hub.entity';
 import { ShipperEntity } from '../entities/shipper.entity';
@@ -19,6 +19,10 @@ import {
   FailDeliveryDto,
   PickupConfirmDto,
   TransitUpdateDto,
+  TransferStartDto,
+  ConfirmOriginDto,
+  DeliveryAssignmentDto,
+  RedeliveryDto,
   UpdateOrderStatusDto,
 } from '../dto/dispatch.dto';
 import { MessagingService } from '../messaging/messaging.service';
@@ -155,6 +159,7 @@ export class DispatchService implements OnModuleInit {
       shippingFee: Number(event.shippingFee || 0),
       codAmount: Number(event.codAmount || 0),
       hubCode: String(event.hubCode || 'HUB-Q1'),
+      destinationHubCode: event.destinationHubCode ? String(event.destinationHubCode) : null,
       orderStatus: String(event.orderStatus || WAYBILL_STATUS.CREATED),
       assignedShipperCode: null,
       assignedShipperName: null,
@@ -232,8 +237,141 @@ export class DispatchService implements OnModuleInit {
     return this.shipperRepo.find({ order: { shipperCode: 'ASC' } });
   }
 
+  private async publishOperationalUpdate(order: DispatchOrderEntity, description: string, actorCode?: string) {
+    await this.messagingService.publishDispatchStatusUpdated({
+      trackingCode: order.trackingCode,
+      orderStatus: order.orderStatus,
+      hubCode: order.hubCode,
+      assignedShipperCode: order.assignedShipperCode,
+      assignedShipperName: order.assignedShipperName,
+      deliveryAttempts: order.deliveryAttempts,
+      failReason: order.failReason,
+      location: order.hubCode,
+      description,
+      actorCode: actorCode || 'ADMIN',
+    });
+  }
+
+  async confirmOrigin(trackingCode: string, dto: ConfirmOriginDto, actorCode?: string) {
+    const order = await this.findOrderOrThrow(trackingCode);
+    if (order.orderStatus !== WAYBILL_STATUS.IN_TRANSIT || (order.transferStatus && order.transferStatus !== 'AWAITING_ORIGIN')) {
+      throw new BadRequestException('Đơn không chờ xác nhận kho gửi');
+    }
+    const destinationHubCode = dto.destinationHubCode.trim();
+    if (!await this.hubRepo.findOneBy({ hubCode: destinationHubCode })) throw new NotFoundException('Không tìm thấy kho đích');
+    if (order.destinationHubCode && order.destinationHubCode !== destinationHubCode) throw new BadRequestException('Kho đích không khớp tuyến của đơn');
+    const result = await this.orderRepo.update(
+      { trackingCode: order.trackingCode, orderStatus: WAYBILL_STATUS.IN_TRANSIT, transferStatus: order.transferStatus || IsNull() },
+      { transferStatus: 'AT_ORIGIN', destinationHubCode },
+    );
+    if (!result.affected) throw new BadRequestException('Đơn đã được xử lý, vui lòng tải lại');
+    const saved = await this.findOrderOrThrow(trackingCode);
+    await this.publishOperationalUpdate(saved, `Kho ${saved.hubCode} đã xác nhận nhận kiện`, actorCode);
+    return saved;
+  }
+
+  async startTransfer(trackingCode: string, dto: TransferStartDto, actorCode?: string) {
+    const order = await this.findOrderOrThrow(trackingCode);
+    const destination = dto.destinationHubCode.trim();
+    const carrier = dto.carrier.trim();
+    if (!carrier || !destination) throw new BadRequestException('Cần cung cấp kho đích và người vận chuyển');
+    if (order.orderStatus !== WAYBILL_STATUS.IN_TRANSIT || order.transferStatus !== 'AT_ORIGIN') {
+      throw new BadRequestException('Kiện hàng cần được nhập kho gửi trước khi chuyển');
+    }
+    if (destination === order.hubCode) throw new BadRequestException('Kho đích phải khác kho gửi');
+    if (order.destinationHubCode && destination !== order.destinationHubCode) throw new BadRequestException('Kho đích không khớp tuyến của đơn');
+    if (!await this.hubRepo.findOneBy({ hubCode: destination })) throw new NotFoundException('Không tìm thấy kho đích');
+    const result = await this.orderRepo.update(
+      { trackingCode: order.trackingCode, orderStatus: WAYBILL_STATUS.IN_TRANSIT, transferStatus: 'AT_ORIGIN' },
+      { destinationHubCode: destination, transferCarrier: carrier, transferStatus: 'MOVING' },
+    );
+    if (!result.affected) throw new BadRequestException('Đơn đã được xử lý, vui lòng tải lại');
+    const saved = await this.findOrderOrThrow(trackingCode);
+    await this.publishOperationalUpdate(saved, `Đã bàn giao cho ${carrier} chuyển từ ${order.hubCode} đến ${destination}`, actorCode);
+    return saved;
+  }
+
+  async receiveTransfer(trackingCode: string, actorCode?: string) {
+    const order = await this.findOrderOrThrow(trackingCode);
+    if (order.orderStatus !== WAYBILL_STATUS.IN_TRANSIT || order.transferStatus !== 'MOVING' || !order.destinationHubCode) {
+      throw new BadRequestException('Không có chuyến chuyển kho đang chờ nhận');
+    }
+    const result = await this.orderRepo.update(
+      { trackingCode: order.trackingCode, orderStatus: WAYBILL_STATUS.IN_TRANSIT, transferStatus: 'MOVING' },
+      { hubCode: order.destinationHubCode, transferStatus: 'AT_DESTINATION' },
+    );
+    if (!result.affected) throw new BadRequestException('Đơn đã được xử lý, vui lòng tải lại');
+    const saved = await this.findOrderOrThrow(trackingCode);
+    await this.publishOperationalUpdate(saved, `Kho ${saved.hubCode} đã xác nhận nhận kiện từ ${order.transferCarrier}`, actorCode);
+    return saved;
+  }
+
+  private async changeDeliveryShipper(manager: EntityManager, order: DispatchOrderEntity, shipperCode: string) {
+    const shipperRepo = manager.getRepository(ShipperEntity);
+    const shipper = await shipperRepo.findOneBy({ shipperCode: shipperCode.trim() });
+    if (!shipper || !shipper.isOnline || shipper.hubCode !== order.hubCode) {
+      throw new BadRequestException('Tài xế phải online và thuộc kho đang giữ hàng');
+    }
+    const oldCode = order.assignedShipperCode;
+    if (oldCode !== shipper.shipperCode) {
+      if (oldCode) {
+        await shipperRepo.createQueryBuilder().update()
+          .set({ activeOrdersCount: () => 'CASE WHEN active_orders_count > 0 THEN active_orders_count - 1 ELSE 0 END' })
+          .where('shipper_code = :code', { code: oldCode }).execute();
+      }
+      await shipperRepo.increment({ shipperCode: shipper.shipperCode }, 'activeOrdersCount', 1);
+    }
+    order.assignedShipperCode = shipper.shipperCode;
+    order.assignedShipperName = shipper.fullName;
+  }
+
+  async assignDelivery(trackingCode: string, dto: DeliveryAssignmentDto, actorCode?: string) {
+    const saved = await this.orderRepo.manager.transaction(async (manager) => {
+    const repo = manager.getRepository(DispatchOrderEntity);
+    const query = repo.createQueryBuilder('shipment').where('shipment.trackingCode = :code', { code: trackingCode.trim() });
+    if (manager.connection.options.type !== 'sqljs') query.setLock('pessimistic_write');
+    const order = await query.getOne();
+    if (!order) throw new NotFoundException('Không tìm thấy vận đơn');
+    const atDeliveryHub = order.transferStatus === 'AT_DESTINATION' ||
+      (order.transferStatus === 'AT_ORIGIN' && order.destinationHubCode === order.hubCode);
+    if (order.orderStatus !== WAYBILL_STATUS.IN_TRANSIT || !atDeliveryHub) {
+      throw new BadRequestException('Kho giao phải xác nhận nhận kiện trước khi phân công');
+    }
+    await this.changeDeliveryShipper(manager, order, dto.shipperCode);
+    order.transferStatus = 'READY_FOR_DELIVERY';
+    return repo.save(order);
+    });
+    await this.publishOperationalUpdate(saved, `Đã phân công ${saved.assignedShipperName} giao hàng`, actorCode);
+    return saved;
+  }
+
+  async scheduleRedelivery(trackingCode: string, dto: RedeliveryDto, actorCode?: string) {
+    const saved = await this.orderRepo.manager.transaction(async (manager) => {
+    const repo = manager.getRepository(DispatchOrderEntity);
+    const query = repo.createQueryBuilder('shipment').where('shipment.trackingCode = :code', { code: trackingCode.trim() });
+    if (manager.connection.options.type !== 'sqljs') query.setLock('pessimistic_write');
+    const order = await query.getOne();
+    if (!order) throw new NotFoundException('Không tìm thấy vận đơn');
+    if (order.orderStatus !== WAYBILL_STATUS.FAILED || order.deliveryAttempts >= 3) {
+      throw new BadRequestException('Đơn không đủ điều kiện giao lại');
+    }
+    const scheduledAt = new Date(dto.scheduledAt);
+    if (!Number.isFinite(scheduledAt.getTime()) || scheduledAt.getTime() <= Date.now()) {
+      throw new BadRequestException('Thời gian giao lại phải ở tương lai');
+    }
+    await this.changeDeliveryShipper(manager, order, dto.shipperCode);
+    order.redeliveryAt = scheduledAt;
+    return repo.save(order);
+    });
+    await this.publishOperationalUpdate(saved, `Đã hẹn giao lại lúc ${saved.redeliveryAt!.toISOString()} với ${saved.assignedShipperName}`, actorCode);
+    return saved;
+  }
+
   async assignShipper(dto: AssignShipperDto, actorCode?: string, description?: string) {
     const order = await this.findOrderOrThrow(dto.trackingCode);
+    if (order.orderStatus === WAYBILL_STATUS.FAILED) {
+      throw new BadRequestException('Vui lòng đặt lịch giao lại thay vì phân công lấy hàng');
+    }
     const shipper = await this.shipperRepo.findOneBy({
       shipperCode: dto.shipperCode.trim(),
     });
@@ -350,14 +488,15 @@ export class DispatchService implements OnModuleInit {
           WAYBILL_STATUS.PICKED_UP,
           WAYBILL_STATUS.IN_TRANSIT,
           WAYBILL_STATUS.OUT_FOR_DELIVERY,
+          WAYBILL_STATUS.FAILED,
+          WAYBILL_STATUS.RETURNING,
         ].includes(o.orderStatus as any);
       }
       if (tab === 'history') {
-        return [
-          WAYBILL_STATUS.DELIVERED,
-          WAYBILL_STATUS.FAILED,
-          WAYBILL_STATUS.CANCELLED,
-        ].includes(o.orderStatus as any);
+        return o.orderStatus === WAYBILL_STATUS.DELIVERED
+          || o.orderStatus === WAYBILL_STATUS.CANCELLED
+          || o.orderStatus === WAYBILL_STATUS.RETURNED
+          || (o.orderStatus === WAYBILL_STATUS.FAILED && !o.redeliveryAt);
       }
       return true;
     });
@@ -419,16 +558,35 @@ export class DispatchService implements OnModuleInit {
         ? WAYBILL_STATUS.IN_TRANSIT
         : WAYBILL_STATUS.OUT_FOR_DELIVERY);
 
+    if (inferredTarget !== WAYBILL_STATUS.IN_TRANSIT && inferredTarget !== WAYBILL_STATUS.OUT_FOR_DELIVERY) {
+      throw new BadRequestException('Trạng thái luân chuyển không hợp lệ');
+    }
+
     WaybillStateMachine.validateTransition(
       order.orderStatus,
       inferredTarget,
       order.deliveryAttempts,
     );
 
-    order.orderStatus = inferredTarget;
-    if (dto.hubCode) {
-      order.hubCode = dto.hubCode.trim();
+    if (inferredTarget === WAYBILL_STATUS.OUT_FOR_DELIVERY) {
+      if (order.orderStatus === WAYBILL_STATUS.FAILED) {
+        if (!order.redeliveryAt) throw new BadRequestException('Cần được phân công và hẹn giao lại');
+        if (order.redeliveryAt.getTime() > Date.now()) {
+          throw new BadRequestException(`Chỉ được bắt đầu giao lại từ ${order.redeliveryAt.toISOString()}`);
+        }
+      } else {
+        const ready = order.transferStatus === 'READY_FOR_DELIVERY';
+        if (!ready) throw new BadRequestException('Kho đích chưa xác nhận nhận hàng');
+      }
+      if (!order.assignedShipperCode || actorCode !== order.assignedShipperCode) {
+        throw new BadRequestException('Chỉ tài xế được phân công mới bắt đầu giao hàng');
+      }
+      order.redeliveryAt = null;
+    } else {
+      order.transferStatus = 'AWAITING_ORIGIN';
     }
+
+    order.orderStatus = inferredTarget;
     const saved = await this.orderRepo.save(order);
 
     const defaultDesc =
@@ -463,6 +621,9 @@ export class DispatchService implements OnModuleInit {
       order.deliveryAttempts,
     );
 
+    if (Number(order.codAmount) > 0 && dto.codCollected !== true) {
+      throw new BadRequestException('Phải xác nhận đã thu đủ COD trước khi hoàn tất đơn');
+    }
     // UC33: dùng ảnh xác nhận đã upload thật (POST /orders/:code/proof); không còn sinh URL giả.
     const proofUrl = dto.proofImageUrl || order.proofImageUrl || null;
     if (!proofUrl && (process.env.PROOF_PHOTO_REQUIRED || 'false').toLowerCase() === 'true') {
@@ -563,6 +724,37 @@ export class DispatchService implements OnModuleInit {
       order.deliveryAttempts,
     );
 
+    if (dto.targetStatus === WAYBILL_STATUS.DELIVERED) {
+      return this.confirmDelivery(trackingCode, {}, actorCode);
+    }
+    if (dto.targetStatus === WAYBILL_STATUS.WAITING_FOR_PICKUP) {
+      throw new BadRequestException('Vui lòng dùng chức năng phân công lấy hàng');
+    }
+    if ([WAYBILL_STATUS.IN_TRANSIT, WAYBILL_STATUS.OUT_FOR_DELIVERY].some((status) => status === dto.targetStatus)) {
+      return this.advanceTransit(trackingCode, { targetStatus: dto.targetStatus }, actorCode);
+    }
+    if (dto.targetStatus === WAYBILL_STATUS.RETURNING || dto.targetStatus === WAYBILL_STATUS.RETURNED) {
+      const saved = await this.orderRepo.manager.transaction(async (manager) => {
+        const repo = manager.getRepository(DispatchOrderEntity);
+        const updated = await repo.update(
+          { trackingCode: order.trackingCode, orderStatus: order.orderStatus },
+          { orderStatus: dto.targetStatus, redeliveryAt: null },
+        );
+        if (!updated.affected) throw new BadRequestException('Đơn đã được xử lý, vui lòng tải lại');
+        if (dto.targetStatus === WAYBILL_STATUS.RETURNED && order.assignedShipperCode) {
+          const shippers = manager.getRepository(ShipperEntity);
+          await shippers.createQueryBuilder().update()
+            .set({ activeOrdersCount: () => 'CASE WHEN active_orders_count > 0 THEN active_orders_count - 1 ELSE 0 END' })
+            .where('shipper_code = :code', { code: order.assignedShipperCode }).execute();
+        }
+        return repo.findOneByOrFail({ trackingCode: order.trackingCode });
+      });
+      const description = dto.targetStatus === WAYBILL_STATUS.RETURNING
+        ? 'Đã bắt đầu hoàn hàng về người gửi'
+        : 'Người gửi đã xác nhận nhận lại hàng';
+      await this.publishOperationalUpdate(saved, description, actorCode);
+      return saved;
+    }
     if (dto.targetStatus === WAYBILL_STATUS.FAILED && (!dto.reason || !dto.reason.trim())) {
       throw new BadRequestException({
         message: 'Bắt buộc phải nhập lý do khi cập nhật trạng thái giao thất bại',

@@ -45,7 +45,18 @@ function Start-ManagedProcess {
 
     $outLog = Join-Path $logsDir "$Name.out.log"
     $errLog = Join-Path $logsDir "$Name.err.log"
-    $proc = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -WorkingDirectory $WorkingDirectory `
+    # Start-Process joins ArgumentList into one command-line string. Quote each
+    # argument containing whitespace so paths under folders such as "HDV + Thông minh"
+    # arrive as one argument in the child process.
+    $processArguments = ($ArgumentList | ForEach-Object {
+        $argument = [string]$_
+        if ($argument -match '\s' -and $argument -notmatch '^".*"$') {
+            '"' + $argument.Replace('"', '\"') + '"'
+        } else {
+            $argument
+        }
+    }) -join ' '
+    $proc = Start-Process -FilePath $FilePath -ArgumentList $processArguments -WorkingDirectory $WorkingDirectory `
         -RedirectStandardOutput $outLog -RedirectStandardError $errLog -WindowStyle Hidden -PassThru
 
     foreach ($k in $EnvVars.Keys) {

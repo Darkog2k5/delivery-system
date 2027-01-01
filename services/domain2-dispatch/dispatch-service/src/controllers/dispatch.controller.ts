@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -20,6 +21,10 @@ import {
   PickupConfirmDto,
   ShipperStatusDto,
   TransitUpdateDto,
+  TransferStartDto,
+  ConfirmOriginDto,
+  DeliveryAssignmentDto,
+  RedeliveryDto,
   UpdateOrderStatusDto,
 } from '../dto/dispatch.dto';
 import { DispatchService } from '../services/dispatch.service';
@@ -71,6 +76,36 @@ export class DispatchController {
     @Headers('x-user-code') userCode?: string,
   ) {
     return this.dispatchService.assignShipper(dto, userCode);
+  }
+
+  @Post('assign/:trackingCode/transfer')
+  @HttpCode(HttpStatus.OK)
+  startTransfer(@Param('trackingCode') trackingCode: string, @Body() dto: TransferStartDto, @Headers('x-user-code') userCode?: string) {
+    return this.dispatchService.startTransfer(trackingCode, dto, userCode);
+  }
+
+  @Post('assign/:trackingCode/origin')
+  @HttpCode(HttpStatus.OK)
+  confirmOrigin(@Param('trackingCode') trackingCode: string, @Body() dto: ConfirmOriginDto, @Headers('x-user-code') userCode?: string) {
+    return this.dispatchService.confirmOrigin(trackingCode, dto, userCode);
+  }
+
+  @Post('assign/:trackingCode/receive')
+  @HttpCode(HttpStatus.OK)
+  receiveTransfer(@Param('trackingCode') trackingCode: string, @Headers('x-user-code') userCode?: string) {
+    return this.dispatchService.receiveTransfer(trackingCode, userCode);
+  }
+
+  @Post('assign/:trackingCode/delivery')
+  @HttpCode(HttpStatus.OK)
+  assignDelivery(@Param('trackingCode') trackingCode: string, @Body() dto: DeliveryAssignmentDto, @Headers('x-user-code') userCode?: string) {
+    return this.dispatchService.assignDelivery(trackingCode, dto, userCode);
+  }
+
+  @Post('assign/:trackingCode/redelivery')
+  @HttpCode(HttpStatus.OK)
+  scheduleRedelivery(@Param('trackingCode') trackingCode: string, @Body() dto: RedeliveryDto, @Headers('x-user-code') userCode?: string) {
+    return this.dispatchService.scheduleRedelivery(trackingCode, dto, userCode);
   }
 
   @Get('assign/auto/settings')
@@ -203,7 +238,11 @@ export class DispatchController {
     @Param('trackingCode') trackingCode: string,
     @Body() dto: UpdateOrderStatusDto,
     @Headers('x-user-code') userCode?: string,
+    @Headers('x-user-role') userRole?: string,
   ) {
+    if (userRole !== 'ROLE_ADMIN') {
+      throw new ForbiddenException('Chỉ quản trị viên được cập nhật trạng thái thủ công');
+    }
     return this.dispatchService.updateStatusValidated(trackingCode, dto, userCode);
   }
 

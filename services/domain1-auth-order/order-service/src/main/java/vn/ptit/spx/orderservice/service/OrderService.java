@@ -250,6 +250,11 @@ public class OrderService {
 
     @Transactional
     public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature) {
+        syncFromDispatchEvent(trackingCode, newStatus, shipperCode, attempts, failReason, proofImageUrl, signature, null);
+    }
+
+    @Transactional
+    public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature, String hubCode) {
         orderRepository.findByTrackingCodeIgnoreCase(trackingCode).ifPresent(order -> {
             if (newStatus != null && !newStatus.isBlank() && !newStatus.equals(order.getOrderStatus())) {
                 if (WaybillStateMachine.CANCELLED.equals(order.getOrderStatus())) {
@@ -267,6 +272,9 @@ public class OrderService {
             }
             if (shipperCode != null && !shipperCode.isBlank()) {
                 order.setAssignedShipperCode(shipperCode);
+            }
+            if (hubCode != null && !hubCode.isBlank()) {
+                order.setHubCode(hubCode);
             }
             if (attempts != null) {
                 order.setDeliveryAttempts(attempts);

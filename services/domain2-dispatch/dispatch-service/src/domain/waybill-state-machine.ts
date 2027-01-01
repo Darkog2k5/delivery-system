@@ -8,6 +8,8 @@ export const WAYBILL_STATUS = {
   OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
   DELIVERED: 'DELIVERED',
   FAILED: 'FAILED',
+  RETURNING: 'RETURNING',
+  RETURNED: 'RETURNED',
   CANCELLED: 'CANCELLED',
 } as const;
 
@@ -19,7 +21,9 @@ const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   PICKED_UP: ['IN_TRANSIT'],
   IN_TRANSIT: ['OUT_FOR_DELIVERY'],
   OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED'],
-  FAILED: ['WAITING_FOR_PICKUP', 'OUT_FOR_DELIVERY'],
+  FAILED: ['OUT_FOR_DELIVERY', 'RETURNING'],
+  RETURNING: ['RETURNED'],
+  RETURNED: [],
   DELIVERED: [],
   CANCELLED: [],
 };
@@ -60,7 +64,7 @@ export class WaybillStateMachine {
       });
     }
 
-    if (currentStatus === WAYBILL_STATUS.FAILED && deliveryAttempts >= 3) {
+    if (currentStatus === WAYBILL_STATUS.FAILED && targetStatus !== WAYBILL_STATUS.RETURNING && deliveryAttempts >= 3) {
       throw new BadRequestException({
         message: 'Đơn hàng đã vượt quá tối đa 3 lần giao thất bại, không thể giao lại',
         errorCode: 'ERR_MAX_DELIVERY_ATTEMPTS',

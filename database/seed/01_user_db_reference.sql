@@ -1,4 +1,4 @@
-﻿-- Reference SQL Seed Schema for Domain 1: UserDB (PostgreSQL)
+-- Reference SQL Seed Schema for Domain 1: UserDB (PostgreSQL)
 -- Note: user-service also auto-seeds idempotently via DataSeeder on startup.
 
 CREATE TABLE IF NOT EXISTS users (

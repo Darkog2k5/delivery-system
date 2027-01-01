@@ -110,7 +110,7 @@ services:
     restart: unless-stopped
     command: --performance-schema=OFF --innodb-buffer-pool-size=64M
     ports:
-      - "3307:3306"
+      - "3308:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-fdeli_mysql_root_2026}
       MYSQL_DATABASE: dispatch_db
@@ -335,7 +335,7 @@ services:
       dockerfile: Dockerfile
     container_name: fdeli-api-gateway
     ports:
-      - "8080:8080"
+      - "8180:8080"
     environment:
       SERVER_PORT: 8080
       JWT_SECRET: ${JWT_SECRET:-SpxDeliverySystemSecretKeyForMicroservices2026PTITNhom24MustBeLongEnough256Bits}
@@ -423,7 +423,7 @@ services:
       context: ./clients/web-portal
       dockerfile: Dockerfile
       args:
-        VITE_API_GATEWAY_URL: ${VITE_API_GATEWAY_URL:-http://localhost:8080}
+        VITE_API_GATEWAY_URL: ${VITE_API_GATEWAY_URL:-http://localhost:8180}
     container_name: fdeli-web-portal
     ports:
       - "3000:80"

@@ -111,10 +111,10 @@ public final class ShippingFeeCalculator {
         } else if (distanceKm <= 30.0) {
             distanceSurcharge = (long) Math.ceil(distanceKm - rule.baseDistanceKm()) * rule.distanceStepFee();
         } else if (distanceKm <= 300.0) {
-            long raw = 20_000L + Math.round((distanceKm - 30.0) * 100.0);
+            long raw = (long) Math.ceil(Math.max(0, 30 - rule.baseDistanceKm())) * rule.distanceStepFee() + Math.round((distanceKm - 30.0) * 100.0);
             distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
         } else {
-            long raw = 47_000L + Math.round((distanceKm - 300.0) * 35.0);
+            long raw = (long) Math.ceil(Math.max(0, 30 - rule.baseDistanceKm())) * rule.distanceStepFee() + 27_000L + Math.round((distanceKm - 300.0) * 35.0);
             distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
         }
 

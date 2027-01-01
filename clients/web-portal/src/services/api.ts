@@ -22,7 +22,7 @@ import {
 } from '../types/api';
 
 const GATEWAY_URL = (
-  import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8080'
+  import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:8180'
 ).replace(/\/$/, '');
 
 const TOKEN_KEY = 'fdeli_jwt_token';

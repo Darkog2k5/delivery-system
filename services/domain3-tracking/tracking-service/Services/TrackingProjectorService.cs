@@ -144,6 +144,13 @@ public class TrackingProjectorService
                     + (model.CodAmount > 0 ? $" Thu hộ {NotificationService.FormatVnd(model.CodAmount)}đ." : ""),
                     "SHIPPER_TASK", occurredAt);
             }
+            else if ((model.CurrentStatus == "IN_TRANSIT" || model.CurrentStatus == "FAILED")
+                && (description.StartsWith("Đã phân công ", StringComparison.Ordinal)
+                    || description.StartsWith("Đã hẹn giao lại ", StringComparison.Ordinal)))
+            {
+                await _notifications.NotifyInAppAsync(shipper, trackingCode,
+                    $"[{trackingCode}] Bạn được phân công giao hàng", description, "SHIPPER_TASK", occurredAt);
+            }
             else if (model.CurrentStatus == "CANCELLED" && previousStatus != "CANCELLED")
             {
                 await _notifications.NotifyInAppAsync(shipper, trackingCode,
@@ -176,6 +183,8 @@ public class TrackingProjectorService
         "OUT_FOR_DELIVERY" => "Shipper đang giao hàng đến người nhận",
         "DELIVERED" => "Giao hàng thành công",
         "FAILED" => "Giao hàng không thành công",
+        "RETURNING" => "Đang hoàn hàng về người gửi",
+        "RETURNED" => "Đã hoàn hàng về người gửi",
         "CANCELLED" => "Đơn hàng đã bị hủy",
         _ => status
     };

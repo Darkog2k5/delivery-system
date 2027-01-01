@@ -96,6 +96,38 @@ export class TransitUpdateDto {
   note?: string;
 }
 
+export class TransferStartDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  destinationHubCode: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  carrier: string;
+}
+
+export class ConfirmOriginDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  destinationHubCode: string;
+}
+
+export class DeliveryAssignmentDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(32)
+  shipperCode: string;
+}
+
+export class RedeliveryDto extends DeliveryAssignmentDto {
+  @IsString()
+  @IsNotEmpty()
+  scheduledAt: string;
+}
+
 export class DeliverConfirmDto {
   @ApiPropertyOptional({ example: 'https://storage.spx.local/proof/SPX20260501006.jpg' })
   @IsOptional()

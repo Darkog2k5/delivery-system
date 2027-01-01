@@ -110,7 +110,8 @@ public class OrderController {
             String failReason = event.get("failReason") != null ? String.valueOf(event.get("failReason")) : null;
             String proof = event.get("proofImageUrl") != null ? String.valueOf(event.get("proofImageUrl")) : null;
             String signature = event.get("receiverSignature") != null ? String.valueOf(event.get("receiverSignature")) : null;
-            orderService.syncFromDispatchEvent(trackingCode, status, shipper, attempts, failReason, proof, signature);
+            String hubCode = event.get("hubCode") != null ? String.valueOf(event.get("hubCode")) : null;
+            orderService.syncFromDispatchEvent(trackingCode, status, shipper, attempts, failReason, proof, signature, hubCode);
         }
         return ResponseEntity.ok(ApiResponse.ok(Map.of("synced", true)));
     }
