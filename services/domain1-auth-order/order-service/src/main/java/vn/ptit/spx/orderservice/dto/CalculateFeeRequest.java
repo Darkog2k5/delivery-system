@@ -12,7 +12,9 @@ public record CalculateFeeRequest(
         Double weightKg,
         Double lengthCm,
         Double widthCm,
-        Double heightCm
+        Double heightCm,
+        String senderAddress,
+        String receiverAddress
 ) {
     public Integer resolvedWeightGram() {
         if (actualWeightGram != null) return actualWeightGram;

@@ -10,13 +10,16 @@ public final class GeoMath {
     private GeoMath() {
     }
 
-    public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
-        double r = 6371;
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLng = Math.toRadians(lng2 - lng1);
-        double h = Math.pow(Math.sin(dLat / 2), 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.pow(Math.sin(dLng / 2), 2);
-        return 2 * r * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    /**
+     * Kiểm tra phạm vi tọa độ quanh tâm quận (chiếu phẳng equirectangular) chỉ để loại kết quả
+     * tìm địa chỉ Nominatim bị trùng tên ở tỉnh khác. KHÔNG dùng để tính khoảng cách giao hàng
+     * (khoảng cách giao hàng do {@code RoutingService} tính qua OSRM đường bộ thực tế).
+     */
+    public static double districtBoundsOffsetKm(double lat1, double lng1, double lat2, double lng2) {
+        double meanLatRad = Math.toRadians((lat1 + lat2) / 2.0);
+        double dyKm = (lat2 - lat1) * 111.32;
+        double dxKm = (lng2 - lng1) * 111.32 * Math.cos(meanLatRad);
+        return Math.hypot(dxKm, dyKm);
     }
 
     /**

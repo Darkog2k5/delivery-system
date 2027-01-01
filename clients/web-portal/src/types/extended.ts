@@ -134,6 +134,9 @@ export interface OptimizedRoute {
   shipperCode: string;
   origin: GeoPoint & { source: 'GPS' | 'HUB'; label: string };
   stops: RouteStop[];
+  /** Tọa độ bám đường bộ thực tế do OSRM trả về để vẽ trên bản đồ. */
+  routePath?: GeoPoint[];
+  distanceSource?: string;
   totalStops: number;
   totalDistanceKm: number;
   naiveDistanceKm: number;
@@ -154,6 +157,8 @@ export interface PublicShipperLocation {
   updatedAt?: string;
   distanceKm?: number;
   etaMinutes?: number;
+  distanceSource?: string;
+  routePath?: GeoPoint[];
 }
 
 // ---------------- UC14: Đánh giá ----------------

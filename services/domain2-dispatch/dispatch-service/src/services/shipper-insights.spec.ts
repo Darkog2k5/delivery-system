@@ -6,6 +6,49 @@ import { ShipperEntity } from '../entities/shipper.entity';
 import { HubEntity } from '../entities/hub.entity';
 import { DeliveryLogEntity } from '../entities/delivery-log.entity';
 import { fakeMessaging, makeOrder, makeShipper } from '../testing/fixtures';
+import { setRoutingTransportForTest } from '../common/routing-client';
+
+/** Mock OSRM transport (mô phỏng khoảng cách & thời gian đường bộ Manhattan-weighted, không dùng Haversine). */
+function installMockOsrm() {
+  setRoutingTransportForTest({
+    async route(waypoints) {
+      const legDistancesKm: number[] = [];
+      const legDurationsMinutes: number[] = [];
+      let totalKm = 0;
+      let totalMin = 0;
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        const a = waypoints[i];
+        const b = waypoints[i + 1];
+        const km = Math.max(0.6, Math.round((Math.abs(a.lat - b.lat) + Math.abs(a.lng - b.lng)) * 135 * 100) / 100);
+        const min = Math.max(2, Math.round(km * 2.4 * 10) / 10);
+        legDistancesKm.push(km);
+        legDurationsMinutes.push(min);
+        totalKm += km;
+        totalMin += min;
+      }
+      return {
+        distanceKm: Math.round(totalKm * 100) / 100,
+        durationMinutes: Math.round(totalMin * 10) / 10,
+        legDistancesKm,
+        legDurationsMinutes,
+        geometry: waypoints,
+        provider: 'OSRM',
+      };
+    },
+    async matrix(points) {
+      const distancesKm = points.map((a, i) =>
+        points.map((b, j) =>
+          i === j ? 0 : Math.max(0.6, Math.round((Math.abs(a.lat - b.lat) + Math.abs(a.lng - b.lng)) * 135 * 100) / 100),
+        ),
+      );
+      const durationsMinutes = distancesKm.map((row) => row.map((km) => (km === 0 ? 0 : Math.max(2, Math.round(km * 2.4 * 10) / 10))));
+      return { distancesKm, durationsMinutes, provider: 'OSRM' };
+    },
+  });
+}
+
+beforeEach(() => installMockOsrm());
+afterEach(() => setRoutingTransportForTest(null));
 
 async function build() {
   const orderRepo = new InMemoryRepository<DispatchOrderEntity>('trackingCode');
@@ -74,6 +117,8 @@ describe('UC31 – GPS & vị trí tài xế khi tra cứu', () => {
     expect(live.shipperName).toBeUndefined(); // tên tài xế chỉ hiện sau khi xác minh SĐT ở Tracking
     expect(live.distanceKm).toBeGreaterThan(0);
     expect(live.etaMinutes).toBeGreaterThanOrEqual(1);
+    expect(live.distanceSource).toBe('OSRM');
+    expect(Array.isArray(live.routePath)).toBe(true);
 
     const hidden = await insights.getPublicShipperLocation('WAIT');
     expect(hidden.available).toBe(false);
@@ -100,6 +145,9 @@ describe('UC19 – lộ trình tối ưu', () => {
     expect(route.totalStops).toBe(5);
     expect(route.stops.map((s) => s.sequence)).toEqual([1, 2, 3, 4, 5]);
     expect(route.totalDistanceKm).toBeLessThanOrEqual(route.naiveDistanceKm);
+    expect(route.distanceSource).toBe('OSRM');
+    expect(route.algorithm).toContain('OSRM');
+    expect(route.routePath.length).toBeGreaterThanOrEqual(2);
     expect(route.googleMapsUrl).toContain('https://www.google.com/maps/dir/');
     expect(route.stops[4].cumulativeDistanceKm).toBeCloseTo(route.totalDistanceKm, 1);
 

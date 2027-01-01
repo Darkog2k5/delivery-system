@@ -59,7 +59,9 @@ data class CalculateFeeRequest(
     val actualWeightGram: Int,
     val lengthCm: Double = 10.0,
     val widthCm: Double = 10.0,
-    val heightCm: Double = 10.0
+    val heightCm: Double = 10.0,
+    val senderAddress: String? = null,
+    val receiverAddress: String? = null
 )
 
 data class FeeCalculationResult(
@@ -83,7 +85,8 @@ data class EtaPredictRequest(
     val actualWeightGram: Int,
     val lengthCm: Double = 10.0,
     val widthCm: Double = 10.0,
-    val heightCm: Double = 10.0
+    val heightCm: Double = 10.0,
+    val distanceKm: Double? = null
 )
 
 data class EtaPredictionResult(
@@ -250,7 +253,9 @@ data class PublicShipperLocation(
     val position: GeoPointDto?,
     val updatedAt: String?,
     val distanceKm: Double?,
-    val etaMinutes: Int?
+    val etaMinutes: Int?,
+    val distanceSource: String? = null,
+    val routePath: List<GeoPointDto>? = null
 )
 
 data class ShipperProfile(
@@ -521,7 +526,9 @@ data class OptimizedRoute(
     val estimatedDurationMinutes: Int,
     val totalCodAmount: Long,
     val googleMapsUrl: String?,
-    val algorithm: String?
+    val algorithm: String?,
+    val distanceSource: String? = null,
+    val routePath: List<GeoPointDto>? = null
 )
 
 data class LocationBody(val lat: Double, val lng: Double, val accuracy: Double?)

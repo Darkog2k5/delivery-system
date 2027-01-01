@@ -1,5 +1,6 @@
 package vn.ptit.spx.orderservice.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -36,14 +37,29 @@ public class OrderService {
     private final String publicTrackBaseUrl;
     private final FeeConfigService feeConfigService;
     private final EtaFeedbackService etaFeedbackService;
+    private final OsrmRoadDistanceClient osrmRoadDistanceClient;
 
+    public OrderService(
+            OrderRepository orderRepository,
+            OrderEventPublisher orderEventPublisher,
+            EtaPredictionClient etaPredictionClient,
+            String publicTrackBaseUrl,
+            FeeConfigService feeConfigService,
+            EtaFeedbackService etaFeedbackService
+    ) {
+        this(orderRepository, orderEventPublisher, etaPredictionClient, publicTrackBaseUrl,
+                feeConfigService, etaFeedbackService, new OsrmRoadDistanceClient(""));
+    }
+
+    @Autowired
     public OrderService(
             OrderRepository orderRepository,
             OrderEventPublisher orderEventPublisher,
             EtaPredictionClient etaPredictionClient,
             @Value("${integration.public-track-base-url:http://localhost:3000/track}") String publicTrackBaseUrl,
             FeeConfigService feeConfigService,
-            EtaFeedbackService etaFeedbackService
+            EtaFeedbackService etaFeedbackService,
+            OsrmRoadDistanceClient osrmRoadDistanceClient
     ) {
         this.orderRepository = orderRepository;
         this.orderEventPublisher = orderEventPublisher;
@@ -51,9 +67,14 @@ public class OrderService {
         this.publicTrackBaseUrl = publicTrackBaseUrl;
         this.feeConfigService = feeConfigService;
         this.etaFeedbackService = etaFeedbackService;
+        this.osrmRoadDistanceClient = osrmRoadDistanceClient;
     }
 
     public ShippingFeeCalculator.FeeCalculationResult calculateFee(CalculateFeeRequest request) {
+        LocationCatalog.DistrictLocation origin = LocationCatalog.resolveOrThrow(request.senderDistrict(), "senderDistrict");
+        LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(request.receiverDistrict(), "receiverDistrict");
+        double roadDistanceKm = osrmRoadDistanceClient.roadDistanceKm(
+                origin, request.senderAddress(), dest, request.receiverAddress());
         return ShippingFeeCalculator.calculate(
                 request.senderDistrict(),
                 request.receiverDistrict(),
@@ -62,7 +83,8 @@ public class OrderService {
                 request.lengthCm(),
                 request.widthCm(),
                 request.heightCm(),
-                feeConfigService.currentRule()
+                feeConfigService.currentRule(),
+                roadDistanceKm
         );
     }
 
@@ -73,6 +95,10 @@ public class OrderService {
             String encodedCustomerName,
             String customerPhone
     ) {
+        LocationCatalog.DistrictLocation origin = LocationCatalog.resolveOrThrow(req.senderDistrict(), "senderDistrict");
+        LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(req.receiverDistrict(), "receiverDistrict");
+        double roadDistanceKm = osrmRoadDistanceClient.roadDistanceKm(
+                origin, req.senderAddress(), dest, req.receiverAddress());
         ShippingFeeCalculator.FeeCalculationResult fee = ShippingFeeCalculator.calculate(
                 req.senderDistrict(),
                 req.receiverDistrict(),
@@ -81,7 +107,8 @@ public class OrderService {
                 req.lengthCm(),
                 req.widthCm(),
                 req.heightCm(),
-                feeConfigService.currentRule()
+                feeConfigService.currentRule(),
+                roadDistanceKm
         );
 
         String decodedCustomerName = decodeName(encodedCustomerName, "Shop Khách hàng");
@@ -101,7 +128,8 @@ public class OrderService {
                 l,
                 w,
                 h,
-                fee.routeType()
+                fee.routeType(),
+                fee.distanceKm()
         );
 
         Order order = new Order();

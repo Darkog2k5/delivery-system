@@ -106,7 +106,7 @@ async function runAll() {
   assert.equal(forbiddenRes.body.data.errorCode, 'ERR_FORBIDDEN');
   record('TC-03', 'Bảo mật RBAC tại Gateway: Customer gọi API Admin', '403 Forbidden (ERR_FORBIDDEN)');
 
-  // TC-04: Automatic shipping fee calculation (Quận 1 -> TP. Thủ Đức, 2.5 kg, 30x20x15 cm)
+  // TC-04: Automatic shipping fee calculation via OSRM road distance (Quận 1 -> TP. Thủ Đức = 11.78 km, 2.5 kg, 30x20x15 cm)
   const feeRes = await apiCall('TC-04-fee', '/api/orders/calculate-fee', {
     method: 'POST',
     body: JSON.stringify({
@@ -121,8 +121,9 @@ async function runAll() {
   assert.equal(feeRes.httpStatus, 200);
   assert.equal(feeRes.body.data.volumetricWeightGram, 1800);
   assert.equal(feeRes.body.data.chargeableWeightGram, 2500);
-  assert.equal(feeRes.body.data.shippingFee, 65000);
-  record('TC-04', 'Tính cước tự động Haversine & thể tích', `Distance=${feeRes.body.data.distanceKm}km, Fee=${feeRes.body.data.shippingFee}đ`);
+  assert.equal(feeRes.body.data.distanceKm, 11.78);
+  assert.equal(feeRes.body.data.shippingFee, 75000);
+  record('TC-04', 'Tính cước tự động đường bộ OSRM & thể tích', `Distance=${feeRes.body.data.distanceKm}km (OSRM), Fee=${feeRes.body.data.shippingFee}đ`);
 
   // TC-05: Shop creates new order (COD = 500,000đ), receives AI ETA dates & retrieves A6 label (UC06 + UC09)
   const createOrderRes = await apiCall('TC-05-create-order', '/api/orders', {

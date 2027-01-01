@@ -7,6 +7,38 @@ import { ShipperEntity } from '../entities/shipper.entity';
 import { HubEntity } from '../entities/hub.entity';
 import { DeliveryLogEntity } from '../entities/delivery-log.entity';
 import { DispatchSettingEntity } from '../entities/dispatch-setting.entity';
+import { setRoutingTransportForTest } from '../common/routing-client';
+
+function installMockOsrm() {
+  setRoutingTransportForTest({
+    async route(waypoints) {
+      let dist = 0;
+      const legs: number[] = [];
+      for (let i = 0; i < waypoints.length - 1; i++) {
+        const d = Math.round(
+          (Math.abs(waypoints[i].lat - waypoints[i + 1].lat) + Math.abs(waypoints[i].lng - waypoints[i + 1].lng)) * 130 * 100,
+        ) / 100;
+        legs.push(Math.max(0.5, d));
+        dist += Math.max(0.5, d);
+      }
+      return {
+        distanceKm: Math.round(dist * 100) / 100,
+        durationMinutes: Math.max(2, Math.round(dist * 2.5)),
+        legDistancesKm: legs,
+        legDurationsMinutes: legs.map((d) => Math.max(2, Math.round(d * 2.5))),
+        geometry: waypoints,
+        provider: 'OSRM',
+      };
+    },
+    async matrix(points) {
+      const distancesKm = points.map((a, i) =>
+        points.map((b, j) => (i === j ? 0 : Math.max(0.5, Math.round((Math.abs(a.lat - b.lat) + Math.abs(a.lng - b.lng)) * 130 * 100) / 100))),
+      );
+      const durationsMinutes = distancesKm.map((row) => row.map((d) => (d === 0 ? 0 : Math.max(2, Math.round(d * 2.5)))));
+      return { distancesKm, durationsMinutes, provider: 'OSRM' };
+    },
+  });
+}
 
 function build() {
   const orderRepo = new InMemoryRepository<DispatchOrderEntity>('trackingCode');
@@ -25,6 +57,8 @@ function build() {
 }
 
 describe('UC26+ AutoAssignService', () => {
+  beforeEach(() => installMockOsrm());
+  afterEach(() => setRoutingTransportForTest(null));
   it('mặc định TẮT: đơn mới vẫn ở CREATED cho Admin gán tay', async () => {
     const { auto, dispatch, orderRepo, shipperRepo } = build();
     shipperRepo.rows.push(makeShipper('SHIPPER_01'));

@@ -148,24 +148,48 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile navigation strip */}
-      <div className="flex md:hidden items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2">
+      {/* Mobile & tablet navigation strip (< 1024px) */}
+      <div className="flex lg:hidden items-center gap-1 overflow-x-auto border-t border-slate-100 px-4 py-2">
         <Link to="/" className={navLinkClass('/')}>
           <Search className="h-3.5 w-3.5" />
           Tra cứu
         </Link>
-        <Link to="/shop" className={navLinkClass('/shop')}>
-          <Store className="h-3.5 w-3.5" />
-          Gửi hàng
-        </Link>
-        <Link to="/admin" className={navLinkClass('/admin')}>
-          <LayoutDashboard className="h-3.5 w-3.5" />
-          Điều phối
-        </Link>
-        {user?.role === 'ROLE_SHIPPER' && (<Link to="/shipper" className={navLinkClass('/shipper')}>
-          <Truck className="h-3.5 w-3.5" />
-          Tài xế
-        </Link>)}
+        {(!user || user.role === 'ROLE_CUSTOMER' || user.role === 'ROLE_ADMIN') && (
+          <Link to="/shop" className={navLinkClass('/shop')}>
+            <Store className="h-3.5 w-3.5" />
+            Gửi hàng
+          </Link>
+        )}
+        {user?.role === 'ROLE_CUSTOMER' && (
+          <Link to="/shop/finance" className={navLinkClass('/shop/finance')}>
+            <Wallet className="h-3.5 w-3.5" />
+            Tiền &amp; Tiện ích
+          </Link>
+        )}
+        {(!user || user.role === 'ROLE_ADMIN') && (
+          <Link to="/admin" className={navLinkClass('/admin')}>
+            <LayoutDashboard className="h-3.5 w-3.5" />
+            Điều phối
+          </Link>
+        )}
+        {user?.role === 'ROLE_ADMIN' && (
+          <Link to="/admin/users" className={navLinkClass('/admin/users')}>
+            <Users className="h-3.5 w-3.5" />
+            Người dùng
+          </Link>
+        )}
+        {user?.role === 'ROLE_ADMIN' && (
+          <Link to="/admin/ops" className={navLinkClass('/admin/ops')}>
+            <Settings2 className="h-3.5 w-3.5" />
+            Vận hành
+          </Link>
+        )}
+        {user?.role === 'ROLE_SHIPPER' && (
+          <Link to="/shipper" className={navLinkClass('/shipper')}>
+            <Truck className="h-3.5 w-3.5" />
+            Tài xế
+          </Link>
+        )}
       </div>
     </header>
   );

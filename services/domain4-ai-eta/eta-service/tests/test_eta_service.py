@@ -27,6 +27,8 @@ def test_metrics_contains_academic_foundations_and_scores() -> None:
     assert data["metrics"]["maeHours"] > 0
     assert data["metrics"]["r2Score"] > 0.70
     assert len(data["featureImportance"]) == 9
+    dist_feat = next(f for f in data["featureImportance"] if f["feature"] == "distance_km")
+    assert "OSRM" in dist_feat["label"]
 
 
 def test_predict_intra_province_vs_cross_country_monotonicity() -> None:
@@ -45,6 +47,7 @@ def test_predict_intra_province_vs_cross_country_monotonicity() -> None:
     assert intra.status_code == 200
     intra_data = intra.json()["data"]
     assert intra_data["routeType"] == "INTRA_PROVINCE"
+    assert intra_data["distanceKm"] == 11.78
     assert intra_data["minHours"] <= intra_data["medianHours"] <= intra_data["maxHours"]
     assert intra_data["estimatedDeliveryFrom"] < intra_data["estimatedDeliveryTo"]
 
@@ -63,6 +66,7 @@ def test_predict_intra_province_vs_cross_country_monotonicity() -> None:
     assert cross.status_code == 200
     cross_data = cross.json()["data"]
     assert cross_data["routeType"] == "CROSS_COUNTRY"
+    assert cross_data["distanceKm"] > 1400.0
     assert cross_data["minHours"] <= cross_data["medianHours"] <= cross_data["maxHours"]
     assert cross_data["medianHours"] > intra_data["medianHours"] + 30.0
 
@@ -104,3 +108,22 @@ def test_predict_explains_cutoff_and_peak_day() -> None:
     )
     factors = " | ".join(res.json()["data"]["explanationFactors"])
     assert "Liên miền" in factors and "17h" in factors and "cao điểm" in factors
+
+
+def test_predict_accepts_same_district_osrm_distance_override() -> None:
+    res = client.post(
+        "/api/eta/predict",
+        json={
+            "senderDistrict": "TP. Thủ Đức",
+            "receiverDistrict": "TP. Thủ Đức",
+            "actualWeightGram": 1500,
+            "lengthCm": 25,
+            "widthCm": 20,
+            "heightCm": 10,
+            "distanceKm": 5.01,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["distanceKm"] == 5.01
+    assert any("5,01 km" in f for f in data["explanationFactors"])

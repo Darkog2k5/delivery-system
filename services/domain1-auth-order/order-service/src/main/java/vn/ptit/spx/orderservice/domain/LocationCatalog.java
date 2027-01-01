@@ -114,15 +114,14 @@ public final class LocationCatalog {
         };
     }
 
-    public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
-        final double R = 6371.0;
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLng = Math.toRadians(lng2 - lng1);
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        double km = R * c;
-        return Math.round(km * 100.0) / 100.0;
+    /**
+     * Khoảng cách đường bộ thực tế (km) giữa 2 khu vực từ ma trận OSRM (OpenStreetMap road network).
+     * Thay thế hoàn toàn khoảng cách đường chim bay (Haversine).
+     */
+    public static double osrmRoadDistanceKm(DistrictLocation origin, DistrictLocation dest) {
+        if (origin.district().equalsIgnoreCase(dest.district())) {
+            return 0.0;
+        }
+        return OsrmRoadDistanceMatrix.distanceKm(origin.district(), dest.district());
     }
 }

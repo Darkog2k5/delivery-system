@@ -54,7 +54,7 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 
 ### Miền 1B — Order & Waybill Service (`:8082`)
 - `GET /api/orders/locations` — Danh mục 28 khu vực Quận/Huyện & Tỉnh/Thành phố toàn quốc kèm `province`, `region` (`BAC | TRUNG | NAM`), tọa độ `(lat, lng)` và `hubCode`.
-- `POST /api/orders/calculate-fee` — Tính khoảng cách Haversine, phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước (`UC08`).
+- `POST /api/orders/calculate-fee` — Tính khoảng cách đường bộ thực tế **OSRM** (hỗ trợ cả `senderAddress`/`receiverAddress` cho đơn cùng quận), phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước lũy tiến liên tục không tụt giá qua mốc 30 km (`UC08`).
 - `POST /api/orders` — Tạo vận đơn mới mã `FDL...`, tích hợp khoảng ngày giao dự kiến (`estimatedDeliveryFrom`, `estimatedDeliveryTo`, `routeType`), trạng thái `CREATED`, phát sự kiện `order.created` (`UC06`).
 - `GET /api/orders/my` — Danh sách vận đơn của Shop đang đăng nhập.
 - `GET /api/orders/{trackingCode}/label` — Dữ liệu tem nhiệt khổ A6 (`100x150 mm`) chuẩn `CODE128` + QR link tra cứu + mốc ngày giao dự kiến (`UC09`).
@@ -85,6 +85,12 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 
 ### Miền 4 — AI ETA Prediction Service (`:8085`)
 - `GET /api/eta/health` — Kiểm tra trạng thái hoạt động của dịch vụ và mô hình Quantile GBM.
-- `POST /api/eta/predict` — Dự báo khoảng thời gian giao hàng dự kiến (`minHours`, `medianHours`, `maxHours`, `estimatedDeliveryFrom`, `estimatedDeliveryTo`, `displayRange`, `routeType`, `explanationFactors`) cho cặp địa điểm bất kỳ trên toàn quốc.
-- `GET /api/eta/metrics` — Truy xuất thông tin giải thuật, trích dẫn lý thuyết gốc, thống kê tập dữ liệu 10.000 đơn mô phỏng và bộ chỉ số đánh giá (`maeHours`, `rmseHours`, `r2Score`, `pinballLoss10/50/90`, `intervalCoverageRate`, `dayWindowCoverageRate`, `featureImportance`), mô hình đối chứng (`baseline`) và sai số theo tuyến (`metricsByRoute`).
+- `POST /api/eta/predict` — Dự báo khoảng thời gian giao hàng dự kiến (`minHours`, `medianHours`, `maxHours`, `estimatedDeliveryFrom`, `estimatedDeliveryTo`, `displayRange`, `routeType`, `explanationFactors`) sử dụng ma trận đường bộ OSRM (hỗ trợ tùy chọn `distanceKm` đường bộ thực theo số nhà cho đơn cùng quận).
+- `GET /api/eta/metrics` — Truy xuất thông tin giải thuật, trích dẫn lý thuyết gốc, thống kê tập dữ liệu 10.000 đơn mô phỏng (OSRM) và bộ chỉ số đánh giá (`maeHours`, `rmseHours`, `r2Score`, `pinballLoss10/50/90`, `intervalCoverageRate`, `dayWindowCoverageRate`, `featureImportance`), mô hình đối chứng (`baseline`) và sai số theo tuyến (`metricsByRoute`).
 - `GET /api/eta/retrain/status` — Tiến trình huấn luyện lại, phiên bản đang dùng và lịch sử so sánh bản cũ / bản mới.
+
+### Miền 6 — Geocoding & OSRM Routing Service (`:8087`)
+- `GET /api/geo/geocode?address=&district=` — Định vị địa chỉ thật qua OpenStreetMap Nominatim + `StreetMatcher` (có LRU Cache & Circuit Breaker, trả `accuracy = EXACT | APPROXIMATE`).
+- `POST /api/geo/geocode/batch` — Định vị tối đa 50 địa chỉ một lượt.
+- `POST /api/geo/route` — Tính quãng đường, thời gian lái xe và đường vẽ polyline đường bộ thực tế (OSRM Route API).
+- `POST /api/geo/matrix` — Tính ma trận khoảng cách và thời gian đường bộ có hướng `N×N` (OSRM Table API) phục vụ Auto-Assign và Held-Karp / 2-opt bất đối xứng.

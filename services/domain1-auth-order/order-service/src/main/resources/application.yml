@@ -39,6 +39,8 @@ integration:
   dispatch-event-url: ${DISPATCH_EVENT_URL:http://localhost:8083/api/dispatch/internal/events}
   tracking-event-url: ${TRACKING_EVENT_URL:http://localhost:8084/api/tracking/internal/events}
   eta-predict-url: ${ETA_PREDICT_URL:http://localhost:8085/api/eta/predict}
+  geo-routing-url: ${GEO_ROUTING_URL:http://localhost:8087/api/geo/route}
+  geo-geocode-url: ${GEO_GEOCODE_URL:http://localhost:8087/api/geo/geocode}
   public-track-base-url: ${PUBLIC_TRACK_BASE_URL:http://localhost:3000/track}
   notification-url: ${NOTIFICATION_EVENT_URL:http://localhost:8084/api/notifications/internal/requests}
   web-base-url: ${WEB_BASE_URL:http://localhost:3000}

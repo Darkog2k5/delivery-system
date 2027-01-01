@@ -186,9 +186,10 @@ private fun RouteMap(route: OptimizedRoute, modifier: Modifier) {
         update = { map ->
             map.overlays.clear()
             val origin = GeoPoint(route.origin.lat, route.origin.lng)
-            val points = listOf(origin) + route.stops.map { GeoPoint(it.lat, it.lng) }
+            val markerPoints = listOf(origin) + route.stops.map { GeoPoint(it.lat, it.lng) }
+            val roadPolyline = route.routePath?.takeIf { it.size >= 2 }?.map { GeoPoint(it.lat, it.lng) } ?: markerPoints
             map.overlays.add(Polyline(map).apply {
-                setPoints(points)
+                setPoints(roadPolyline)
                 outlinePaint.color = android.graphics.Color.parseColor("#EE4D2D")
                 outlinePaint.strokeWidth = 8f
             })
@@ -205,8 +206,8 @@ private fun RouteMap(route: OptimizedRoute, modifier: Modifier) {
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 })
             }
-            if (points.size >= 2) {
-                val box = BoundingBox.fromGeoPoints(points)
+            if (markerPoints.size >= 2) {
+                val box = BoundingBox.fromGeoPoints(markerPoints)
                 map.post { map.zoomToBoundingBox(box.increaseByScale(1.3f), false) }
             } else {
                 map.controller.setCenter(origin)

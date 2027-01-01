@@ -60,28 +60,28 @@ Bài toán dự báo thời gian giao hàng toàn quốc sử dụng dữ liệu
 ### 3.2. Quy đổi Khoảng Ngày Giao Dự Kiến `[Từ ngày - Đến ngày]`
 - Hệ thống huấn luyện 3 mô hình độc lập tương ứng với $\tau = 0.10$ (cận dưới sớm nhất $\hat{y}_{0.10}$), $\tau = 0.50$ (trung vị $\hat{y}_{0.50}$) và $\tau = 0.90$ (cận trên an toàn $\hat{y}_{0.90}$).
 - Khoảng $[\hat{y}_{0.10}, \hat{y}_{0.90}]$ bao phủ kỳ vọng 80% phân phối xác suất thời gian giao thực tế, được cộng vào thời điểm đặt hàng theo múi giờ `UTC+7` để sinh ra khoảng ngày lịch trực quan (ví dụ: `Dự kiến nhận: 13/12/2026 - 15/12/2026`).
-- **9 đặc trưng đầu vào ($X$):** `distance_km` (Haversine), `route_type_code` (`0`: Nội tỉnh, `1`: Nội miền, `2`: Cận miền, `3`: Liên miền Bắc–Nam), `same_hub`, `chargeable_weight_gram`, `is_bulky`, `order_hour`, `is_after_cutoff`, `is_weekend`, `is_peak_day`.
+- **9 đặc trưng đầu vào ($X$):** `distance_km` (**khoảng cách đường bộ thực tế OSRM**, hỗ trợ ghi đè theo địa chỉ chi tiết cho đơn cùng quận), `route_type_code` (`0`: Nội tỉnh, `1`: Nội miền, `2`: Cận miền, `3`: Liên miền Bắc–Nam), `same_hub`, `chargeable_weight_gram`, `is_bulky`, `order_hour`, `is_after_cutoff`, `is_weekend`, `is_peak_day`.
 
 ### 3.3. Kết quả đánh giá & lý do chọn mô hình
-Dữ liệu: **10.000 đơn mô phỏng** (chưa phải đơn giao thật), 8.000 đơn để học và 2.000 đơn để kiểm tra. "Đúng khoảng ngày" là tỷ lệ đơn có ngày giao nằm trong đúng khoảng ngày hiển thị cho khách.
+Dữ liệu: **10.000 đơn mô phỏng sử dụng ma trận khoảng cách đường bộ OSRM 28×28** (chưa phải đơn giao thật), 8.000 đơn để học và 2.000 đơn để kiểm tra. "Đúng khoảng ngày" là tỷ lệ đơn có ngày giao nằm trong đúng khoảng ngày hiển thị cho khách (`app/window.py`).
 
 | Mô hình | MAE (giờ) | RMSE (giờ) | R² | Cho ra khoảng ngày |
 | :--- | :---: | :---: | :---: | :---: |
-| Gradient Boosting Quantile (đang dùng) | **9,44** | 17,33 | 0,7827 | Có (q10 – q90) |
-| Hồi quy tuyến tính (đối chứng) | 9,78 | **17,18** | **0,7865** | Không |
+| Gradient Boosting Quantile (đang dùng) | **10,21** | 18,98 | 0,7827 | Có (q10 – q90) |
+| Hồi quy tuyến tính (đối chứng) | 10,46 | **18,66** | **0,7900** | Không |
 
 | Tuyến | Số đơn kiểm tra | Thời gian giao trung bình (giờ) | MAE đang dùng (giờ) | MAE hồi quy (giờ) | Đúng khoảng ngày |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Nội tỉnh / Nội thành | 923 | 27,6 | **2,16** | 2,37 | 99,7% |
-| Nội miền | 355 | 44,0 | **5,94** | 7,26 | 98,3% |
-| Cận miền | 401 | 79,8 | 15,26 | **15,24** | 92,0% |
-| Liên miền Bắc – Nam | 321 | 111,3 | **26,97** | 27,09 | 90,3% |
-| **Tất cả** | **2.000** | – | **9,44** | 9,78 | **96,4%** |
+| Nội tỉnh / Nội thành | 923 | 27,6 | **2,19** | 2,37 | 99,7% |
+| Nội miền | 355 | 44,9 | **6,21** | 7,35 | 99,2% |
+| Cận miền | 401 | 85,0 | **16,38** | 16,49 | 91,0% |
+| Liên miền Bắc – Nam | 321 | 119,8 | 29,97 | **29,62** | 87,5% |
+| **Tất cả** | **2.000** | – | **10,21** | 10,46 | **95,9%** |
 
 **Vì sao chọn Gradient Boosting Quantile:**
 - Khách cần một **khoảng ngày**, không phải một con số. Mô hình học trực tiếp ba phân vị 10%, 50%, 90% nên khoảng tự rộng ra ở tuyến dài, khó đoán. Hồi quy tuyến tính thông thường chỉ cho một giá trị trung bình.
-- MAE thấp hơn 0,34 giờ (khoảng 3,5%), rõ nhất ở tuyến nội miền (5,94 so với 7,26 giờ).
-- Chênh lệch tổng thể **không lớn**, và hồi quy tuyến tính nhỉnh hơn về RMSE, R². Lý do là hai chỉ số này đo theo giá trị trung bình, còn mô hình đang dùng tối ưu trung vị; ngoài ra công thức sinh dữ liệu mô phỏng khá gần tuyến tính. Vì vậy lý do chính để chọn là khả năng dự báo khoảng, không phải độ chính xác vượt trội.
+- MAE thấp hơn 0,25 giờ trên toàn tập, rõ nhất ở tuyến nội miền (`6,21` so với `7,35` giờ).
+- Chênh lệch tổng thể **không lớn**, và hồi quy tuyến tính nhỉnh hơn về RMSE, R². Lý do là hai chỉ số này đo theo giá trị trung bình (L2), còn mô hình đang dùng tối ưu trung vị (L1/Pinball Loss); ngoài ra công thức sinh dữ liệu mô phỏng khá gần tuyến tính. Vì vậy lý do chính để chọn là khả năng dự báo khoảng tin cậy bất đối xứng `[q10, q90]`.
 
 ### 3.4. Cải thiện từ thực tế: so sánh và học lại
 1. **Ghi kết quả.** Khi nhận sự kiện `DELIVERED`, Order Service so ngày giao (giờ Việt Nam) với khoảng đã báo và ghi một dòng vào bảng `eta_feedback`: `ON_TIME` (đúng), `EARLY` (sớm), `LATE` (trễ).
@@ -89,12 +89,12 @@ Dữ liệu: **10.000 đơn mô phỏng** (chưa phải đơn giao thật), 8.00
 3. **Học lại.** Admin bấm nút; ETA Service huấn luyện nền trên 8.000 đơn gốc cộng các đơn đã giao (được tăng trọng số). Cần ít nhất 35 đơn học và 15 đơn kiểm tra.
 4. **Chỉ thay khi tốt hơn.** Khoảng 30% đơn đã giao được giữ làm tập kiểm tra, chọn cố định theo mã băm của mã vận đơn nên không bao giờ lọt vào tập học. Bản cũ và bản mới được chấm trên cùng tập này; bản mới phải có MAE thấp hơn mới được dùng. Admin có thể quay về bản gốc.
 
-**Kết quả thử trên 400 đơn mô phỏng** (giả định tuyến cận miền và liên miền chậm hơn 30%), chấm trên 122 đơn kiểm tra:
+**Kết quả thử thực tế trên 400 đơn mô phỏng OSRM** (giả định tuyến cận miền và liên miền chậm hơn 30%), học trên 278 đơn và chấm trên 122 đơn kiểm tra:
 
 | Lần học | MAE trước → sau (giờ) | Đúng khoảng ngày trước → sau | Quyết định |
 | :---: | :---: | :---: | :--- |
-| 1 | 12,80 → 11,81 | 93,4% → 94,3% | Dùng bản mới |
-| 2 (cùng dữ liệu) | 11,81 → 11,81 | 94,3% → 94,3% | Giữ bản cũ |
+| 1 | **13,68 → 12,05** | 91,0% → 90,2% | Dùng bản mới số 1 |
+| 2 (cùng dữ liệu) | 12,05 → 12,05 | 90,2% → 90,2% | Giữ bản cũ |
 
 ### 3.5. Hạn chế
 - **Chưa có dữ liệu giao hàng thật.** Mọi con số ở mục 3.3 và 3.4 đo trên đơn mô phỏng, chỉ cho thấy mô hình học được quy luật đã giả định, chưa chứng minh độ chính xác ngoài thực tế.

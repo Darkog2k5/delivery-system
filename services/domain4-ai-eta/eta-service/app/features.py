@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "locations_vn.json"
+OSRM_MATRIX_PATH = Path(__file__).resolve().parent / "data" / "osrm_road_matrix.json"
 
 FEATURE_NAMES: List[str] = [
     "distance_km",
@@ -22,7 +23,7 @@ FEATURE_NAMES: List[str] = [
 ]
 
 FEATURE_LABELS_VI: Dict[str, str] = {
-    "distance_km": "Khoảng cách địa lý Haversine (km)",
+    "distance_km": "Khoảng cách đường bộ thực tế OSRM (km)",
     "route_type_code": "Phân tầng tuyến vận chuyển (Nội tỉnh / Nội miền / Cận miền / Liên miền)",
     "same_hub": "Cùng bưu cục / trạm khai thác (Same Hub)",
     "chargeable_weight_gram": "Khối lượng tính cước quy đổi (gram)",
@@ -60,6 +61,15 @@ def load_locations() -> List[LocationEntry]:
 LOCATIONS: List[LocationEntry] = load_locations()
 
 
+def _load_osrm_matrix() -> Tuple[Dict[str, int], List[List[float]], List[List[float]]]:
+    raw = json.loads(OSRM_MATRIX_PATH.read_text(encoding="utf-8"))
+    idx_map = {name.strip().lower(): i for i, name in enumerate(raw["districts"])}
+    return idx_map, raw["distancesKm"], raw["durationsMin"]
+
+
+_OSRM_INDEX, _OSRM_DISTANCES_KM, _OSRM_DURATIONS_MIN = _load_osrm_matrix()
+
+
 def resolve_location(name: str) -> LocationEntry:
     if not name or not name.strip():
         raise ValueError("Vui lòng chọn khu vực / tỉnh thành hợp lệ")
@@ -76,18 +86,15 @@ def resolve_location(name: str) -> LocationEntry:
     raise ValueError(f"Không xác định được tọa độ cho khu vực: {name}")
 
 
-def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
-    radius = 6371.0
-    d_lat = math.radians(lat2 - lat1)
-    d_lng = math.radians(lng2 - lng1)
-    a = (
-        math.sin(d_lat / 2) ** 2
-        + math.cos(math.radians(lat1))
-        * math.cos(math.radians(lat2))
-        * math.sin(d_lng / 2) ** 2
-    )
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    return round(radius * c, 2)
+def osrm_road_distance_km(origin: LocationEntry, dest: LocationEntry) -> float:
+    """Khoảng cách đường bộ thực tế (km) trích xuất từ OSRM (OpenStreetMap road network)."""
+    if origin.district.lower() == dest.district.lower():
+        return 0.0
+    i = _OSRM_INDEX.get(origin.district.strip().lower())
+    j = _OSRM_INDEX.get(dest.district.strip().lower())
+    if i is None or j is None:
+        raise ValueError(f"Không có dữ liệu đường bộ OSRM cho tuyến {origin.district} -> {dest.district}")
+    return round(float(_OSRM_DISTANCES_KM[i][j]), 2)
 
 
 def classify_route(origin: LocationEntry, dest: LocationEntry) -> Tuple[str, int]:
@@ -128,12 +135,16 @@ def build_feature_vector(
     width_cm: float = 10.0,
     height_cm: float = 10.0,
     order_dt: Optional[datetime] = None,
+    distance_km_override: Optional[float] = None,
 ) -> Tuple[List[float], Dict[str, object]]:
     if actual_weight_gram <= 0:
         raise ValueError("Khối lượng kiện hàng phải lớn hơn 0g")
 
     dt = order_dt or datetime.now(timezone.utc)
-    distance_km = haversine_km(origin.lat, origin.lng, dest.lat, dest.lng)
+    if distance_km_override is not None and distance_km_override > 0:
+        distance_km = round(float(distance_km_override), 2)
+    else:
+        distance_km = osrm_road_distance_km(origin, dest)
     route_type, route_type_code = classify_route(origin, dest)
     same_hub = 1 if origin.hubCode == dest.hubCode else 0
     volumetric_gram, chargeable_gram = compute_chargeable_weight(
