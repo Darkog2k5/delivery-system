@@ -111,7 +111,9 @@ public class OrderController {
             String proof = event.get("proofImageUrl") != null ? String.valueOf(event.get("proofImageUrl")) : null;
             String signature = event.get("receiverSignature") != null ? String.valueOf(event.get("receiverSignature")) : null;
             String hubCode = event.get("hubCode") != null ? String.valueOf(event.get("hubCode")) : null;
-            orderService.syncFromDispatchEvent(trackingCode, status, shipper, attempts, failReason, proof, signature, hubCode);
+            String redeliveryAt = event.get("redeliveryAt") != null ? String.valueOf(event.get("redeliveryAt")) : null;
+            orderService.syncFromDispatchEvent(trackingCode, status, shipper, attempts, failReason,
+                    proof, signature, hubCode, redeliveryAt);
         }
         return ResponseEntity.ok(ApiResponse.ok(Map.of("synced", true)));
     }

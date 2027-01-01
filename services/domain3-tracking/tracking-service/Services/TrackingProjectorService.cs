@@ -88,7 +88,9 @@ public class TrackingProjectorService
             model.UpdatedAt = occurredAt;
         }
 
-        var statusTitle = MapStatusTitle(model.CurrentStatus);
+        var statusTitle = string.Equals(input.EventType, "order.eta.recalculated", StringComparison.OrdinalIgnoreCase)
+            ? "Đã cập nhật ngày giao dự kiến"
+            : MapStatusTitle(model.CurrentStatus);
         var description = !string.IsNullOrWhiteSpace(input.Description)
             ? input.Description
             : $"Cập nhật trạng thái: {statusTitle}";
@@ -171,7 +173,7 @@ public class TrackingProjectorService
     /// <summary>Các routing key được chiếu vào read model hành trình.</summary>
     public static readonly HashSet<string> ProjectedRoutingKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "order.created", "order.cancelled", "dispatch.status.updated"
+        "order.created", "order.cancelled", "order.eta.recalculated", "dispatch.status.updated"
     };
 
     public static string MapStatusTitle(string status) => status switch

@@ -219,7 +219,9 @@ export class ShipperInsightsService {
         ? navigationAddress(o.senderAddress, o.senderDistrict)
         : navigationAddress(o.receiverAddress, o.receiverDistrict),
     );
-    const sequence = optimizeRoute(origin, points);
+    const sequence = type === 'delivery'
+      ? optimizeRouteByDeadline(origin, points, orders.map((order) => order.estimatedDeliveryTo))
+      : optimizeRoute(origin, points);
     const optimizedPoints = sequence.map((i) => points[i]);
 
     let cumulative = 0;
@@ -232,6 +234,9 @@ export class ShipperInsightsService {
       cumulative += leg;
       minutes += travelMinutes(leg) + (k > 0 ? SERVICE_MINUTES_PER_STOP : 0);
       prev = p;
+      const deadlineAt = type === 'delivery' ? parseEtaDeadline(o.estimatedDeliveryTo) : null;
+      const projectedArrival = new Date(Date.now() + minutes * 60_000);
+      const slackMinutes = deadlineAt ? Math.floor((deadlineAt.getTime() - projectedArrival.getTime()) / 60_000) : null;
       return {
         sequence: k + 1,
         trackingCode: o.trackingCode,
@@ -245,6 +250,10 @@ export class ShipperInsightsService {
           ? 'EXACT'
           : 'APPROXIMATE') as 'EXACT' | 'APPROXIMATE',
         codAmount: Number(o.codAmount || 0),
+        deadlineDate: deadlineAt ? o.estimatedDeliveryTo : null,
+        projectedArrivalAt: projectedArrival.toISOString(),
+        deadlineSlackMinutes: slackMinutes,
+        atRisk: slackMinutes !== null && slackMinutes < 0,
         legDistanceKm: round2(leg),
         cumulativeDistanceKm: round2(cumulative),
         etaMinutes: Math.round(minutes),
@@ -265,11 +274,14 @@ export class ShipperInsightsService {
       savedPercent: naiveKm > 0 ? round2(((naiveKm - optimizedKm) / naiveKm) * 100) : 0,
       estimatedDurationMinutes: Math.round(minutes + (stops.length > 0 ? SERVICE_MINUTES_PER_STOP : 0)),
       totalCodAmount: stops.reduce((s, x) => s + x.codAmount, 0),
+      atRiskStops: stops.filter((stop) => stop.atRisk).length,
       googleMapsUrl: googleMapsDirectionsUrl(
         origin,
         sequence.map((i) => navTargets[i] || points[i]),
       ),
-      algorithm: routeAlgorithmName(stops.length),
+      algorithm: type === 'delivery'
+        ? `Ưu tiên hạn giao theo ngày + ${routeAlgorithmName(stops.length)}`
+        : routeAlgorithmName(stops.length),
     };
   }
 
@@ -300,6 +312,34 @@ export class ShipperInsightsService {
     }
     return shipper;
   }
+}
+
+/** Order delivery stops by the last date of their ETA window, then minimize distance within each date group. */
+function optimizeRouteByDeadline(origin: GeoPoint, points: GeoPoint[], deadlines: (string | null)[]): number[] {
+  const groups = new Map<string, number[]>();
+  points.forEach((_, index) => {
+    const key = parseEtaDeadline(deadlines[index]) ? String(deadlines[index]) : '9999-12-31';
+    groups.set(key, [...(groups.get(key) ?? []), index]);
+  });
+
+  let current = origin;
+  const sequence: number[] = [];
+  for (const [, indexes] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const groupPoints = indexes.map((index) => points[index]);
+    const groupOrder = optimizeRoute(current, groupPoints);
+    for (const localIndex of groupOrder) {
+      const originalIndex = indexes[localIndex];
+      sequence.push(originalIndex);
+      current = points[originalIndex];
+    }
+  }
+  return sequence;
+}
+
+function parseEtaDeadline(value: string | null | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const deadline = new Date(`${value}T23:59:59+07:00`);
+  return Number.isNaN(deadline.getTime()) ? null : deadline;
 }
 
 /** "Nguyễn Văn Tài" -> "Tài xế Tài (N. V.)" – không lộ họ tên đầy đủ trên trang công khai. */

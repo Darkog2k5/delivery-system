@@ -126,6 +126,28 @@ public class OrderEventPublisher {
         publish("order.cancelled", payload);
     }
 
+    /** Publish the revised delivery window after a failed attempt or a scheduled redelivery. */
+    public void publishEtaRecalculated(Order order, String reason) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("eventId", UUID.randomUUID().toString());
+        payload.put("eventType", "order.eta.recalculated");
+        payload.put("trackingCode", order.getTrackingCode());
+        payload.put("orderStatus", order.getOrderStatus());
+        payload.put("hubCode", order.getHubCode());
+        payload.put("assignedShipperCode", order.getAssignedShipperCode());
+        payload.put("deliveryAttempts", order.getDeliveryAttempts());
+        payload.put("failReason", order.getFailReason());
+        payload.put("estimatedDeliveryFrom", order.getEstimatedDeliveryFrom());
+        payload.put("estimatedDeliveryTo", order.getEstimatedDeliveryTo());
+        payload.put("routeType", order.getRouteType());
+        payload.put("location", order.getHubCode() != null ? order.getHubCode() : order.getReceiverDistrict());
+        payload.put("description", reason + ": " + order.getEstimatedDeliveryFrom() + " - " + order.getEstimatedDeliveryTo());
+        payload.put("actorCode", "ETA_AI");
+        payload.put("occurredAt", Instant.now().toString());
+
+        publish("order.eta.recalculated", payload);
+    }
+
     private void publish(String routingKey, Map<String, Object> payload) {
         if (rabbitEnabled && rabbitTemplate.isPresent()) {
             try {

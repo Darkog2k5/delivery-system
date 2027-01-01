@@ -253,6 +253,8 @@ export class DispatchController {
       await this.dispatchService.handleOrderCreatedEvent(event);
     } else if (event?.eventType === 'order.cancelled') {
       await this.dispatchService.handleOrderCancelledEvent(event);
+    } else if (event?.eventType === 'order.eta.recalculated') {
+      await this.dispatchService.handleEtaRecalculatedEvent(event);
     }
     return { received: true };
   }

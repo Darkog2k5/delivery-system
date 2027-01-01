@@ -76,6 +76,22 @@ export class DispatchService implements OnModuleInit {
     this.messagingService.registerOrderEventHandler('order.cancelled', async (event) => {
       await this.handleOrderCancelledEvent(event);
     });
+    this.messagingService.registerOrderEventHandler('order.eta.recalculated', async (event) => {
+      await this.handleEtaRecalculatedEvent(event);
+    });
+  }
+
+  async handleEtaRecalculatedEvent(event: Record<string, any>) {
+    const trackingCode = String(event.trackingCode || '').trim();
+    if (!trackingCode) return;
+
+    const order = await this.orderRepo.findOneBy({ trackingCode });
+    if (!order) return;
+
+    if (event.estimatedDeliveryFrom) order.estimatedDeliveryFrom = String(event.estimatedDeliveryFrom);
+    if (event.estimatedDeliveryTo) order.estimatedDeliveryTo = String(event.estimatedDeliveryTo);
+    if (event.routeType) order.routeType = String(event.routeType);
+    await this.orderRepo.save(order);
   }
 
   /**
@@ -246,6 +262,7 @@ export class DispatchService implements OnModuleInit {
       assignedShipperName: order.assignedShipperName,
       deliveryAttempts: order.deliveryAttempts,
       failReason: order.failReason,
+      redeliveryAt: order.redeliveryAt?.toISOString() ?? null,
       location: order.hubCode,
       description,
       actorCode: actorCode || 'ADMIN',

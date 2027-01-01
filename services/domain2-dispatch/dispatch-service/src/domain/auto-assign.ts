@@ -21,6 +21,7 @@ export interface AutoAssignOrder {
   senderAddress?: string | null;
   senderLat?: number | null;
   senderLng?: number | null;
+  estimatedDeliveryTo?: string | null;
   createdAt?: Date | string | null;
 }
 
@@ -70,7 +71,10 @@ export function planAutoAssignments(
   const hubPoint = new Map(hubs.map((h) => [h.hubCode, { lat: Number(h.lat), lng: Number(h.lng) }]));
   const load = new Map(shippers.map((s) => [s.shipperCode, Math.max(0, Number(s.activeOrdersCount || 0))]));
 
-  const sorted = [...orders].sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt) || a.trackingCode.localeCompare(b.trackingCode));
+  const sorted = [...orders].sort((a, b) =>
+    deadlineTime(a.estimatedDeliveryTo) - deadlineTime(b.estimatedDeliveryTo)
+    || toTime(a.createdAt) - toTime(b.createdAt)
+    || a.trackingCode.localeCompare(b.trackingCode));
 
   return sorted.map((order) => {
     const pickup = pickupPoint(order);
@@ -120,7 +124,8 @@ export function planAutoAssignments(
       loadBefore: best.load,
       distanceKm,
       distanceFrom: best.from,
-      reason: `Cùng ${order.hubCode}, đang giữ ${best.load} đơn, ${where}`,
+      reason: `Cùng ${order.hubCode}, đang giữ ${best.load} đơn, ${where}`
+        + (order.estimatedDeliveryTo ? `; ưu tiên hạn giao ${order.estimatedDeliveryTo}` : ''),
     };
   });
 }
@@ -148,6 +153,12 @@ function toTime(v: Date | string | null | undefined): number {
   if (!v) return 0;
   const t = new Date(v).getTime();
   return Number.isFinite(t) ? t : 0;
+}
+
+function deadlineTime(v: string | null | undefined): number {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return Number.POSITIVE_INFINITY;
+  const time = new Date(`${v}T23:59:59+07:00`).getTime();
+  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
 }
 
 function isNum(v: unknown): boolean {

@@ -7,6 +7,7 @@ public interface ITrackingRepository
     Task EnsureIndexesAsync();
     Task<TrackingReadModel?> GetByTrackingCodeAsync(string trackingCode);
     Task<List<TrackingReadModel>> GetRecentAsync(int limit = 20);
+    Task<List<TrackingReadModel>> GetEtaRiskCandidatesAsync(string throughDate, int limit = 1000);
     Task UpsertReadModelAsync(TrackingReadModel model);
     Task<bool> EventExistsAsync(string eventId);
     Task AppendEventAsync(TrackingEventDocument evt);
