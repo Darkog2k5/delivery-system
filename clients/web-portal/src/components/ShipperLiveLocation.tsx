@@ -39,7 +39,10 @@ export function ShipperLiveLocation({ trackingCode, status }: { trackingCode: st
     }
     return list;
   }, [loc]);
-  const path = useMemo(() => (loc?.available && loc.position ? [loc.position, loc.destination] : undefined), [loc]);
+  const path = useMemo(() => {
+    if (!loc?.available || !loc.position) return undefined;
+    return loc.routePath && loc.routePath.length >= 2 ? loc.routePath : [loc.position, loc.destination];
+  }, [loc]);
 
   if (status !== 'OUT_FOR_DELIVERY' || !loc) return null;
   return (

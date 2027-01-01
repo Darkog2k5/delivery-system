@@ -189,7 +189,10 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
       })),
     ];
   }, [route]);
-  const path = useMemo(() => (route ? [route.origin, ...route.stops] : []), [route]);
+  const path = useMemo(
+    () => (route ? (route.routePath && route.routePath.length >= 2 ? route.routePath : [route.origin, ...route.stops]) : []),
+    [route],
+  );
 
   return (
     <div className="space-y-3 text-xs">

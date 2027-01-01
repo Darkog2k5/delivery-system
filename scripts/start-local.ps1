@@ -10,12 +10,16 @@ $dbsDir = Join-Path $localRoot "dbs"
 $logsDir = Join-Path $localRoot "logs"
 $pidsFile = Join-Path $localRoot "pids.json"
 
-if ($ResetData -and (Test-Path $dbsDir)) {
-    Remove-Item -Path $dbsDir -Recurse -Force
+$etaModelsDir = Join-Path $localRoot "eta-models"
+
+if ($ResetData) {
+    if (Test-Path $dbsDir) { Remove-Item -Path $dbsDir -Recurse -Force }
+    if (Test-Path $etaModelsDir) { Remove-Item -Path $etaModelsDir -Recurse -Force }
 }
 
 New-Item -ItemType Directory -Path $dbsDir -Force | Out-Null
 New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
+New-Item -ItemType Directory -Path $etaModelsDir -Force | Out-Null
 
 $javaExe = "java"
 if (Test-Path "C:\Program Files\Java\jdk-17\bin\java.exe") {
@@ -56,10 +60,17 @@ function Start-ManagedProcess {
     return @{ name = $Name; pid = $proc.Id }
 }
 
+$pids += Start-ManagedProcess -Name "geocoding-service" -FilePath $javaExe `
+    -ArgumentList @("-Xmx256m", "-jar", (Join-Path $root "services\domain6-geocoding\geocoding-service\target\geocoding-service-1.0.0.jar")) `
+    -WorkingDirectory $root -EnvVars @{
+        SERVER_PORT = "8087"
+        ROUTING_PROVIDER = "osrm"
+    }
+
 $pids += Start-ManagedProcess -Name "eta-service" -FilePath $pythonExe `
     -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8085") `
     -WorkingDirectory (Join-Path $root "services\domain4-ai-eta\eta-service") `
-    -EnvVars @{ PORT = "8085"; PYTHONIOENCODING = "utf-8" }
+    -EnvVars @{ PORT = "8085"; PYTHONIOENCODING = "utf-8"; ETA_MODEL_DIR = $etaModelsDir }
 
 $pids += Start-ManagedProcess -Name "user-service" -FilePath $javaExe `
     -ArgumentList @("-Xmx256m", "-jar", (Join-Path $root "services\domain1-auth-order\user-service\target\user-service-1.0.0.jar"), "--spring.profiles.active=local") `
@@ -80,6 +91,8 @@ $pids += Start-ManagedProcess -Name "order-service" -FilePath $javaExe `
         TRACKING_EVENT_URL = "http://127.0.0.1:8084/api/tracking/internal/events"
         NOTIFICATION_EVENT_URL = "http://127.0.0.1:8084/api/notifications/internal/requests"
         ETA_PREDICT_URL = "http://127.0.0.1:8085/api/eta/predict"
+        GEO_ROUTING_URL = "http://127.0.0.1:8087/api/geo/route"
+        GEO_GEOCODE_URL = "http://127.0.0.1:8087/api/geo/geocode"
         WEB_BASE_URL = "http://localhost:3000"
     }
 
@@ -95,6 +108,7 @@ $pids += Start-ManagedProcess -Name "dispatch-service" -FilePath "node" `
         ORDER_EVENT_URL = "http://127.0.0.1:8082/api/orders/internal/events"
         TRACKING_EVENT_URL = "http://127.0.0.1:8084/api/tracking/internal/events"
         NOTIFICATION_EVENT_URL = "http://127.0.0.1:8084/api/notifications/internal/requests"
+        GEOCODING_SERVICE_URL = "http://127.0.0.1:8087"
     }
 
 $pids += Start-ManagedProcess -Name "tracking-service" -FilePath "dotnet" `
@@ -118,6 +132,7 @@ $pids += Start-ManagedProcess -Name "api-gateway" -FilePath $javaExe `
         DISPATCH_SERVICE_URL = "http://127.0.0.1:8083"
         TRACKING_SERVICE_URL = "http://127.0.0.1:8084"
         ETA_SERVICE_URL = "http://127.0.0.1:8085"
+        GEOCODING_SERVICE_URL = "http://127.0.0.1:8087"
     }
 
 $pids += Start-ManagedProcess -Name "web-portal" -FilePath "node" `
@@ -128,6 +143,7 @@ $pids += Start-ManagedProcess -Name "web-portal" -FilePath "node" `
 $pids | ConvertTo-Json | Set-Content -Path $pidsFile -Encoding UTF8
 
 $checks = @(
+    @{ name = "geocoding-service"; url = "http://127.0.0.1:8087/api/geo/health" },
     @{ name = "eta-service"; url = "http://127.0.0.1:8085/api/eta/health" },
     @{ name = "user-service"; url = "http://127.0.0.1:8081/actuator/health" },
     @{ name = "order-service"; url = "http://127.0.0.1:8082/actuator/health" },
@@ -137,7 +153,7 @@ $checks = @(
     @{ name = "web-portal"; url = "http://127.0.0.1:3000/" }
 )
 
-Write-Output "Waiting for all 7 FDeli services to become healthy..."
+Write-Output "Waiting for all 8 FDeli services to become healthy..."
 foreach ($c in $checks) {
     $ok = $false
     for ($i = 0; $i -lt 45; $i++) {

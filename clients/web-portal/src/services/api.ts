@@ -244,7 +244,9 @@ export const fdeliApi = {
     request<DistrictLocation[]>('/api/orders/locations', {}, false),
 
   calculateFee: (body: {
+    senderAddress?: string;
     senderDistrict: string;
+    receiverAddress?: string;
     receiverDistrict: string;
     actualWeightGram: number;
     lengthCm: number;
@@ -267,6 +269,7 @@ export const fdeliApi = {
     lengthCm: number;
     widthCm: number;
     heightCm: number;
+    distanceKm?: number;
   }) =>
     request<EtaPredictionResult>(
       '/api/eta/predict',

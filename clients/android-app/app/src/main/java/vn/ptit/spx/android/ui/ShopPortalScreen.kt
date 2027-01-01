@@ -113,24 +113,28 @@ fun ShopPortalScreen(
         loadOrders()
     }
 
-    LaunchedEffect(senderDistrict, receiverDistrict, weightText, lengthText, widthText, heightText) {
+    LaunchedEffect(senderAddress, senderDistrict, receiverAddress, receiverDistrict, weightText, lengthText, widthText, heightText) {
         val wGram = weightText.toIntOrNull() ?: 0
         if (wGram <= 0) {
             feePreview = null
             etaPreview = null
             return@LaunchedEffect
         }
-        delay(220)
+        delay(450)
         val l = lengthText.toDoubleOrNull() ?: 10.0
         val w = widthText.toDoubleOrNull() ?: 10.0
         val h = heightText.toDoubleOrNull() ?: 10.0
         try {
-            val feeRes = api.calculateFee(CalculateFeeRequest(senderDistrict, receiverDistrict, wGram, l, w, h))
+            val feeRes = api.calculateFee(
+                CalculateFeeRequest(senderDistrict, receiverDistrict, wGram, l, w, h, senderAddress, receiverAddress)
+            )
             if (feeRes.isSuccessful) feePreview = feeRes.body()?.data
         } catch (_: Exception) {
         }
         try {
-            val etaRes = api.predictEta(EtaPredictRequest(senderDistrict, receiverDistrict, wGram, l, w, h))
+            val etaRes = api.predictEta(
+                EtaPredictRequest(senderDistrict, receiverDistrict, wGram, l, w, h, feePreview?.distanceKm?.takeIf { it > 0 })
+            )
             if (etaRes.isSuccessful) etaPreview = etaRes.body()?.data
         } catch (_: Exception) {
         }

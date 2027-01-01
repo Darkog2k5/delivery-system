@@ -6,11 +6,15 @@ import vn.ptit.spx.orderservice.exception.ApiException;
 /**
  * Implements nationwide shipping fee calculation parameterised by {@link FeeRule}
  * (supporting runtime tariff updates via Admin UC28):
- * - Haversine distance between pickup and delivery coordinates
+ * - Real road distance from OSRM (OpenStreetMap road network) between pickup and delivery locations
  * - Volumetric weight (gram) = ceil((L * W * H) / volumetricDivisor)
  * - Chargeable weight = max(actualWeightGram, volumetricWeightGram)
- * - Urban / Short-haul (<= 30 km): baseFee + ceil(max(0, distanceKm - baseDistanceKm)) * distanceStepFee
- * - Inter-provincial (> 30 km): tiered progressive linehaul brackets + weight surcharge + optional surchargePercent
+ * - Continuous, monotonically non-decreasing progressive distance tariff (zero drop across tier boundaries):
+ *   + Tier 0 (0 .. baseDistanceKm): 0đ
+ *   + Tier 1 (baseDistanceKm .. 12 km, inner-city): ceil(d - baseDistanceKm) * distanceStepFee (5.000đ/km)
+ *   + Tier 2 (12 .. 50 km, suburban / adjacent province): tier1Max + ceil(d - 12) * 1.000đ/km
+ *   + Tier 3 (50 .. 300 km, intra-region): tier2Max + ceil((d - 50) * 100 / 1000) * 1.000đ
+ *   + Tier 4 (> 300 km, cross-country): tier3Max + ceil((d - 300) * 30 / 1000) * 1.000đ
  */
 public final class ShippingFeeCalculator {
 
@@ -75,6 +79,20 @@ public final class ShippingFeeCalculator {
             Double heightCm,
             FeeRule rule
     ) {
+        return calculate(senderDistrict, receiverDistrict, actualWeightGram, weightKg, lengthCm, widthCm, heightCm, rule, null);
+    }
+
+    public static FeeCalculationResult calculate(
+            String senderDistrict,
+            String receiverDistrict,
+            Integer actualWeightGram,
+            Double weightKg,
+            Double lengthCm,
+            Double widthCm,
+            Double heightCm,
+            FeeRule rule,
+            Double osrmRoadDistanceKm
+    ) {
         int resolvedWeightGram;
         if (actualWeightGram != null) {
             resolvedWeightGram = actualWeightGram;
@@ -98,24 +116,33 @@ public final class ShippingFeeCalculator {
         LocationCatalog.DistrictLocation origin = LocationCatalog.resolveOrThrow(senderDistrict, "senderDistrict");
         LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(receiverDistrict, "receiverDistrict");
 
-        double distanceKm = LocationCatalog.haversineKm(origin.lat(), origin.lng(), dest.lat(), dest.lng());
+        double distanceKm = (osrmRoadDistanceKm != null && osrmRoadDistanceKm >= 0)
+                ? Math.round(osrmRoadDistanceKm * 100.0) / 100.0
+                : LocationCatalog.osrmRoadDistanceKm(origin, dest);
         String routeType = LocationCatalog.classifyRoute(origin, dest);
         String routeTypeLabel = LocationCatalog.routeLabel(routeType);
 
         int volumetricWeightGram = (int) Math.ceil((l * w * h) / rule.volumetricDivisor());
         int chargeableWeightGram = Math.max(resolvedWeightGram, volumetricWeightGram);
 
+        double tier1CapKm = Math.max(12.0, rule.baseDistanceKm());
+        long tier1Max = (long) Math.ceil(tier1CapKm - rule.baseDistanceKm()) * rule.distanceStepFee();
+        long tier2Max = tier1Max + Math.round(Math.max(0.0, 50.0 - tier1CapKm)) * 1_000L;
+        long tier3Max = tier2Max + 25_000L; // (300 - 50) * 100đ = 25.000đ
+
         long distanceSurcharge;
         if (distanceKm <= rule.baseDistanceKm()) {
             distanceSurcharge = 0L;
-        } else if (distanceKm <= 30.0) {
+        } else if (distanceKm <= tier1CapKm) {
             distanceSurcharge = (long) Math.ceil(distanceKm - rule.baseDistanceKm()) * rule.distanceStepFee();
+        } else if (distanceKm <= 50.0) {
+            distanceSurcharge = tier1Max + (long) Math.ceil(distanceKm - tier1CapKm) * 1_000L;
         } else if (distanceKm <= 300.0) {
-            long raw = 20_000L + Math.round((distanceKm - 30.0) * 100.0);
-            distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
+            long extra = Math.round((distanceKm - 50.0) * 100.0);
+            distanceSurcharge = tier2Max + ((extra + 999L) / 1000L) * 1000L;
         } else {
-            long raw = 47_000L + Math.round((distanceKm - 300.0) * 35.0);
-            distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
+            long extra = Math.round((distanceKm - 300.0) * 30.0);
+            distanceSurcharge = tier3Max + ((extra + 999L) / 1000L) * 1000L;
         }
 
         long weightSurcharge = chargeableWeightGram > rule.baseWeightGram()

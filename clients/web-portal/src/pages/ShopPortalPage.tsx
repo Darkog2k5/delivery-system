@@ -176,7 +176,17 @@ export function ShopPortalPage() {
       setEtaPreview(null);
       return;
     }
-    const payload = {
+    const feePayload = {
+      senderAddress: form.senderAddress,
+      senderDistrict: form.senderDistrict,
+      receiverAddress: form.receiverAddress,
+      receiverDistrict: form.receiverDistrict,
+      actualWeightGram: Number(form.actualWeightGram),
+      lengthCm: Number(form.lengthCm),
+      widthCm: Number(form.widthCm),
+      heightCm: Number(form.heightCm),
+    };
+    const etaPayload = {
       senderDistrict: form.senderDistrict,
       receiverDistrict: form.receiverDistrict,
       actualWeightGram: Number(form.actualWeightGram),
@@ -184,13 +194,29 @@ export function ShopPortalPage() {
       widthCm: Number(form.widthCm),
       heightCm: Number(form.heightCm),
     };
+    let cancelled = false;
     const timer = setTimeout(() => {
-      fdeliApi.calculateFee(payload).then(setFeePreview).catch(() => {});
-      fdeliApi.predictEta(payload).then(setEtaPreview).catch(() => {});
-    }, 220);
-    return () => clearTimeout(timer);
+      fdeliApi
+        .calculateFee(feePayload)
+        .then((fee) => {
+          if (cancelled) return;
+          setFeePreview(fee);
+          const etaReq = fee.distanceKm > 0 ? { ...etaPayload, distanceKm: fee.distanceKm } : etaPayload;
+          return fdeliApi.predictEta(etaReq).then((eta) => !cancelled && setEtaPreview(eta));
+        })
+        .catch(() => {
+          if (cancelled) return;
+          fdeliApi.predictEta(etaPayload).then((eta) => !cancelled && setEtaPreview(eta)).catch(() => {});
+        });
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [
+    form.senderAddress,
     form.senderDistrict,
+    form.receiverAddress,
     form.receiverDistrict,
     form.actualWeightGram,
     form.lengthCm,

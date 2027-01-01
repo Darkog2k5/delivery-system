@@ -14,13 +14,12 @@ import {
   googleMapsDirectionsUrl,
   googleMapsPointUrl,
   navigationAddress,
-  haversineKm,
   isInsideVietnam,
   optimizeRoute,
   pathLengthKm,
   round2,
-  travelMinutes,
 } from '../domain/geo';
+import { fetchRoadMatrix, fetchRoadRoute } from '../common/routing-client';
 import { EARNING_RULES, lastNDaysVn, startOfVnDay, vnDateKey } from '../domain/shipper-earnings';
 import { ShipperLocationDto } from '../dto/dispatch.dto';
 import { needsEnrichment, scheduleEnrichment } from '../common/geo-enrichment';
@@ -167,7 +166,7 @@ export class ShipperInsightsService {
       return { ...base, available: false, reason: 'Tài xế chưa chia sẻ vị trí gần đây' };
     }
     const position = { lat: shipper.lastLat!, lng: shipper.lastLng! };
-    const distanceKm = haversineKm(position, destination);
+    const road = await fetchRoadRoute([position, destination]);
     return {
       ...base,
       available: true,
@@ -175,8 +174,10 @@ export class ShipperInsightsService {
       // sau khi người nhận xác minh 4 số cuối SĐT ở Tracking Service.
       position,
       updatedAt: shipper.lastLocationAt,
-      distanceKm: round2(distanceKm),
-      etaMinutes: Math.max(1, Math.round(travelMinutes(distanceKm))),
+      distanceKm: round2(road.distanceKm),
+      etaMinutes: Math.max(1, Math.round(road.durationMinutes)),
+      distanceSource: road.provider,
+      routePath: road.geometry,
     };
   }
 
@@ -219,19 +220,46 @@ export class ShipperInsightsService {
         ? navigationAddress(o.senderAddress, o.senderDistrict)
         : navigationAddress(o.receiverAddress, o.receiverDistrict),
     );
-    const sequence = optimizeRoute(origin, points);
+
+    if (orders.length === 0) {
+      return {
+        type,
+        shipperCode,
+        origin,
+        stops: [],
+        routePath: [],
+        distanceSource: 'OSRM',
+        totalStops: 0,
+        totalDistanceKm: 0,
+        naiveDistanceKm: 0,
+        savedPercent: 0,
+        estimatedDurationMinutes: 0,
+        totalCodAmount: 0,
+        googleMapsUrl: null,
+        algorithm: routeAlgorithmName(0),
+      };
+    }
+
+    // Lấy ma trận khoảng cách & thời gian chạy đường bộ thực tế N x N từ OSRM Table API
+    const matrix = await fetchRoadMatrix([origin, ...points]);
+    const sequence = optimizeRoute(matrix.distancesKm, points.length);
     const optimizedPoints = sequence.map((i) => points[i]);
+
+    // Lấy tọa độ tuyến đường bộ thực tế bám phố từ OSRM Route API để vẽ lên bản đồ
+    const roadRoute = await fetchRoadRoute([origin, ...optimizedPoints]);
 
     let cumulative = 0;
     let minutes = 0;
-    let prev: GeoPoint = origin;
+    let prevMatrixIdx = 0;
     const stops = sequence.map((idx, k) => {
       const o = orders[idx];
       const p = points[idx];
-      const leg = haversineKm(prev, p);
+      const curMatrixIdx = idx + 1;
+      const leg = matrix.distancesKm[prevMatrixIdx][curMatrixIdx];
+      const legMin = matrix.durationsMinutes[prevMatrixIdx][curMatrixIdx];
       cumulative += leg;
-      minutes += travelMinutes(leg) + (k > 0 ? SERVICE_MINUTES_PER_STOP : 0);
-      prev = p;
+      minutes += legMin + (k > 0 ? SERVICE_MINUTES_PER_STOP : 0);
+      prevMatrixIdx = curMatrixIdx;
       return {
         sequence: k + 1,
         trackingCode: o.trackingCode,
@@ -247,23 +275,26 @@ export class ShipperInsightsService {
         codAmount: Number(o.codAmount || 0),
         legDistanceKm: round2(leg),
         cumulativeDistanceKm: round2(cumulative),
-        etaMinutes: Math.round(minutes),
+        etaMinutes: Math.max(1, Math.round(minutes)),
         navigationUrl: googleMapsPointUrl(navTargets[idx] || p),
       };
     });
 
-    const optimizedKm = pathLengthKm(origin, optimizedPoints);
-    const naiveKm = pathLengthKm(origin, points);
+    const naiveOrder = orders.map((_, i) => i);
+    const optimizedKm = pathLengthKm(matrix.distancesKm, sequence);
+    const naiveKm = pathLengthKm(matrix.distancesKm, naiveOrder);
     return {
       type,
       shipperCode,
       origin,
       stops,
+      routePath: roadRoute.geometry,
+      distanceSource: matrix.provider,
       totalStops: stops.length,
       totalDistanceKm: round2(optimizedKm),
       naiveDistanceKm: round2(naiveKm),
       savedPercent: naiveKm > 0 ? round2(((naiveKm - optimizedKm) / naiveKm) * 100) : 0,
-      estimatedDurationMinutes: Math.round(minutes + (stops.length > 0 ? SERVICE_MINUTES_PER_STOP : 0)),
+      estimatedDurationMinutes: Math.max(1, Math.round(minutes + SERVICE_MINUTES_PER_STOP)),
       totalCodAmount: stops.reduce((s, x) => s + x.codAmount, 0),
       googleMapsUrl: googleMapsDirectionsUrl(
         origin,

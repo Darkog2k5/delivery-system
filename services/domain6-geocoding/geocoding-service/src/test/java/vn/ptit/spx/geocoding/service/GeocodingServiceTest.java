@@ -80,7 +80,7 @@ class GeocodingServiceTest {
         FakeProvider far = new FakeProvider(q -> Optional.of(new Hit(21.0285, 105.8542, "Hà Nội")));
         GeocodeResult r2 = service(far).geocode("1 Lê Lợi", "Quận 1");
         assertEquals("OUT_OF_AREA", r2.fallbackReason());
-        assertTrue(GeoMath.haversineKm(r2.lat(), r2.lng(), 10.7769, 106.7009) < 1.0);
+        assertTrue(GeoMath.districtBoundsOffsetKm(r2.lat(), r2.lng(), 10.7769, 106.7009) < 1.0);
     }
 
     @Test
@@ -175,6 +175,21 @@ class GeocodingServiceTest {
     }
 
     @Test
+    void googleMapsAddress_stripsPostalCodeCountry_expandsAbbr_andHandlesLotSegment() {
+        FakeProvider p = new FakeProvider(q -> q.startsWith("Lô E2a-7 Đường D1")
+                ? Optional.of(new Hit(10.8414168, 106.8100745, "Trường Đại học FPT Thành phố Hồ Chí Minh, Lô E2a-7, Đường D1, Tăng Nhơn Phú"))
+                : Optional.empty());
+        GeocodeResult r = service(p).geocode("Lô E2a, 7 Đ. D1, Tăng Nhơn Phú, Hồ Chí Minh 700000, Việt Nam", "TP. Thủ Đức");
+        assertEquals(Accuracy.EXACT, r.accuracy());
+        assertEquals(10.841417, r.lat());
+        assertEquals(106.810075, r.lng());
+        assertFalse(p.queries.get(0).contains("700000"));
+        assertFalse(p.queries.get(0).contains("TP. Thủ Đức"), "không lặp lại quận/thành phố khi địa chỉ đã có Hồ Chí Minh");
+        assertEquals("Lô E2a, 7 Đường D1, Tăng Nhơn Phú, Hồ Chí Minh, Việt Nam", p.queries.get(0));
+        assertEquals("Lô E2a-7 Đường D1, Tăng Nhơn Phú, Hồ Chí Minh, Việt Nam", p.queries.get(1));
+    }
+
+    @Test
     void approximation_matchesDispatchServiceAlgorithm() {
         // Giá trị tham chiếu tính bằng approximateCoordinates() của Dispatch (TypeScript)
         double[] p = GeoMath.approximate(DistrictCatalog.findOrDefault("Quận 1"), "120 Lê Lợi");
@@ -183,7 +198,7 @@ class GeocodingServiceTest {
                 GeoMath.approximate(DistrictCatalog.findOrDefault("TP. Thủ Đức"), "88 Võ Văn Ngân"));
         double[] again = GeoMath.approximate(DistrictCatalog.findOrDefault("Quận 1"), "  120 LÊ LỢI ");
         assertArrayEquals(p, again, "cùng địa chỉ luôn ra cùng điểm");
-        assertTrue(GeoMath.haversineKm(p[0], p[1], 10.7769, 106.7009) < 0.9);
+        assertTrue(GeoMath.districtBoundsOffsetKm(p[0], p[1], 10.7769, 106.7009) < 0.9);
         assertEquals("Quận 1", DistrictCatalog.findOrDefault("Huyện chưa hỗ trợ").name());
     }
 }

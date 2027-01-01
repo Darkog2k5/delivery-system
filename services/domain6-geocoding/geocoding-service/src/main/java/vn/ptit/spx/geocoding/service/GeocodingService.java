@@ -21,10 +21,13 @@ import vn.ptit.spx.geocoding.provider.GeocodingProvider.ProviderUnavailableExcep
 import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 /**
  * Địa chỉ -> tọa độ theo thứ tự:
@@ -115,7 +118,7 @@ public class GeocodingService {
             Hit h = null;
             double bestKm = Double.MAX_VALUE;
             for (Hit candidate : found) {
-                double km = GeoMath.haversineKm(candidate.lat(), candidate.lng(), district.lat(), district.lng());
+                double km = GeoMath.districtBoundsOffsetKm(candidate.lat(), candidate.lng(), district.lat(), district.lng());
                 if (km > maxDistanceKm) {
                     reason = "OUT_OF_AREA";
                 } else if (!StreetMatcher.mentions(candidate.displayName(), street)) {
@@ -143,15 +146,53 @@ public class GeocodingService {
         return result;
     }
 
+    private static final Pattern TRAILING_COUNTRY = Pattern.compile("(?iu),?\\s*(việt nam|viet nam|vietnam)\\s*$");
+    private static final Pattern POSTAL_CODE = Pattern.compile("\\s+\\d{5,6}(?=\\s*(,|$))");
+    private static final Pattern ABBR_DUONG = Pattern.compile("(?iu)(^|[,\\s\\d])đ\\.\\s*");
+    private static final Pattern LOT_COMMA_NUMBER = Pattern.compile("(?iu)^(lô\\s+[^,]+),\\s*(\\d+[a-z]?)\\s+");
+    private static final Pattern LEADING_LOT_SEGMENT = Pattern.compile("(?iu)^lô\\s+[^,]+,\\s*");
+
     /**
-     * Lượt 1 có tên quận/huyện; lượt 2 bỏ tên quận. Sau khi sắp xếp đơn vị hành chính, bản đồ có thể
-     * không còn tên cũ (vd. "TP. Thủ Đức" nay thuộc các phường của TP.HCM) nên lượt 1 không khớp.
-     * Kết quả lượt 2 vẫn phải nằm gần tâm quận đã chọn, tránh khớp nhầm đường trùng tên ở nơi khác.
+     * Tạo danh sách truy vấn gửi Nominatim theo thứ tự ưu tiên:
+     * - Địa chỉ ngắn (vd. "88 Võ Văn Ngân"): thử có tên quận trước, sau đó bỏ tên quận (do sau sắp xếp
+     *   đơn vị hành chính, bản đồ có thể không còn tên quận cũ).
+     * - Địa chỉ đầy đủ copy từ Google Maps (có mã bưu chính 70000/700000, "Việt Nam", "Đ.", "Lô E2a, 7 Đ. D1"):
+     *   chuẩn hóa bỏ mã bưu chính/lặp tỉnh-quốc gia, mở rộng "Đ." -> "Đường", ghép "Lô E2a-7" và thử bỏ "Lô ...".
+     * Mọi kết quả vẫn bị kiểm tra bán kính gần tâm quận để tránh khớp nhầm tỉnh khác.
      */
     static List<String> queriesFor(String addr, District district) {
-        String withDistrict = addr + ", " + district.searchName() + ", " + district.province() + ", Việt Nam";
-        String withoutDistrict = addr + ", " + district.province() + ", Việt Nam";
-        return withDistrict.equals(withoutDistrict) ? List.of(withDistrict) : List.of(withDistrict, withoutDistrict);
+        String cleaned = cleanAddress(addr);
+        String cleanedLower = cleaned.toLowerCase(Locale.ROOT);
+        String provinceLower = district.province().toLowerCase(Locale.ROOT);
+        boolean alreadyHasProvince = cleanedLower.contains(provinceLower);
+
+        Set<String> queries = new LinkedHashSet<>();
+        if (alreadyHasProvince) {
+            queries.add(cleaned + ", Việt Nam");
+        } else {
+            queries.add(cleaned + ", " + district.searchName() + ", " + district.province() + ", Việt Nam");
+            queries.add(cleaned + ", " + district.province() + ", Việt Nam");
+        }
+
+        // Xử lý kiểu địa chỉ khu công nghệ / khu công nghiệp: "Lô E2a, 7 Đ. D1, ..." -> "Lô E2a-7 Đường D1, ..." / "7 Đường D1, ..."
+        String lotJoined = LOT_COMMA_NUMBER.matcher(cleaned).replaceFirst("$1-$2 ");
+        if (!lotJoined.equals(cleaned)) {
+            queries.add(alreadyHasProvince ? lotJoined + ", Việt Nam" : lotJoined + ", " + district.province() + ", Việt Nam");
+        }
+        String withoutLot = LEADING_LOT_SEGMENT.matcher(cleaned).replaceFirst("").trim();
+        if (!withoutLot.equals(cleaned) && !withoutLot.isEmpty()) {
+            queries.add(alreadyHasProvince ? withoutLot + ", Việt Nam" : withoutLot + ", " + district.province() + ", Việt Nam");
+        }
+        return List.copyOf(queries);
+    }
+
+    static String cleanAddress(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        s = TRAILING_COUNTRY.matcher(s).replaceAll("").trim();
+        s = POSTAL_CODE.matcher(s).replaceAll("");
+        s = ABBR_DUONG.matcher(s).replaceAll("$1Đường ");
+        s = s.replaceAll("\\s*,\\s*", ", ").replaceAll("\\s{2,}", " ").replaceAll(",+$", "").trim();
+        return s;
     }
 
     public Map<String, Object> status() {

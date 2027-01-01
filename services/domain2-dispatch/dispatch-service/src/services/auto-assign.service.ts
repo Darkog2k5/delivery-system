@@ -5,7 +5,16 @@ import { DispatchOrderEntity } from '../entities/dispatch-order.entity';
 import { DispatchSettingEntity } from '../entities/dispatch-setting.entity';
 import { HubEntity } from '../entities/hub.entity';
 import { ShipperEntity } from '../entities/shipper.entity';
-import { DEFAULT_MAX_ACTIVE_ORDERS, PlannedAssignment, planAutoAssignments } from '../domain/auto-assign';
+import {
+  DEFAULT_MAX_ACTIVE_ORDERS,
+  PlannedAssignment,
+  planAutoAssignments,
+  resolveOrderPickupPoint,
+  resolveShipperOrigin,
+  roadDistanceKey,
+} from '../domain/auto-assign';
+import { GeoPoint } from '../domain/geo';
+import { fetchRoadMatrix } from '../common/routing-client';
 import { WAYBILL_STATUS } from '../domain/waybill-state-machine';
 import { DispatchService } from './dispatch.service';
 
@@ -142,8 +151,60 @@ export class AutoAssignService implements OnModuleInit {
     ]);
     const candidates = orders.filter((o) =>
       (!hubCode || o.hubCode === hubCode) && (codes.length === 0 || codes.includes(o.trackingCode)));
-    const items = planAutoAssignments(candidates, shippers, hubs, { maxActiveOrders: settings.maxActiveOrders });
+    const now = new Date();
+    const roadDistancesKm = await this.computeRoadDistances(candidates, shippers, hubs, now.getTime());
+    const items = planAutoAssignments(candidates, shippers, hubs, {
+      maxActiveOrders: settings.maxActiveOrders,
+      now,
+      roadDistancesKm,
+    });
     return { items, settings };
+  }
+
+  /**
+   * Tính khoảng cách đường bộ thực tế (OSRM Table API) từ các tài xế ONLINE tới điểm lấy hàng
+   * của những đơn ứng viên trong một lần gọi ma trận duy nhất.
+   */
+  private async computeRoadDistances(
+    candidates: DispatchOrderEntity[],
+    shippers: ShipperEntity[],
+    hubs: HubEntity[],
+    nowMs: number,
+  ): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    if (candidates.length === 0) return map;
+
+    const hubPoint = new Map(hubs.map((h) => [h.hubCode, { lat: Number(h.lat), lng: Number(h.lng) }]));
+    const activeHubCodes = new Set(candidates.map((o) => o.hubCode));
+    const eligibleShippers = shippers.filter((s) => s.isOnline && activeHubCodes.has(s.hubCode));
+    if (eligibleShippers.length === 0) return map;
+
+    const points: GeoPoint[] = [];
+    const shipperIdx = new Map<string, number>();
+    for (const s of eligibleShippers) {
+      const origin = resolveShipperOrigin(s, hubPoint.get(s.hubCode), nowMs);
+      if (origin) {
+        shipperIdx.set(s.shipperCode, points.length);
+        points.push(origin.point);
+      }
+    }
+    const orderIdx = new Map<string, number>();
+    for (const o of candidates) {
+      orderIdx.set(o.trackingCode, points.length);
+      points.push(resolveOrderPickupPoint(o));
+    }
+    if (points.length < 2) return map;
+
+    const matrix = await fetchRoadMatrix(points);
+    for (const [sCode, si] of shipperIdx.entries()) {
+      for (const [tCode, oi] of orderIdx.entries()) {
+        const d = matrix.distancesKm[si]?.[oi];
+        if (Number.isFinite(d)) {
+          map.set(roadDistanceKey(sCode, tCode), d);
+        }
+      }
+    }
+    return map;
   }
 }
 

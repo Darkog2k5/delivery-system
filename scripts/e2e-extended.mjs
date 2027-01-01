@@ -875,7 +875,16 @@ async function uc28(ctx) {
   assert.equal(cur.http, 200);
   const original = cur.data;
   const { version, createdAt, createdBy, note, ...rule } = original;
-  const sample = { senderDistrict: 'Quận 1', receiverDistrict: 'TP. Thủ Đức', actualWeightGram: 1200, lengthCm: 20, widthCm: 15, heightCm: 10 };
+  const sample = {
+    senderAddress: '120 Lê Lợi',
+    senderDistrict: 'Quận 1',
+    receiverAddress: '88 Võ Văn Ngân',
+    receiverDistrict: 'TP. Thủ Đức',
+    actualWeightGram: 1200,
+    lengthCm: 20,
+    widthCm: 15,
+    heightCm: 10,
+  };
   const before = await api('/api/orders/calculate-fee', { method: 'POST', body: sample });
 
   const denied = await api('/api/orders/fee-config', { method: 'PUT', token: shop1, body: { ...rule, note: 'x' } });

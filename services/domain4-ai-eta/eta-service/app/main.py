@@ -36,6 +36,7 @@ class EtaPredictRequest(BaseModel):
     lengthCm: Optional[float] = Field(default=10.0)
     widthCm: Optional[float] = Field(default=10.0)
     heightCm: Optional[float] = Field(default=10.0)
+    distanceKm: Optional[float] = Field(default=None, ge=0, description="Khoảng cách đường bộ OSRM thực tế theo địa chỉ chi tiết (tùy chọn)")
     orderTimestamp: Optional[str] = Field(default=None, description="ISO-8601 timestamp (optional)")
 
 
@@ -211,6 +212,7 @@ def predict_eta(req: EtaPredictRequest) -> Dict[str, Any]:
         width_cm=req.widthCm or 10.0,
         height_cm=req.heightCm or 10.0,
         order_dt=order_dt,
+        distance_km_override=req.distanceKm,
     )
 
     x_arr = np.asarray([vec], dtype=np.float64)
@@ -219,8 +221,10 @@ def predict_eta(req: EtaPredictRequest) -> Dict[str, Any]:
     min_hours, median_hours, max_hours = customer_hours(q10, q50, q90)
     from_date, to_date = customer_window(order_dt, min_hours, max_hours)
 
+    km_val = float(meta["distanceKm"])
+    km_label = f"{km_val:.2f}".rstrip("0").rstrip(".").replace(".", ",") if km_val < 20 else format(round(km_val), ",").replace(",", ".")
     factors = [
-        f"Tuyến {meta['routeTypeLabel']} ({format(round(meta['distanceKm']), ',').replace(',', '.')} km)",
+        f"Tuyến {meta['routeTypeLabel']} ({km_label} km)",
         "Cùng bưu cục khai thác" if meta["sameHub"] else f"Trung chuyển {meta['originHubCode']} -> {meta['destinationHubCode']}",
     ]
     if meta["isAfterCutoff"]:

@@ -60,7 +60,6 @@ public class EtaPredictionClient {
         return circuitBreaker.getState();
     }
 
-    @SuppressWarnings("unchecked")
     public EtaWindow predictOrFallback(
             String senderDistrict,
             String receiverDistrict,
@@ -70,6 +69,20 @@ public class EtaPredictionClient {
             double heightCm,
             String fallbackRouteType
     ) {
+        return predictOrFallback(senderDistrict, receiverDistrict, actualWeightGram, lengthCm, widthCm, heightCm, fallbackRouteType, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    public EtaWindow predictOrFallback(
+            String senderDistrict,
+            String receiverDistrict,
+            int actualWeightGram,
+            double lengthCm,
+            double widthCm,
+            double heightCm,
+            String fallbackRouteType,
+            Double distanceKm
+    ) {
         try {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("senderDistrict", senderDistrict);
@@ -78,6 +91,9 @@ public class EtaPredictionClient {
             body.put("lengthCm", lengthCm);
             body.put("widthCm", widthCm);
             body.put("heightCm", heightCm);
+            if (distanceKm != null && distanceKm > 0) {
+                body.put("distanceKm", distanceKm);
+            }
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);

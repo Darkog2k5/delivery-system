@@ -20,6 +20,7 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
 import vn.ptit.spx.android.data.PublicShipperLocation
 import vn.ptit.spx.android.data.SpxApiService
 
@@ -119,6 +120,14 @@ private fun LiveMap(loc: PublicShipperLocation, modifier: Modifier) {
                     position = gp
                     title = "Điểm giao: ${d.district.orEmpty()}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                })
+            }
+            val roadPoints = loc.routePath?.takeIf { it.size >= 2 }?.map { GeoPoint(it.lat, it.lng) }
+            if (roadPoints != null) {
+                map.overlays.add(Polyline(map).apply {
+                    setPoints(roadPoints)
+                    outlinePaint.color = android.graphics.Color.parseColor("#EE4D2D")
+                    outlinePaint.strokeWidth = 7f
                 })
             }
             if (points.size >= 2) {

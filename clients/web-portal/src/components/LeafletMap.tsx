@@ -43,7 +43,7 @@ export function LeafletMap({ markers, path, height = 320 }: { markers: MapMarker
     layer.clearLayers();
     const bounds: L.LatLngExpression[] = [];
     if (path && path.length > 1) {
-      L.polyline(path.map((p) => [p.lat, p.lng] as L.LatLngTuple), { color: '#EE4D2D', weight: 4, opacity: 0.8, dashArray: '6 6' }).addTo(layer);
+      L.polyline(path.map((p) => [p.lat, p.lng] as L.LatLngTuple), { color: '#EE4D2D', weight: 4, opacity: 0.85 }).addTo(layer);
     }
     markers.forEach((m) => {
       const color = m.color || '#EE4D2D';
