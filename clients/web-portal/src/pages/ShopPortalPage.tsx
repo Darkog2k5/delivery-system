@@ -85,11 +85,11 @@ export function ShopPortalPage() {
     receiverAddress: '180 Võ Văn Ngân',
     receiverDistrict: 'TP. Thủ Đức',
     itemName: 'Áo sơ mi Linen cao cấp',
-    actualWeightGram: 2500,
-    lengthCm: 30,
-    widthCm: 20,
-    heightCm: 15,
-    codAmount: 500000,
+    actualWeightGram: '2500',
+    lengthCm: '30',
+    widthCm: '20',
+    heightCm: '15',
+    codAmount: '500000',
     note: 'Giao giờ hành chính, cho kiểm hàng',
   });
 
@@ -171,7 +171,7 @@ export function ShopPortalPage() {
   };
 
   useEffect(() => {
-    if (form.actualWeightGram <= 0) {
+    if ([form.actualWeightGram, form.lengthCm, form.widthCm, form.heightCm].some(v => Number(v) <= 0)) {
       setFeePreview(null);
       setEtaPreview(null);
       return;
@@ -240,11 +240,11 @@ export function ShopPortalPage() {
     setForm((f) => ({
       ...f,
       itemName: t.itemName,
-      actualWeightGram: t.weightGram,
-      lengthCm: t.lengthCm,
-      widthCm: t.widthCm,
-      heightCm: t.heightCm,
-      codAmount: t.codAmount ?? f.codAmount,
+      actualWeightGram: String(t.weightGram),
+      lengthCm: String(t.lengthCm),
+      widthCm: String(t.widthCm),
+      heightCm: String(t.heightCm),
+      codAmount: String(t.codAmount ?? f.codAmount),
       note: t.note ?? f.note,
     }));
   };
@@ -331,7 +331,14 @@ export function ShopPortalPage() {
   const totalCod = orders
     .filter((o) => o.orderStatus !== 'CANCELLED')
     .reduce((sum, o) => sum + Number(o.codAmount || 0), 0);
-  const ordersPaged = usePaged(orders, 10);
+  const [orderGroup, setOrderGroup] = useState('Tất cả');
+  const groupOf = (status: string) => {
+    if (['CREATED', 'WAITING_FOR_PICKUP'].includes(status)) return 'Chờ lấy';
+    if (['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(status)) return 'Đang vận chuyển';
+    return 'Lịch sử';
+  };
+  const groupedOrders = orders.filter(o => orderGroup === 'Tất cả' || groupOf(o.orderStatus) === orderGroup);
+  const ordersPaged = usePaged(groupedOrders, 10, orderGroup);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
@@ -541,9 +548,10 @@ export function ShopPortalPage() {
                   type="number"
                   min={1}
                   required
+                  onBlur={() => setForm(prev => ({ ...prev, actualWeightGram: prev.actualWeightGram.replace(/^0+(?=\d)/, '') }))}
                   value={form.actualWeightGram}
                   onChange={(e) =>
-                    setForm({ ...form, actualWeightGram: Number(e.target.value) })
+                    setForm({ ...form, actualWeightGram: e.target.value })
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
@@ -555,9 +563,10 @@ export function ShopPortalPage() {
                 <input
                   id="order-length-cm"
                   type="number"
-                  min={1}
+                  min={1} required
+                  onBlur={() => setForm(prev => ({ ...prev, lengthCm: prev.lengthCm.replace(/^0+(?=\d)/, '') }))}
                   value={form.lengthCm}
-                  onChange={(e) => setForm({ ...form, lengthCm: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, lengthCm: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
@@ -568,9 +577,10 @@ export function ShopPortalPage() {
                 <input
                   id="order-width-cm"
                   type="number"
-                  min={1}
+                  min={1} required
+                  onBlur={() => setForm(prev => ({ ...prev, widthCm: prev.widthCm.replace(/^0+(?=\d)/, '') }))}
                   value={form.widthCm}
-                  onChange={(e) => setForm({ ...form, widthCm: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, widthCm: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
@@ -581,9 +591,10 @@ export function ShopPortalPage() {
                 <input
                   id="order-height-cm"
                   type="number"
-                  min={1}
+                  min={1} required
+                  onBlur={() => setForm(prev => ({ ...prev, heightCm: prev.heightCm.replace(/^0+(?=\d)/, '') }))}
                   value={form.heightCm}
-                  onChange={(e) => setForm({ ...form, heightCm: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, heightCm: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
                 />
               </div>
@@ -598,8 +609,9 @@ export function ShopPortalPage() {
                   id="order-cod-amount"
                   type="number"
                   min={0}
+                  onBlur={() => setForm(prev => ({ ...prev, codAmount: prev.codAmount.replace(/^0+(?=\d)/, '') }))}
                   value={form.codAmount}
-                  onChange={(e) => setForm({ ...form, codAmount: Number(e.target.value) })}
+                  onChange={(e) => setForm({ ...form, codAmount: e.target.value })}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-spx-dark"
                 />
               </div>
@@ -638,6 +650,11 @@ export function ShopPortalPage() {
                   <span>·</span>
                   <span>Luồng Hub: {etaPreview.originHubCode} → {etaPreview.destinationHubCode}</span>
                 </div>
+                {etaPreview.explanationFactors.length > 0 && (
+                  <div className="mt-1.5 border-t border-emerald-200 pt-1.5 text-[11px] text-emerald-900">
+                    <b>Vì sao?</b> {etaPreview.explanationFactors.join(' · ')}
+                  </div>
+                )}
               </div>
             )}
 
@@ -692,11 +709,15 @@ export function ShopPortalPage() {
             </button>
           </div>
 
+          {<div className="flex flex-wrap gap-2 my-3">{['Tất cả', 'Chờ lấy', 'Đang vận chuyển', 'Lịch sử'].map(group => (
+            <button key={group} aria-pressed={group === orderGroup} onClick={() => setOrderGroup(group)}
+              className={`rounded-lg border px-2 py-1 text-xs ${group === orderGroup ? 'bg-slate-900 text-white' : ''}`}>{group}</button>
+          ))}</div>}
           {loadingOrders ? (
             <div className="py-10 text-center text-sm text-slate-500">Đang tải đơn hàng...</div>
-          ) : orders.length === 0 ? (
+          ) : groupedOrders.length === 0 ? (
             <div className="py-10 text-center text-sm text-slate-500">
-              Chưa có vận đơn nào. Hãy tạo vận đơn đầu tiên ở biểu mẫu bên trái!
+              Chưa có vận đơn trong mục này.
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
@@ -919,3 +940,4 @@ export function ShopPortalPage() {
     </div>
   );
 }
+

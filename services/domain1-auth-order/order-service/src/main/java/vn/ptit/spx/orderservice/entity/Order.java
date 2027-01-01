@@ -107,6 +107,10 @@ public class Order {
     @Column(name = "route_type", length = 32)
     private String routeType;
 
+    /** MODEL (AI) | FALLBACK (luật dự phòng khi ETA lỗi) | null với dữ liệu cũ. */
+    @Column(name = "eta_source", length = 16)
+    private String etaSource;
+
     @Column(name = "cancel_reason", length = 255)
     private String cancelReason;
 
@@ -273,6 +277,8 @@ public class Order {
     public boolean isPaidOnline() {
         return "PAID".equals(paymentStatus);
     }
+    public String getEtaSource() { return etaSource; }
+    public void setEtaSource(String etaSource) { this.etaSource = etaSource; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

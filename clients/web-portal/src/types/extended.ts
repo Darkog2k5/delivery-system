@@ -387,3 +387,58 @@ export interface AutoAssignSettings {
   updatedAt: string | null;
   assignedNow?: number;
 }
+
+// ---------------- Mô hình ETA: đối chiếu thực tế & học lại ----------------
+export type EtaDataSource = 'ORDER' | 'SIMULATED';
+
+export interface EtaAccuracyRow {
+  routeType: string;
+  total: number;
+  onTime: number;
+  early: number;
+  late: number;
+  onTimeRate: number | null;
+}
+
+export interface EtaFeedbackItem {
+  trackingCode: string;
+  routeType: string;
+  estimatedFrom: string;
+  estimatedTo: string;
+  deliveredAt: string;
+  actualHours: number;
+  outcome: 'ON_TIME' | 'EARLY' | 'LATE';
+  etaSource: 'MODEL' | 'FALLBACK' | 'UNKNOWN';
+  plausible: boolean;
+}
+
+export interface EtaAccuracyReport {
+  source: EtaDataSource;
+  overall: EtaAccuracyRow;
+  byRoute: EtaAccuracyRow[];
+  excludedTestOrders: number;
+  notFromModel: number;
+  trainableOrders: number;
+  recent: EtaFeedbackItem[];
+}
+
+export interface EtaRetrainReport {
+  source: EtaDataSource;
+  promoted: boolean;
+  version?: number;
+  comparedWithVersion: number;
+  trainOrders: number;
+  testOrders: number;
+  maeBefore: number;
+  maeAfter: number;
+  windowRateBefore: number;
+  windowRateAfter: number;
+  finishedAt: string;
+}
+
+export interface EtaRetrainStatus {
+  running: boolean;
+  error: string | null;
+  activeVersion: number;
+  history: EtaRetrainReport[];
+}

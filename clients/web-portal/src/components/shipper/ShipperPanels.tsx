@@ -100,6 +100,7 @@ export function GpsSharer({ enabled, onMessage }: { enabled: boolean; onMessage:
       onMessage(false, 'Trình duyệt này không hỗ trợ định vị GPS.');
       return;
     }
+    if (!window.confirm('Cho phép FDeli chia sẻ vị trí với hệ thống điều phối trong khi mở trang tài xế? Bạn có thể dừng bất cứ lúc nào.')) return;
     setSharing(true);
     setWaiting(true);
     watchId.current = navigator.geolocation.watchPosition(onPosition, onError, {
@@ -143,7 +144,7 @@ export function GpsSharer({ enabled, onMessage }: { enabled: boolean; onMessage:
         onClick={sharing ? stop : start}
         className={`shrink-0 rounded-full px-2.5 py-0.5 font-bold ${sharing ? 'bg-emerald-700 text-white' : 'bg-white/20 text-white'} disabled:opacity-40`}
       >
-        {sharing ? 'Đang chia sẻ' : 'Chia sẻ GPS'}
+        {sharing ? 'Dừng chia sẻ' : 'Chia sẻ GPS'}
       </button>
     </div>
   );
@@ -330,11 +331,11 @@ export function ShipperCodPanel({ shipperCode, onChanged }: { shipperCode?: stri
           <div className="text-[10px] text-slate-500">gồm phiếu chờ duyệt</div>
         </div>
       </div>
-      {data.activeRemittance ? (
+      {data.activeRemittance && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">
           Phiếu <b>{data.activeRemittance.remittanceCode}</b> ({vnd(data.activeRemittance.amount)}) đang chờ bưu cục xác nhận.
         </div>
-      ) : (
+      )}
         <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
           <div className="font-bold text-slate-800">Đơn chờ nộp tiền</div>
           {data.pendingOrders.length === 0 ? (
@@ -354,12 +355,12 @@ export function ShipperCodPanel({ shipperCode, onChanged }: { shipperCode?: stri
             placeholder="Ghi chú (vd: nộp tại quầy HUB-Q1)"
             className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5"
           />
-          <button type="button" disabled={busy || data.pendingOrders.length === 0 || !!shipperCode} onClick={remit} className={`${panelBtn} flex items-center justify-center gap-1.5`}>
+          <button type="button" disabled={!!data.activeRemittance || busy || data.pendingOrders.length === 0 || !!shipperCode} onClick={remit} className={`${panelBtn} flex items-center justify-center gap-1.5`}>
             <Wallet className="h-3.5 w-3.5" /> Nộp {vnd(data.pendingAmount)} về bưu cục
           </button>
         </div>
-      )}
-      <div className="font-bold text-slate-800">Lịch sử nộp tiền</div>
+      <div className="font-bold text-slate-800">Lịch sử phiếu đã lập</div>
+      <p className="text-slate-600">Đơn vừa giao nằm ở mục Đơn chờ nộp tiền cho đến khi lập phiếu mới.</p>
       {data.history.length === 0 && <div className="text-slate-500">Chưa có phiếu nộp nào.</div>}
       {data.history.map((r) => (
         <div key={r.remittanceCode} className="rounded-xl border border-slate-200 bg-white p-2.5">

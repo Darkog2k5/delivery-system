@@ -80,3 +80,27 @@ def test_invalid_weight_returns_400_standard_envelope() -> None:
     body = res.json()
     assert body["status"] == 400
     assert body["data"]["errorCode"] == "ERR_INVALID_WEIGHT"
+
+
+def test_metrics_report_simulated_data_baseline_and_routes() -> None:
+    data = client.get("/api/eta/metrics").json()["data"]
+    assert data["datasetSummary"]["simulated"] is True
+    assert data["metrics"]["maeHours"] < data["baseline"]["maeHours"]
+    assert [r["routeType"] for r in data["metricsByRoute"]] == [
+        "INTRA_PROVINCE", "INTRA_REGION", "ADJACENT_REGION", "CROSS_COUNTRY",
+    ]
+    assert sum(r["testSamples"] for r in data["metricsByRoute"]) == data["datasetSummary"]["testSamples"]
+
+
+def test_predict_explains_cutoff_and_peak_day() -> None:
+    res = client.post(
+        "/api/eta/predict",
+        json={
+            "senderDistrict": "Quận 1",
+            "receiverDistrict": "Hoàn Kiếm - Hà Nội",
+            "actualWeightGram": 500,
+            "orderTimestamp": "2026-12-12T18:30:00+07:00",
+        },
+    )
+    factors = " | ".join(res.json()["data"]["explanationFactors"])
+    assert "Liên miền" in factors and "17h" in factors and "cao điểm" in factors

@@ -88,6 +88,7 @@ def generate_dataset(num_samples: int = 10_000, seed: int = 2026) -> Path:
     headers = [
         "origin_district",
         "destination_district",
+        "order_timestamp",
         *FEATURE_NAMES,
         "actual_delivery_hours",
     ]
@@ -139,7 +140,7 @@ def generate_dataset(num_samples: int = 10_000, seed: int = 2026) -> Path:
                 is_peak_day=int(vec[8]),
             )
 
-            writer.writerow([origin.district, dest.district, *vec, target_hours])
+            writer.writerow([origin.district, dest.district, order_dt.isoformat(), *vec, target_hours])
 
     print(f"[ETA-ML] Generated {num_samples} nationwide records -> {DATASET_PATH}")
     return DATASET_PATH

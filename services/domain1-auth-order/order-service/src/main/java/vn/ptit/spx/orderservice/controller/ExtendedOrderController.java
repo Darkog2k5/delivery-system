@@ -30,16 +30,19 @@ public class ExtendedOrderController {
     private final FeeConfigService feeConfigService;
     private final ReportService reportService;
     private final PaymentService paymentService;
+    private final EtaFeedbackService etaFeedbackService;
 
     public ExtendedOrderController(CustomerCareService careService, SettlementService settlementService,
                                    TemplateBulkService templateBulkService, FeeConfigService feeConfigService,
-                                   ReportService reportService, PaymentService paymentService) {
+                                   ReportService reportService, PaymentService paymentService,
+                                   EtaFeedbackService etaFeedbackService) {
         this.careService = careService;
         this.settlementService = settlementService;
         this.templateBulkService = templateBulkService;
         this.feeConfigService = feeConfigService;
         this.reportService = reportService;
         this.paymentService = paymentService;
+        this.etaFeedbackService = etaFeedbackService;
     }
 
     // ---------------------------- UC14: Đánh giá Shipper ----------------------------
@@ -141,6 +144,22 @@ public class ExtendedOrderController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> report(@RequestParam(required = false) String from,
                                                                    @RequestParam(required = false) String to) {
         return ResponseEntity.ok(ApiResponse.ok(reportService.summary(from, to)));
+    }
+
+    // ---------------------------- Mô hình ETA: đối chiếu thực tế & học lại (Gateway chỉ cho Admin gọi /reports) ----------------------------
+    @GetMapping("/reports/eta-accuracy")
+    public ResponseEntity<ApiResponse<EtaAccuracyReport>> etaAccuracy(@RequestParam(defaultValue = "ORDER") String source) {
+        return ResponseEntity.ok(ApiResponse.ok(etaFeedbackService.accuracy(source)));
+    }
+
+    @PostMapping("/reports/eta-retrain")
+    public ResponseEntity<ApiResponse<Object>> etaRetrain(@RequestParam(defaultValue = "ORDER") String source) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã bắt đầu huấn luyện lại mô hình", etaFeedbackService.retrain(source)));
+    }
+
+    @PostMapping("/reports/eta-retrain/reset")
+    public ResponseEntity<ApiResponse<Object>> etaReset() {
+        return ResponseEntity.ok(ApiResponse.ok("Đã quay về mô hình gốc", etaFeedbackService.resetModel()));
     }
 
     // ---------------------------- UC07: Mẫu kiện & CSV ----------------------------

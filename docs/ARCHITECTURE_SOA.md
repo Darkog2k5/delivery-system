@@ -62,7 +62,47 @@ Bài toán dự báo thời gian giao hàng toàn quốc sử dụng dữ liệu
 - Khoảng $[\hat{y}_{0.10}, \hat{y}_{0.90}]$ bao phủ kỳ vọng 80% phân phối xác suất thời gian giao thực tế, được cộng vào thời điểm đặt hàng theo múi giờ `UTC+7` để sinh ra khoảng ngày lịch trực quan (ví dụ: `Dự kiến nhận: 13/12/2026 - 15/12/2026`).
 - **9 đặc trưng đầu vào ($X$):** `distance_km` (Haversine), `route_type_code` (`0`: Nội tỉnh, `1`: Nội miền, `2`: Cận miền, `3`: Liên miền Bắc–Nam), `same_hub`, `chargeable_weight_gram`, `is_bulky`, `order_hour`, `is_after_cutoff`, `is_weekend`, `is_peak_day`.
 
-### 3.3. Tài liệu Tham khảo Học thuật & Công nghiệp
+### 3.3. Kết quả đánh giá & lý do chọn mô hình
+Dữ liệu: **10.000 đơn mô phỏng** (chưa phải đơn giao thật), 8.000 đơn để học và 2.000 đơn để kiểm tra. "Đúng khoảng ngày" là tỷ lệ đơn có ngày giao nằm trong đúng khoảng ngày hiển thị cho khách.
+
+| Mô hình | MAE (giờ) | RMSE (giờ) | R² | Cho ra khoảng ngày |
+| :--- | :---: | :---: | :---: | :---: |
+| Gradient Boosting Quantile (đang dùng) | **9,44** | 17,33 | 0,7827 | Có (q10 – q90) |
+| Hồi quy tuyến tính (đối chứng) | 9,78 | **17,18** | **0,7865** | Không |
+
+| Tuyến | Số đơn kiểm tra | Thời gian giao trung bình (giờ) | MAE đang dùng (giờ) | MAE hồi quy (giờ) | Đúng khoảng ngày |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Nội tỉnh / Nội thành | 923 | 27,6 | **2,16** | 2,37 | 99,7% |
+| Nội miền | 355 | 44,0 | **5,94** | 7,26 | 98,3% |
+| Cận miền | 401 | 79,8 | 15,26 | **15,24** | 92,0% |
+| Liên miền Bắc – Nam | 321 | 111,3 | **26,97** | 27,09 | 90,3% |
+| **Tất cả** | **2.000** | – | **9,44** | 9,78 | **96,4%** |
+
+**Vì sao chọn Gradient Boosting Quantile:**
+- Khách cần một **khoảng ngày**, không phải một con số. Mô hình học trực tiếp ba phân vị 10%, 50%, 90% nên khoảng tự rộng ra ở tuyến dài, khó đoán. Hồi quy tuyến tính thông thường chỉ cho một giá trị trung bình.
+- MAE thấp hơn 0,34 giờ (khoảng 3,5%), rõ nhất ở tuyến nội miền (5,94 so với 7,26 giờ).
+- Chênh lệch tổng thể **không lớn**, và hồi quy tuyến tính nhỉnh hơn về RMSE, R². Lý do là hai chỉ số này đo theo giá trị trung bình, còn mô hình đang dùng tối ưu trung vị; ngoài ra công thức sinh dữ liệu mô phỏng khá gần tuyến tính. Vì vậy lý do chính để chọn là khả năng dự báo khoảng, không phải độ chính xác vượt trội.
+
+### 3.4. Cải thiện từ thực tế: so sánh và học lại
+1. **Ghi kết quả.** Khi nhận sự kiện `DELIVERED`, Order Service so ngày giao (giờ Việt Nam) với khoảng đã báo và ghi một dòng vào bảng `eta_feedback`: `ON_TIME` (đúng), `EARLY` (sớm), `LATE` (trễ).
+2. **Lọc dữ liệu.** Đơn giao nhanh phi lý (dưới 2 giờ, hoặc nhanh hơn xe chạy thẳng 80 km/h) được xem là đơn thử: vẫn lưu nhưng không tính tỷ lệ và không dùng để học. Khoảng ngày do luật dự phòng tạo ra khi ETA Service lỗi không tính vào độ chính xác của AI.
+3. **Học lại.** Admin bấm nút; ETA Service huấn luyện nền trên 8.000 đơn gốc cộng các đơn đã giao (được tăng trọng số). Cần ít nhất 35 đơn học và 15 đơn kiểm tra.
+4. **Chỉ thay khi tốt hơn.** Khoảng 30% đơn đã giao được giữ làm tập kiểm tra, chọn cố định theo mã băm của mã vận đơn nên không bao giờ lọt vào tập học. Bản cũ và bản mới được chấm trên cùng tập này; bản mới phải có MAE thấp hơn mới được dùng. Admin có thể quay về bản gốc.
+
+**Kết quả thử trên 400 đơn mô phỏng** (giả định tuyến cận miền và liên miền chậm hơn 30%), chấm trên 122 đơn kiểm tra:
+
+| Lần học | MAE trước → sau (giờ) | Đúng khoảng ngày trước → sau | Quyết định |
+| :---: | :---: | :---: | :--- |
+| 1 | 12,80 → 11,81 | 93,4% → 94,3% | Dùng bản mới |
+| 2 (cùng dữ liệu) | 11,81 → 11,81 | 94,3% → 94,3% | Giữ bản cũ |
+
+### 3.5. Hạn chế
+- **Chưa có dữ liệu giao hàng thật.** Mọi con số ở mục 3.3 và 3.4 đo trên đơn mô phỏng, chỉ cho thấy mô hình học được quy luật đã giả định, chưa chứng minh độ chính xác ngoài thực tế.
+- Tuyến cận miền và liên miền còn sai nhiều (MAE khoảng 15 và 27 giờ).
+- Chưa có đặc trưng về thời tiết, tắc đường hay tình trạng quá tải của bưu cục.
+- Lần học đầu chỉ giảm sai số khoảng 8% trên tập kiểm tra nhỏ (122 đơn), cần nhiều đơn thật hơn để khẳng định.
+
+### 3.6. Tài liệu Tham khảo Học thuật & Công nghiệp
 1. Jerome H. Friedman (2001), *"Greedy Function Approximation: A Gradient Boosting Machine"*, *The Annals of Statistics*, 29(5), 1189–1232.
 2. Roger Koenker & Gilbert Bassett Jr. (1978), *"Regression Quantiles"*, *Econometrica*, 46(1), 33–50 (https://www.jstor.org/stable/1913643).
 3. Scikit-Learn Documentation — `GradientBoostingRegressor(loss='quantile')`: https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.GradientBoostingRegressor.html

@@ -30,7 +30,7 @@ public class EtaPredictionClient {
     private static final Logger log = LoggerFactory.getLogger(EtaPredictionClient.class);
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public record EtaWindow(String estimatedDeliveryFrom, String estimatedDeliveryTo, String routeType) {}
+    public record EtaWindow(String estimatedDeliveryFrom, String estimatedDeliveryTo, String routeType, String source) {}
 
     private final RestTemplate restTemplate;
     private final String etaPredictUrl;
@@ -95,7 +95,8 @@ public class EtaPredictionClient {
                     return new EtaWindow(
                             String.valueOf(from),
                             String.valueOf(to),
-                            rt != null ? String.valueOf(rt) : fallbackRouteType
+                            rt != null ? String.valueOf(rt) : fallbackRouteType,
+                            "MODEL"
                     );
                 }
             }
@@ -133,7 +134,8 @@ public class EtaPredictionClient {
         return new EtaWindow(
                 baseDate.plusDays(minDays).toString(),
                 baseDate.plusDays(maxDays).toString(),
-                rt
+                rt,
+                "FALLBACK"
         );
     }
 }

@@ -102,10 +102,10 @@ export function Navbar() {
               </Link>
             )}
 
-            <Link to="/shipper" className={navLinkClass('/shipper')}>
+            {user?.role === 'ROLE_SHIPPER' && (<Link to="/shipper" className={navLinkClass('/shipper')}>
               <Truck className="h-4 w-4" />
               Tài xế Shipper
-            </Link>
+            </Link>)}
           </nav>
         </div>
 
@@ -162,10 +162,10 @@ export function Navbar() {
           <LayoutDashboard className="h-3.5 w-3.5" />
           Điều phối
         </Link>
-        <Link to="/shipper" className={navLinkClass('/shipper')}>
+        {user?.role === 'ROLE_SHIPPER' && (<Link to="/shipper" className={navLinkClass('/shipper')}>
           <Truck className="h-3.5 w-3.5" />
           Tài xế
-        </Link>
+        </Link>)}
       </div>
     </header>
   );

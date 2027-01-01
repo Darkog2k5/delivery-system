@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import json
 import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-import joblib
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -16,7 +14,8 @@ from pydantic import BaseModel, Field
 
 from app import consul_registration
 from app.features import LOCATIONS, build_feature_vector, resolve_location
-from ml.train_eta_model import METRICS_PATH, MODEL_PATH, train_and_save
+from app.model_store import ModelStore, NotEnoughData, RetrainBusy
+from app.window import customer_hours, customer_window
 
 VN_TZ = timezone(timedelta(hours=7))
 
@@ -40,21 +39,24 @@ class EtaPredictRequest(BaseModel):
     orderTimestamp: Optional[str] = Field(default=None, description="ISO-8601 timestamp (optional)")
 
 
-class ModelBundle:
-    def __init__(self) -> None:
-        self.models: Dict[str, Any] = {}
-        self.metrics: Dict[str, Any] = {}
-        self.load_or_train()
-
-    def load_or_train(self) -> None:
-        if not MODEL_PATH.exists() or not METRICS_PATH.exists():
-            train_and_save()
-        loaded = joblib.load(MODEL_PATH)
-        self.models = loaded["models"]
-        self.metrics = json.loads(METRICS_PATH.read_text(encoding="utf-8"))
+class DeliveredOrder(BaseModel):
+    trackingCode: str
+    senderDistrict: str
+    receiverDistrict: str
+    actualWeightGram: int = Field(..., gt=0)
+    lengthCm: float
+    widthCm: float
+    heightCm: float
+    orderedAt: str
+    actualHours: float = Field(..., gt=0)
 
 
-bundle = ModelBundle()
+class RetrainRequest(BaseModel):
+    source: Literal["ORDER", "SIMULATED"]
+    orders: List[DeliveredOrder]
+
+
+bundle = ModelStore()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -136,6 +138,32 @@ def get_metrics() -> Dict[str, Any]:
     return standard_response(bundle.metrics)
 
 
+@app.get("/api/eta/retrain/status")
+def retrain_status() -> Dict[str, Any]:
+    return standard_response(bundle.status())
+
+
+# Hai endpoint /internal/: Gateway chặn từ bên ngoài, chỉ Order Service gọi sau khi đã kiểm tra quyền Admin
+@app.post("/api/eta/internal/retrain", status_code=202)
+def start_retrain(req: RetrainRequest) -> Dict[str, Any]:
+    try:
+        bundle.start_retrain([o.model_dump() for o in req.orders], req.source)
+    except NotEnoughData as err:
+        raise HTTPException(422, {"errorCode": "ERR_NOT_ENOUGH_FEEDBACK", "message": str(err)}) from err
+    except RetrainBusy as err:
+        raise HTTPException(409, {"errorCode": "ERR_RETRAIN_RUNNING", "message": str(err)}) from err
+    return standard_response(bundle.status(), message="Đã bắt đầu huấn luyện lại", status=202)
+
+
+@app.post("/api/eta/internal/retrain/reset")
+def reset_model() -> Dict[str, Any]:
+    try:
+        bundle.reset()
+    except RetrainBusy as err:
+        raise HTTPException(409, {"errorCode": "ERR_RETRAIN_RUNNING", "message": str(err)}) from err
+    return standard_response(bundle.status(), message="Đã quay về mô hình gốc")
+
+
 def parse_order_datetime(raw_ts: Optional[str]) -> datetime:
     if not raw_ts or not raw_ts.strip():
         return datetime.now(VN_TZ)
@@ -186,24 +214,13 @@ def predict_eta(req: EtaPredictRequest) -> Dict[str, Any]:
     )
 
     x_arr = np.asarray([vec], dtype=np.float64)
-    q10 = float(bundle.models["q10"].predict(x_arr)[0])
-    q50 = float(bundle.models["q50"].predict(x_arr)[0])
-    q90 = float(bundle.models["q90"].predict(x_arr)[0])
-
-    min_hours = round(max(4.0, min(q10, q50)), 1)
-    median_hours = round(max(min_hours, q50), 1)
-    max_hours = round(max(median_hours + 6.0, q90), 1)
-
-    from_dt = order_dt + timedelta(hours=min_hours)
-    to_dt = order_dt + timedelta(hours=max_hours)
-
-    from_date = from_dt.date()
-    to_date = to_dt.date()
-    if to_date <= from_date:
-        to_date = from_date + timedelta(days=1)
+    models = bundle.models  # giữ một bản trong suốt yêu cầu, kể cả khi mô hình vừa được thay
+    q10, q50, q90 = (float(models[k].predict(x_arr)[0]) for k in ("q10", "q50", "q90"))
+    min_hours, median_hours, max_hours = customer_hours(q10, q50, q90)
+    from_date, to_date = customer_window(order_dt, min_hours, max_hours)
 
     factors = [
-        f"Tuyến {meta['routeTypeLabel']} ({meta['distanceKm']} km)",
+        f"Tuyến {meta['routeTypeLabel']} ({format(round(meta['distanceKm']), ',').replace(',', '.')} km)",
         "Cùng bưu cục khai thác" if meta["sameHub"] else f"Trung chuyển {meta['originHubCode']} -> {meta['destinationHubCode']}",
     ]
     if meta["isAfterCutoff"]:
@@ -212,6 +229,8 @@ def predict_eta(req: EtaPredictRequest) -> Dict[str, Any]:
         factors.append(f"Kiện hàng lớn ({meta['chargeableWeightGram']}g)")
     if meta["isWeekend"]:
         factors.append("Đặt dịp cuối tuần")
+    if meta["isPeakDay"]:
+        factors.append("Ngày cao điểm mua sắm")
 
     return standard_response(
         {

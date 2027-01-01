@@ -13,7 +13,7 @@ export function ComplaintsSection() {
   const { data, error, reload } = useLoader(() => extApi.allComplaints(status || undefined), [status]);
   const [resolving, setResolving] = useState<Complaint | null>(null);
   const [approved, setApproved] = useState(true);
-  const [amount, setAmount] = useState(0);
+  const [amount, setAmount] = useState('0');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
 
@@ -29,7 +29,7 @@ export function ComplaintsSection() {
   const openResolve = (c: Complaint) => {
     setResolving(c);
     setApproved(true);
-    setAmount(Math.min(c.requestedAmount || c.maxCompensation, c.maxCompensation));
+    setAmount(String(Math.min(c.requestedAmount || c.maxCompensation, c.maxCompensation)));
     setNote('');
   };
 
@@ -37,7 +37,7 @@ export function ComplaintsSection() {
     e.preventDefault();
     if (!resolving) return;
     try {
-      await extApi.resolveComplaint(resolving.complaintCode, { approved, compensationAmount: approved ? amount : undefined, note: note || undefined });
+      await extApi.resolveComplaint(resolving.complaintCode, { approved, compensationAmount: approved ? Number(amount) : undefined, note: note || undefined });
       setMsg({ kind: 'success', text: `Đã xử lý ${resolving.complaintCode}. Shop được thông báo qua in-app + email.` });
       setResolving(null);
       reload();
@@ -88,7 +88,7 @@ export function ComplaintsSection() {
             </div>
             {approved && (
               <Field label="Số tiền bồi thường (đ)" hint={`Tối đa ${vnd(resolving.maxCompensation)}; được cộng vào kỳ đối soát kế tiếp của shop`}>
-                <input type="number" min={1} max={resolving.maxCompensation} required value={amount} onChange={(e) => setAmount(Number(e.target.value))} className={inputCls} />
+                <input type="number" min={1} max={resolving.maxCompensation} required value={amount} onBlur={() => setAmount(v => v.replace(/^0+(?=\d)/, ''))} onChange={(e) => setAmount(e.target.value)} className={inputCls} />
               </Field>
             )}
             <Field label={approved ? 'Ghi chú' : 'Lý do từ chối (bắt buộc)'}>
