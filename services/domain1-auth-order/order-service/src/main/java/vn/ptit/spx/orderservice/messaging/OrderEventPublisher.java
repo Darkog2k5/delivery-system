@@ -90,9 +90,6 @@ public class OrderEventPublisher {
         payload.put("shippingFee", order.getShippingFee());
         payload.put("codAmount", order.getCodAmount());
         payload.put("hubCode", order.getHubCode());
-        payload.put("destinationHubCode", vn.ptit.spx.orderservice.domain.LocationCatalog.getAll().stream()
-                .filter(location -> location.district().equalsIgnoreCase(order.getReceiverDistrict()))
-                .findFirst().map(vn.ptit.spx.orderservice.domain.LocationCatalog.DistrictLocation::hubCode).orElse(null));
         payload.put("orderStatus", order.getOrderStatus());
         payload.put("estimatedDeliveryFrom", order.getEstimatedDeliveryFrom());
         payload.put("estimatedDeliveryTo", order.getEstimatedDeliveryTo());

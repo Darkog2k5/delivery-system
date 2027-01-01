@@ -50,18 +50,6 @@ export class DispatchOrderEntity {
   @Column({ name: 'hub_code', type: 'varchar', length: 32 })
   hubCode: string;
 
-  @Column({ name: 'destination_hub_code', type: 'varchar', length: 32, nullable: true })
-  destinationHubCode: string | null;
-
-  @Column({ name: 'transfer_status', type: 'varchar', length: 24, nullable: true })
-  transferStatus: string | null;
-
-  @Column({ name: 'transfer_carrier', type: 'varchar', length: 120, nullable: true })
-  transferCarrier: string | null;
-
-  @Column({ name: 'redelivery_at', type: 'datetime', nullable: true })
-  redeliveryAt: Date | null;
-
   @Column({
     name: 'assigned_shipper_code',
     type: 'varchar',

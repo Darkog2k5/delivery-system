@@ -118,8 +118,7 @@ public static class TrackingViewPolicy
         return t.Status switch
         {
             "CREATED" or "WAITING_FOR_PICKUP" or "PICKED_UP" or "CANCELLED" => m.SenderDistrict,
-            "OUT_FOR_DELIVERY" or "DELIVERED" or "FAILED" => m.ReceiverDistrict,
-            "RETURNED" => m.SenderDistrict,
+            "OUT_FOR_DELIVERY" or "DELIVERED" or "FAILED" or "RETURNED" => m.ReceiverDistrict,
             _ => t.HubCode ?? m.HubCode,
         };
     }
@@ -134,7 +133,6 @@ public static class TrackingViewPolicy
         "OUT_FOR_DELIVERY" => $"Tài xế đang giao hàng đến {m.ReceiverDistrict}",
         "DELIVERED" => $"Đã giao hàng thành công tại {m.ReceiverDistrict}",
         "FAILED" => "Giao hàng không thành công, hệ thống sẽ sắp xếp giao lại hoặc hoàn hàng",
-        "RETURNING" => "Đơn hàng đang được hoàn về người gửi",
         "CANCELLED" => "Đơn hàng đã bị hủy",
         "RETURNED" => "Đơn hàng đã được hoàn về người gửi",
         _ => TrackingProjectorService.MapStatusTitle(t.Status),

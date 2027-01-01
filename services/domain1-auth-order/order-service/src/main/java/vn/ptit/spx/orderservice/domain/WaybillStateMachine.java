@@ -18,13 +18,11 @@ public final class WaybillStateMachine {
     public static final String OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY";
     public static final String DELIVERED = "DELIVERED";
     public static final String FAILED = "FAILED";
-    public static final String RETURNING = "RETURNING";
-    public static final String RETURNED = "RETURNED";
     /** UC10: Shop hủy đơn khi hàng chưa được lấy (trạng thái kết thúc). */
     public static final String CANCELLED = "CANCELLED";
 
     private static final Set<String> ALL_STATES = Set.of(
-            CREATED, WAITING_FOR_PICKUP, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED, CANCELLED, RETURNING, RETURNED
+            CREATED, WAITING_FOR_PICKUP, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED, CANCELLED
     );
 
     /** Các trạng thái mà Shop còn được phép hủy đơn (hàng chưa rời khỏi Shop). */
@@ -36,9 +34,7 @@ public final class WaybillStateMachine {
             PICKED_UP, Set.of(IN_TRANSIT),
             IN_TRANSIT, Set.of(OUT_FOR_DELIVERY),
             OUT_FOR_DELIVERY, Set.of(DELIVERED, FAILED),
-            FAILED, Set.of(OUT_FOR_DELIVERY, RETURNING),
-            RETURNING, Set.of(RETURNED),
-            RETURNED, Set.of(),
+            FAILED, Set.of(WAITING_FOR_PICKUP, OUT_FOR_DELIVERY),
             DELIVERED, Set.of(),
             CANCELLED, Set.of()
     );
@@ -69,7 +65,7 @@ public final class WaybillStateMachine {
                     "ERR_INVALID_STATE_TRANSITION",
                     "targetStatus");
         }
-        if (FAILED.equals(currentStatus) && !RETURNING.equals(targetStatus) && deliveryAttempts >= 3) {
+        if (FAILED.equals(currentStatus) && deliveryAttempts >= 3) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "Đơn hàng đã vượt quá tối đa 3 lần giao thất bại",
                     "ERR_MAX_DELIVERY_ATTEMPTS");

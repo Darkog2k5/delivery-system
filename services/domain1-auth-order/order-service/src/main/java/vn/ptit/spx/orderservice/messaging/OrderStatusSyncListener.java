@@ -33,7 +33,7 @@ public class OrderStatusSyncListener {
 
             if (trackingCode != null) {
                 orderService.syncFromDispatchEvent(trackingCode, status, shipperCode, attempts, failReason,
-                        proofImageUrl, signature, stringVal(event.get("hubCode")), stringVal(event.get("redeliveryAt")));
+                        proofImageUrl, signature, stringVal(event.get("hubCode")));
             }
         } catch (Exception ex) {
             log.error("Failed to process dispatch status sync event: {}", ex.getMessage());

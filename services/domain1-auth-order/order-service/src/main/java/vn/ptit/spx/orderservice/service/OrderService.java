@@ -17,7 +17,6 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Objects;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -256,14 +255,6 @@ public class OrderService {
 
     @Transactional
     public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature, String hubCode) {
-        syncFromDispatchEvent(trackingCode, newStatus, shipperCode, attempts, failReason,
-                proofImageUrl, signature, hubCode, null);
-    }
-
-    @Transactional
-    public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode,
-                                      Integer attempts, String failReason, String proofImageUrl,
-                                      String signature, String hubCode, String redeliveryAt) {
         orderRepository.findByTrackingCodeIgnoreCase(trackingCode).ifPresent(order -> {
             String previousStatus = order.getOrderStatus();
             boolean newlyFailed = WaybillStateMachine.FAILED.equals(newStatus)
@@ -301,27 +292,19 @@ public class OrderService {
                 order.setReceiverSignature(signature);
             }
 
-            boolean hasRedeliverySchedule = WaybillStateMachine.FAILED.equals(newStatus)
-                    && redeliveryAt != null && !redeliveryAt.isBlank();
-            boolean etaChanged = false;
-            if (newlyFailed || hasRedeliverySchedule) {
-                Instant referenceTime = hasRedeliverySchedule ? Instant.parse(redeliveryAt) : Instant.now();
+            if (newlyFailed) {
                 EtaPredictionClient.EtaWindow eta = etaPredictionClient.predictOrFallback(
                         order.getSenderDistrict(), order.getReceiverDistrict(), order.getActualWeightGram(),
                         order.getLengthCm(), order.getWidthCm(), order.getHeightCm(), order.getRouteType(),
-                        referenceTime);
-                etaChanged = !Objects.equals(order.getEstimatedDeliveryFrom(), eta.estimatedDeliveryFrom())
-                        || !Objects.equals(order.getEstimatedDeliveryTo(), eta.estimatedDeliveryTo());
+                        Instant.now());
                 order.setEstimatedDeliveryFrom(eta.estimatedDeliveryFrom());
                 order.setEstimatedDeliveryTo(eta.estimatedDeliveryTo());
                 order.setRouteType(eta.routeType());
             }
 
             orderRepository.save(order);
-            if (newlyFailed || (hasRedeliverySchedule && etaChanged)) {
-                String reason = hasRedeliverySchedule
-                        ? "AI đã tính lại ngày giao dự kiến theo lịch giao lại " + redeliveryAt
-                        : "AI đã tính lại ngày giao dự kiến sau sự cố giao hàng lần " + order.getDeliveryAttempts();
+            if (newlyFailed) {
+                String reason = "AI đã tính lại ngày giao dự kiến sau sự cố giao hàng lần " + order.getDeliveryAttempts();
                 orderEventPublisher.publishEtaRecalculated(order, reason);
             }
         });

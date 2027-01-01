@@ -14,7 +14,6 @@ export interface DomainEventPayload {
   failReason?: string | null;
   proofImageUrl?: string | null;
   receiverSignature?: string | null;
-  redeliveryAt?: string | null;
   estimatedDeliveryFrom?: string | null;
   estimatedDeliveryTo?: string | null;
   routeType?: string | null;
