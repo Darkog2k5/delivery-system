@@ -12,7 +12,7 @@ export const btnDanger =
   'inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50';
 
 export function errMsg(err: unknown, fallback = 'Thao tác thất bại') {
-  if (err instanceof ApiError) return err.errorCode ? `${err.message} (${err.errorCode})` : err.message;
+  if (err instanceof ApiError) return err.message;
   return fallback;
 }
 

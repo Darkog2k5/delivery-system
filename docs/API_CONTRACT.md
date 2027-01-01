@@ -54,7 +54,7 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 
 ### Miền 1B — Order & Waybill Service (`:8082`)
 - `GET /api/orders/locations` — Danh mục 28 khu vực Quận/Huyện & Tỉnh/Thành phố toàn quốc kèm `province`, `region` (`BAC | TRUNG | NAM`), tọa độ `(lat, lng)` và `hubCode`.
-- `POST /api/orders/calculate-fee` — Tính khoảng cách đường bộ thực tế **OSRM** (hỗ trợ cả `senderAddress`/`receiverAddress` cho đơn cùng quận), phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước lũy tiến liên tục không tụt giá qua mốc 30 km (`UC08`).
+- `POST /api/orders/calculate-fee` — Tính khoảng cách đường bộ thực tế **OSRM** (hỗ trợ cả `senderAddress`/`receiverAddress` cho đơn cùng quận), phân loại tuyến, khối lượng quy đổi `(L*W*H)/5` và tổng cước lũy tiến liên tục không tụt giá qua mốc 30 km (`UC08`). Quãng đường lấy chiều ngắn hơn nên cước đi và về bằng nhau. Trả thêm `warnings[]`: địa chỉ không thuộc khu vực đã chọn (khi đó cước tính theo khu vực đã chọn), hoặc hai địa chỉ cùng khu vực chưa đo được (tạm tính 3 km).
 - `POST /api/orders` — Tạo vận đơn mới mã `FDL...`, tích hợp khoảng ngày giao dự kiến (`estimatedDeliveryFrom`, `estimatedDeliveryTo`, `routeType`), trạng thái `CREATED`, phát sự kiện `order.created` (`UC06`).
 - `GET /api/orders/my` — Danh sách vận đơn của Shop đang đăng nhập.
 - `GET /api/orders/{trackingCode}/label` — Dữ liệu tem nhiệt khổ A6 (`100x150 mm`) chuẩn `CODE128` + QR link tra cứu + mốc ngày giao dự kiến (`UC09`).

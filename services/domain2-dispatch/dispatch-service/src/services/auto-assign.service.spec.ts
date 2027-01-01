@@ -117,4 +117,31 @@ describe('UC26+ AutoAssignService', () => {
     await dispatch.handleOrderCreatedEvent({ trackingCode: 'SPXNEW3', hubCode: 'HUB-Q1' });
     expect((await orderRepo.findOneBy({ trackingCode: 'SPXNEW3' }))!.orderStatus).toBe('CREATED');
   });
+
+  it('nhiều đơn chờ: chia lượt tối đa 50 điểm, vẫn có đủ khoảng cách cho mọi đơn', async () => {
+    const { auto, orderRepo, shipperRepo } = build();
+    const sizes: number[] = [];
+    setRoutingTransportForTest({
+      route: async () => { throw new Error('không dùng'); },
+      matrix: async (points) => {
+        sizes.push(points.length);
+        const distancesKm = points.map((a) => points.map((b) => Math.round(Math.abs(a.lat - b.lat) * 11100) / 100));
+        return { distancesKm, durationsMinutes: distancesKm, provider: 'OSRM' };
+      },
+    });
+    const gps = (lat: number) => ({ lastLat: lat, lastLng: 106.7, lastLocationAt: new Date() });
+    shipperRepo.rows.push(makeShipper('SHIPPER_01', gps(10.7)), makeShipper('SHIPPER_02', gps(10.9)), makeShipper('SHIPPER_03'), makeShipper('SHIPPER_04'));
+    for (let i = 0; i < 130; i++) {
+      orderRepo.rows.push(makeOrder(`SPX${String(i).padStart(3, '0')}`, 'CREATED', null, { senderLat: 10.7 + i * 0.001, senderLng: 106.7 } as any));
+    }
+    const { items } = await auto.preview();
+    const assigned = items.filter((i) => i.shipperCode);
+    expect(assigned.length).toBeGreaterThan(50);
+    expect(assigned.every((i) => i.distanceKm !== null)).toBe(true);
+    // Đơn đầu ở 10.7: cả 4 tài xế cùng tải, SHIPPER_01 đứng ngay đó
+    expect(items[0]).toMatchObject({ shipperCode: 'SHIPPER_01', distanceKm: 0 });
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
+    // 2 tài xế không có GPS dùng chung vị trí bưu cục -> 3 điểm đi, 47 đơn mỗi lượt
+    expect(sizes).toEqual([50, 50, 39]);
+  });
 });

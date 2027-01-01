@@ -709,6 +709,11 @@ export function ShopPortalPage() {
                 </div>
               </div>
             )}
+            {feePreview?.warnings?.map((w) => (
+              <p key={w} role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                {w}
+              </p>
+            ))}
 
             <button
               type="submit"

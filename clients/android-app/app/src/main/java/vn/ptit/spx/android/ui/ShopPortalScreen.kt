@@ -469,6 +469,10 @@ fun ShopPortalScreen(
                                     fontSize = 11.sp,
                                     color = Color(0xFF475569)
                                 )
+                                fee.warnings.orEmpty().forEach { warning ->
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(warning, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E))
+                                }
                             }
                         }
                     }

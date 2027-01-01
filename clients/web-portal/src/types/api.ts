@@ -103,6 +103,8 @@ export interface FeeCalculationResult {
   destinationHubCode: string;
   routeType?: string;
   routeTypeLabel?: string;
+  /** Điều cần kiểm tra lại, vd. địa chỉ không thuộc khu vực đã chọn. */
+  warnings?: string[];
 }
 
 export interface EtaPredictionResult {

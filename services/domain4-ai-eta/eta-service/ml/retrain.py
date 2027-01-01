@@ -72,8 +72,8 @@ def split_feedback(rows: List[Dict[str, Any]]) -> tuple[List[Dict[str, Any]], Li
     test = [r for r in rows if is_test_order(r["trackingCode"])]
     if len(train) < MIN_TRAIN or len(test) < MIN_TEST:
         raise NotEnoughData(
-            f"Chưa đủ đơn đã giao hợp lệ để học: có {len(train)} đơn học và {len(test)} đơn kiểm tra, "
-            f"cần ít nhất {MIN_TRAIN} và {MIN_TEST}"
+            f"Chưa đủ đơn đã giao để học lại. Cần ít nhất {MIN_TRAIN} đơn để học và {MIN_TEST} đơn để kiểm tra, "
+            f"hiện mới có {len(train)} và {len(test)}."
         )
     return train, test
 

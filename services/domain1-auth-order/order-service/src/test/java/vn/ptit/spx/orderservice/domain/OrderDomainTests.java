@@ -82,4 +82,17 @@ class OrderDomainTests {
         assertDoesNotThrow(() -> WaybillStateMachine.validateTransition("OUT_FOR_DELIVERY", "DELIVERED", 0));
         assertDoesNotThrow(() -> WaybillStateMachine.validateTransition("OUT_FOR_DELIVERY", "FAILED", 0));
     }
+
+    @Test
+    void feeIsTheSameInBothDirectionsForEveryDistrictPair() {
+        var all = LocationCatalog.getAll();
+        for (var a : all) {
+            for (var b : all) {
+                assertEquals(
+                        ShippingFeeCalculator.calculate(a.district(), b.district(), 1000, null, 10.0, 10.0, 10.0).shippingFee(),
+                        ShippingFeeCalculator.calculate(b.district(), a.district(), 1000, null, 10.0, 10.0, 10.0).shippingFee(),
+                        a.district() + " <-> " + b.district());
+            }
+        }
+    }
 }

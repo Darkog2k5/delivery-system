@@ -37,7 +37,7 @@ flowchart LR
 | Bounded Context | Phụ trách | Dịch vụ & Cổng | Lưu trữ độc lập (Database-per-Service) | Trách nhiệm cốt lõi |
 | :--- | :--- | :--- | :--- | :--- |
 | **Gateway & RBAC** | Trần Nguyên An | `api-gateway` (`:8080`) | Stateless | Định tuyến tập trung, CORS, xác thực JWT, phân quyền 3 vai trò (`ROLE_CUSTOMER`, `ROLE_SHIPPER`, `ROLE_ADMIN`), gắn header `X-User-*` xuống downstream. |
-| **Miền 1: Core Auth & Order** | Trần Nguyên An | `user-service` (`:8081`), `order-service` (`:8082`) | PostgreSQL (`user_db`, `order_db`) — ACID | Đăng ký/đăng nhập BCrypt, cấp JWT, danh mục 28 địa điểm toàn quốc, tính cước Haversine theo bậc cự ly (`UC08`), tạo vận đơn `FDL...` tích hợp khoảng ngày giao dự kiến, sinh tem nhiệt A6 (`UC09`). |
+| **Miền 1: Core Auth & Order** | Trần Nguyên An | `user-service` (`:8081`), `order-service` (`:8082`) | PostgreSQL (`user_db`, `order_db`) — ACID | Đăng ký/đăng nhập BCrypt, cấp JWT, danh mục 28 địa điểm toàn quốc, tính cước theo quãng đường bộ OSRM và bậc cự ly (`UC08`), tạo vận đơn `FDL...` tích hợp khoảng ngày giao dự kiến, sinh tem nhiệt A6 (`UC09`). |
 | **Miền 2: Dispatch & Operations** | Đỗ Cao Cường | `dispatch-service` (`:8083`) | MySQL 8.0 (`dispatch_db`) | Quản lý 8 bưu cục Hub toàn quốc, trạng thái Online/Offline tài xế (`UC16`), Master Dashboard (`UC26`), gán đơn, đối chiếu Barcode lấy hàng (`UC18`), giao thành công/thất bại (`UC20`, `UC21`). |
 | **Miền 3: Tracking & Notification** | Phạm Tuấn Kiệt | `tracking-service` (`:8084`) | MongoDB 7.0 (`tracking_db`) | Tiêu thụ sự kiện bất đồng bộ, chiếu dữ liệu vào CQRS Read Model (`tracking_read_models`) kèm mốc giao dự kiến, Event Store (`tracking_events`), phục vụ tra cứu công khai `UC11` và thông báo `UC15`. |
 | **Miền 4: AI ETA Prediction** | Nhóm phát triển | `eta-service` (`:8085`) | Joblib Model & Metrics JSON | Huấn luyện và suy luận thời gian giao hàng dự kiến trên toàn quốc bằng **Gradient Boosting Quantile Regression**, trả về khoảng ngày giao `[từ ngày - đến ngày]` và bộ chỉ số kiểm định mô hình. |
@@ -145,7 +145,7 @@ sequenceDiagram
     Shop->>Client: Chọn điểm gửi, điểm nhận toàn quốc & khối lượng
     par Xem trước cước & ngày giao dự kiến
         Client->>GW: POST /api/orders/calculate-fee
-        GW->>Order: Tính Haversine & bậc cước
+        GW->>Order: Tính quãng đường bộ OSRM & bậc cước
         Order-->>Client: 200 OK (distanceKm, shippingFee, routeType)
     and
         Client->>GW: POST /api/eta/predict

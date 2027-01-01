@@ -10,7 +10,7 @@
    - Hiển thị thanh tiến trình 6 bước, **Khoảng ngày giao hàng dự kiến (`dd/MM/yyyy - dd/MM/yyyy`)**, bản đồ vị trí GPS trực tiếp của tài xế khi đơn đang `OUT_FOR_DELIVERY` (`ShipperLiveLocationCard` + `osmdroid`), nhật ký hành trình chi tiết và danh sách vận đơn mẫu gần đây.
 2. **Gửi hàng (`ShopPortalScreen` + `ShippingLabelDialog`):**
    - Chọn khu vực lấy/giao trên danh mục 28 địa điểm toàn quốc (Miền Bắc – Miền Trung & Tây Nguyên – Miền Nam).
-   - Tự động tính cước Haversine theo thời gian thực và hiển thị trực tiếp **Khoảng ngày giao hàng dự kiến** từ mô hình AI Quantile Regression.
+   - Tự động tính cước theo quãng đường bộ OSRM ngay khi nhập đơn và hiển thị trực tiếp **Khoảng ngày giao hàng dự kiến** từ mô hình AI Quantile Regression.
    - Thống kê tổng COD, danh sách đơn đã tạo, xem **Tem nhiệt A6 (`100x150 mm`)** vẽ trực tiếp mã vạch 1D `CODE128` + 2D `QRCode` (ZXing) và in qua hệ thống `PrintManager` của Android.
 3. **Điều phối (`AdminDashboardScreen`):**
    - Lưới thẻ KPI toàn hệ thống (Tổng đơn, Chờ gán, Giao thành công, Shipper Online, Tổng COD).
