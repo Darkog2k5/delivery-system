@@ -26,6 +26,7 @@ export function EtaLearningPanel({ onModelChanged }: { onModelChanged: () => voi
   useEffect(() => {
     let active = true;
     setReport(null);
+    setError(null);
     extApi
       .etaAccuracy(source)
       .then((r) => active && setReport(r))
