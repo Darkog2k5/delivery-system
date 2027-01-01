@@ -26,7 +26,12 @@ Cả **Web Portal (`http://localhost:3000`)** và **Android App (`clients/androi
 
 ### Màn 3: Quản trị viên Giám sát Master Dashboard, Gán Tự động & Xem Chỉ Số AI (`UC26` — Chrome & Android)
 - Đăng nhập tài khoản **`ADMIN_01` / `123456`** -> Mở phân hệ **Điều phối Admin**.
-- Trình diễn bảng **Mô hình AI Dự báo Thời gian Giao hàng**: giải thích các chỉ số `MAE`, `RMSE`, `R²`, `Tỷ lệ bao phủ khung ngày`, `Pinball Loss (q=0.10/0.50/0.90)` và biểu đồ **Feature Importance** trên tập 10.000 vận đơn toàn quốc.
+- Trình diễn bảng **Mô hình AI Dự báo Thời gian Giao hàng**: giải thích các chỉ số `MAE`, `RMSE`, `R²`, `Tỷ lệ giao đúng khoảng ngày khách thấy`, `Pinball Loss (q=0.10/0.50/0.90)` và biểu đồ **Feature Importance** trên tập 10.000 đơn **mô phỏng**.
+- Khung **Dự báo so với thực tế**: mở tab **Đơn thật** để xem tỷ lệ đúng / sớm / trễ theo từng tuyến; mở tab **Đơn mô phỏng**, bấm **Học lại** (khoảng 10 giây) để thấy bản mới được dùng vì sai ít hơn, bấm lần nữa để thấy bản mới bị từ chối vì không tốt hơn. Nút **Về bản gốc** để diễn lại từ đầu. Nạp 400 đơn mô phỏng trước khi demo:
+
+  ```
+  docker exec fdeli-eta-service python ml/simulate_feedback.py | docker exec -i fdeli-order-db sh -c 'psql -q -U $POSTGRES_USER -d $POSTGRES_DB'
+  ```
 - Lọc trạng thái `CREATED`, chọn đơn `FDL...` vừa tạo và gán cho **`SHIPPER_01`** (hoặc dùng khung **Tự động gán đơn** để gợi ý & gán hàng loạt theo bưu cục và tải trọng tài xế) -> Đơn chuyển sang `WAITING_FOR_PICKUP` và đồng bộ tức thì sang Tracking Service.
 
 ### Màn 4: Tài xế Shipper Tác nghiệp Hiện trường (`UC16`–`UC23`, `UC31`, `UC33` — Android & Chrome)
@@ -44,10 +49,10 @@ Cả **Web Portal (`http://localhost:3000`)** và **Android App (`clients/androi
 | :--- | :--- | :--- |
 | `api-gateway` (`:8080`) | Java 17 · Spring Cloud Gateway | `mvn clean package`: **BUILD SUCCESS**, 5/5 unit tests pass |
 | `user-service` (`:8081`) | Java 17 · Spring Boot · JPA | `mvn clean package`: **BUILD SUCCESS**, 2/2 unit tests pass |
-| `order-service` (`:8082`) | Java 17 · Spring Boot · AMQP | `mvn clean package`: **BUILD SUCCESS**, 5/5 unit tests pass |
+| `order-service` (`:8082`) | Java 17 · Spring Boot · AMQP | `mvn clean package`: **BUILD SUCCESS**, 31/31 unit tests pass |
 | `dispatch-service` (`:8083`) | TypeScript · NestJS · TypeORM | `npm run build && npm test`: **PASS 3/3** (`waybill-state-machine.spec.ts`) |
 | `tracking-service` (`:8084`) | C# · .NET 9 · MongoDB/CQRS | `dotnet test && dotnet build -c Release`: **PASS 2/2**, 0 errors |
-| `eta-service` (`:8085`) | Python · FastAPI · Quantile GBM | `pytest`: **PASS 4/4** (`MAE=9.44h`, `R²=0.7827`, `DayCoverage=99.3%`) |
+| `eta-service` (`:8085`) | Python · FastAPI · Quantile GBM | `pytest`: **PASS 13/13** (`MAE=9.44h`, `R²=0.7827`, đúng khoảng ngày `96.4%`) |
 | `web-portal` (`:3000`) | React 18 · Vite · Tailwind | `tsc -b && vite build`: **PASS**, production bundle sạch |
 | `android-app` | Kotlin 2.0 · Jetpack Compose · ZXing | Biên dịch APK & Unit Tests (`WaybillUiHelperTest`) **PASS** |
 | `docker-compose.yml` | Docker Compose (`fdeli-network`) | `docker compose config --quiet`: **Exit code 0** |
@@ -75,8 +80,9 @@ Thực thi qua `node scripts/e2e-test.mjs` đi qua cửa ngõ duy nhất **API G
 - **Tổng kết E2E:** **14/14 Test Cases PASS**.
 - **Độ trễ phản hồi API trung bình:** `183.47 ms` (đạt ngưỡng `< 500 ms`).
 - **Độ trễ đồng bộ sự kiện liên miền:** `~558 ms` (đạt ngưỡng `< 1000 ms`).
-- **Kết quả kiểm định mô hình AI ETA trên tập Test (2.000/10.000 vận đơn toàn quốc):**
+- **Kết quả kiểm định mô hình AI ETA trên tập Test (2.000/10.000 đơn mô phỏng):**
   - `MAE = 9.44 giờ` · `RMSE = 17.33 giờ` · `R² = 0.7827`
   - `Pinball Loss`: `q=0.10 -> 1.747`, `q=0.50 -> 4.721`, `q=0.90 -> 2.550`
-  - `Tỷ lệ bao phủ khoảng giờ [q10, q90]`: `78.4%` · `Tỷ lệ bao phủ khung ngày [Từ ngày - Đến ngày]`: `99.3%`
+  - `Tỷ lệ bao phủ khoảng giờ [q10, q90]`: `78.4%` · `Tỷ lệ giao đúng khoảng ngày khách thấy`: `96.4%` (trước đây ghi `99.3%` do công thức cũ nới rộng khoảng ngày)
+  - Sai số theo từng tuyến, so sánh với hồi quy tuyến tính và các hạn chế: xem [ARCHITECTURE_SOA.md](./ARCHITECTURE_SOA.md) mục 3.3 – 3.5
   - `Top Feature Importance`: Khoảng cách Haversine (`52.59%`), Cùng Hub (`9.77%`), Khung giờ đặt đơn (`6.92%`), Phân tầng tuyến Bắc–Trung–Nam (`6.73%`), Khối lượng tính cước (`5.78%`), Hàng cồng kềnh (`5.37%`).

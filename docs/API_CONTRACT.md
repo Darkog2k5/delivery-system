@@ -59,6 +59,9 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 - `GET /api/orders/my` — Danh sách vận đơn của Shop đang đăng nhập.
 - `GET /api/orders/{trackingCode}/label` — Dữ liệu tem nhiệt khổ A6 (`100x150 mm`) chuẩn `CODE128` + QR link tra cứu + mốc ngày giao dự kiến (`UC09`).
 - `PATCH /api/orders/{trackingCode}/status` — Cập nhật trạng thái có kiểm tra State Machine (chặn nhảy cóc với `400 Bad Request`).
+- `GET /api/orders/reports/eta-accuracy?source=ORDER|SIMULATED` — Tỷ lệ dự báo đúng / sớm / trễ, tổng và theo từng tuyến, kèm 10 đơn gần nhất (`ROLE_ADMIN`).
+- `POST /api/orders/reports/eta-retrain?source=ORDER|SIMULATED` — Gửi đơn đã giao sang ETA Service để huấn luyện lại (chạy nền). `422 ERR_NOT_ENOUGH_FEEDBACK` nếu chưa đủ đơn, `409 ERR_RETRAIN_RUNNING` nếu đang huấn luyện (`ROLE_ADMIN`).
+- `POST /api/orders/reports/eta-retrain/reset` — Quay về mô hình gốc (`ROLE_ADMIN`).
 
 ### Miền 2 — Dispatch & Operations Service (`:8083`)
 - `GET /api/dispatch/dashboard?status=&hubCode=&search=` — Master Dashboard tổng hợp KPI, đơn hàng kèm ETA, Shipper và 8 Hub toàn quốc (`UC26`).
@@ -83,4 +86,5 @@ Ví dụ phản hồi lỗi nghiệp vụ / bảo mật:
 ### Miền 4 — AI ETA Prediction Service (`:8085`)
 - `GET /api/eta/health` — Kiểm tra trạng thái hoạt động của dịch vụ và mô hình Quantile GBM.
 - `POST /api/eta/predict` — Dự báo khoảng thời gian giao hàng dự kiến (`minHours`, `medianHours`, `maxHours`, `estimatedDeliveryFrom`, `estimatedDeliveryTo`, `displayRange`, `routeType`, `explanationFactors`) cho cặp địa điểm bất kỳ trên toàn quốc.
-- `GET /api/eta/metrics` — Truy xuất thông tin giải thuật, trích dẫn lý thuyết gốc, thống kê tập dữ liệu 10.000 mẫu và bộ chỉ số đánh giá (`maeHours`, `rmseHours`, `r2Score`, `pinballLoss10/50/90`, `intervalCoverageRate`, `dayWindowCoverageRate`, `featureImportance`).
+- `GET /api/eta/metrics` — Truy xuất thông tin giải thuật, trích dẫn lý thuyết gốc, thống kê tập dữ liệu 10.000 đơn mô phỏng và bộ chỉ số đánh giá (`maeHours`, `rmseHours`, `r2Score`, `pinballLoss10/50/90`, `intervalCoverageRate`, `dayWindowCoverageRate`, `featureImportance`), mô hình đối chứng (`baseline`) và sai số theo tuyến (`metricsByRoute`).
+- `GET /api/eta/retrain/status` — Tiến trình huấn luyện lại, phiên bản đang dùng và lịch sử so sánh bản cũ / bản mới.
