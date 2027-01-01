@@ -9,6 +9,9 @@ import type {
   Complaint,
   ComplaintType,
   CreatePaymentResult,
+  EtaAccuracyReport,
+  EtaDataSource,
+  EtaRetrainStatus,
   FeeConfig,
   FeeConfigInput,
   HubInput,
@@ -46,6 +49,12 @@ const qs = (params: Record<string, string | number | undefined | null>) => {
 };
 
 export const extApi = {
+  // Mô hình ETA – đối chiếu thực tế & học lại (Admin)
+  etaAccuracy: (source: EtaDataSource) => request<EtaAccuracyReport>(`/api/orders/reports/eta-accuracy${qs({ source })}`),
+  etaRetrain: (source: EtaDataSource) => request<EtaRetrainStatus>(`/api/orders/reports/eta-retrain${qs({ source })}`, json('POST')),
+  etaModelReset: () => request<EtaRetrainStatus>('/api/orders/reports/eta-retrain/reset', json('POST')),
+  etaRetrainStatus: () => request<EtaRetrainStatus>('/api/eta/retrain/status', {}, false),
+
   // UC15 – Thông báo
   myNotifications: () => request<NotificationItem[]>('/api/notifications/my'),
   unreadCount: () => request<{ unread: number }>('/api/notifications/my/unread-count'),

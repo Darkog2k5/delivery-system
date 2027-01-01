@@ -650,6 +650,11 @@ export function ShopPortalPage() {
                   <span>·</span>
                   <span>Luồng Hub: {etaPreview.originHubCode} → {etaPreview.destinationHubCode}</span>
                 </div>
+                {etaPreview.explanationFactors.length > 0 && (
+                  <div className="mt-1.5 border-t border-emerald-200 pt-1.5 text-[11px] text-emerald-900">
+                    <b>Vì sao?</b> {etaPreview.explanationFactors.join(' · ')}
+                  </div>
+                )}
               </div>
             )}
 

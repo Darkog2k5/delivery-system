@@ -197,13 +197,13 @@ fun AdminDashboardScreen(
                                 MetricBadge("MAE: ${m.metrics.maeHours}h")
                                 MetricBadge("RMSE: ${m.metrics.rmseHours}h")
                                 MetricBadge("R²: ${m.metrics.r2Score}")
-                                MetricBadge("Bao phủ ngày: ${String.format("%.1f", m.metrics.dayWindowCoverageRate * 100)}%")
+                                MetricBadge("Đúng khoảng ngày: ${String.format("%.1f", m.metrics.dayWindowCoverageRate * 100)}%")
                             }
 
                             if (showAiDetails) {
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    "Tập dữ liệu: ${m.datasetSummary.totalSamples} vận đơn (${m.datasetSummary.scope})",
+                                    "Tập dữ liệu: ${m.datasetSummary.totalSamples} đơn mô phỏng (${m.datasetSummary.scope})",
                                     fontSize = 11.sp,
                                     color = Color(0xFF64748B)
                                 )

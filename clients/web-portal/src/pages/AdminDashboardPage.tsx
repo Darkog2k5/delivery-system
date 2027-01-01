@@ -19,6 +19,7 @@ import {
   ShipperProfile,
 } from '../types/api';
 import { AutoAssignPanel } from '../components/admin/AutoAssignPanel';
+import { EtaLearningPanel } from '../components/admin/EtaLearningPanel';
 import { Pagination, usePaged } from '../components/ui';
 import {
   ORDER_STATUS_META,
@@ -191,10 +192,22 @@ export function AdminDashboardPage() {
                     Mô Hình AI Dự Báo Thời Gian Giao Hàng ({etaMetrics.algorithm})
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Phạm vi: {etaMetrics.datasetSummary.scope} · Tập huấn luyện:{' '}
-                    {etaMetrics.datasetSummary.totalSamples.toLocaleString('vi-VN')} vận đơn (
-                    {etaMetrics.datasetSummary.locationsCount} điểm khai thác)
+                    Phạm vi: {etaMetrics.datasetSummary.scope} · Dữ liệu:{' '}
+                    <b>{etaMetrics.datasetSummary.totalSamples.toLocaleString('vi-VN')} đơn mô phỏng</b> (
+                    {etaMetrics.datasetSummary.locationsCount} điểm khai thác), chấm trên{' '}
+                    {etaMetrics.datasetSummary.testSamples.toLocaleString('vi-VN')} đơn không dùng để học
                   </p>
+                  {etaMetrics.learning && (
+                    <p className="mt-0.5 text-xs font-semibold text-amber-800">
+                      Đang dùng bản học thêm số {etaMetrics.learning.version}. Chỉ số ở khung này vẫn chấm trên đơn mô phỏng gốc nên có thể
+                      kém hơn bản gốc; kết quả trên đơn đã giao xem ở khung bên dưới.
+                    </p>
+                  )}
+                  {etaMetrics.baseline && !etaMetrics.learning && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Đối chứng – {etaMetrics.baseline.name}: MAE {etaMetrics.baseline.maeHours} giờ
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs">
                   <span className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 font-bold text-emerald-800">
@@ -207,7 +220,7 @@ export function AdminDashboardPage() {
                     R²: {etaMetrics.metrics.r2Score}
                   </span>
                   <span className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 font-bold text-amber-800">
-                    Bao phủ khung ngày: {(etaMetrics.metrics.dayWindowCoverageRate * 100).toFixed(1)}%
+                    Giao đúng khoảng ngày khách thấy: {(etaMetrics.metrics.dayWindowCoverageRate * 100).toFixed(1)}%
                   </span>
                 </div>
               </div>
@@ -268,6 +281,12 @@ export function AdminDashboardPage() {
               </div>
             </div>
           )}
+
+          <EtaLearningPanel
+            onModelChanged={() => {
+              fdeliApi.getEtaMetrics().then(setEtaMetrics).catch(() => {});
+            }}
+          />
 
           {/* Hubs & Shippers Status */}
           <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-5">

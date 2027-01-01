@@ -157,6 +157,9 @@ export interface EtaMetricsData {
     intervalCoverageRate: number;
     dayWindowCoverageRate: number;
   };
+  /** Chỉ có khi đang dùng bản đã học thêm từ đơn đã giao. */
+  learning?: { version: number };
+  baseline?: { name: string; maeHours: number; rmseHours: number; r2Score: number };
   featureImportance: EtaFeatureImportance[];
   trainedAt: string;
 }
