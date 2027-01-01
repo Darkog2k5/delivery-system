@@ -7,6 +7,7 @@ import vn.ptit.spx.geocoding.catalog.DistrictCatalog;
 import vn.ptit.spx.geocoding.domain.GeoMath;
 import vn.ptit.spx.geocoding.domain.GeocodeResult;
 import vn.ptit.spx.geocoding.domain.GeocodeResult.Accuracy;
+import vn.ptit.spx.geocoding.domain.WardDirectory;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider.Hit;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider.ProviderUnavailableException;
@@ -200,5 +201,44 @@ class GeocodingServiceTest {
         assertArrayEquals(p, again, "cùng địa chỉ luôn ra cùng điểm");
         assertTrue(GeoMath.districtBoundsOffsetKm(p[0], p[1], 10.7769, 106.7009) < 0.9);
         assertEquals("Quận 1", DistrictCatalog.findOrDefault("Huyện chưa hỗ trợ").name());
+    }
+
+    @Test
+    void addressFoundOnlyInAnotherDistrict_isReported() {
+        String vvn = "Võ Văn Ngân, Khu phố 15, Phường Thủ Đức, Thành phố Hồ Chí Minh, 71319, Việt Nam";
+        FakeProvider p = new FakeProvider(q -> Optional.of(new Hit(10.850616, 106.765382, vvn)));
+        GeocodeResult wrong = service(p).geocode("180 Võ Văn Ngân", "Quận 7");
+        assertEquals("TP. Thủ Đức", wrong.otherDistrict());
+        assertEquals(2, p.queries.size(), "thử cả truy vấn không có tên quận trước khi kết luận");
+        assertNull(service(p).geocode("180 Võ Văn Ngân", "TP. Thủ Đức").otherDistrict());
+    }
+
+    @Test
+    void matchInsideTheChosenDistrict_winsOverHouseNumberElsewhere() {
+        GeocodingProvider p = new GeocodingProvider() {
+            @Override public String name() { return "NOMINATIM"; }
+            @Override public List<Hit> search(String query) {
+                return List.of(
+                        new Hit(10.7735, 106.7008, "50, Lê Lợi, Phường Bến Thành, Thành phố Hồ Chí Minh"),
+                        new Hit(10.8220, 106.6860, "Lê Lợi, Phường Hạnh Thông, Thành phố Hồ Chí Minh"));
+            }
+        };
+        GeocodeResult r = service(p).geocode("50 Lê Lợi", "Quận Gò Vấp");
+        assertEquals(10.8220, r.lat());
+        assertNull(r.otherDistrict());
+    }
+
+    @Test
+    void wardDirectory_matchesWholeNamesOnly_andStaysSilentWhenUnsure() {
+        assertEquals("Quận Tân Bình", WardDirectory.districtOf("A, Phường Tân Sơn Hòa, Thành phố Hồ Chí Minh"));
+        assertEquals("Quận 7", WardDirectory.districtOf("A, Phường Bình Thuận, Quận 7, Thành phố Hồ Chí Minh"));
+        assertEquals("Quận 10", WardDirectory.districtOf("A, Phường Tân Mỹ, Quận 10, Thành phố Hồ Chí Minh"));
+        assertEquals("Cầu Giấy - Hà Nội", WardDirectory.districtOf("Xuân Thủy, Phường Cầu Giấy, Thành phố Hà Nội"));
+        assertNull(WardDirectory.districtOf("A, Phường Khánh Hội, Thành phố Hồ Chí Minh"), "Quận 4 cũ không có trong danh mục");
+        assertNull(WardDirectory.districtOf("A, Phường An Khánh, Thành phố Cần Thơ"));
+        assertNull(WardDirectory.districtOf(null));
+        java.util.Set<String> known = new java.util.HashSet<>();
+        DistrictCatalog.all().forEach(d -> known.add(d.name()));
+        assertTrue(known.contains(WardDirectory.districtOf("Phường An Khánh, Hồ Chí Minh")));
     }
 }

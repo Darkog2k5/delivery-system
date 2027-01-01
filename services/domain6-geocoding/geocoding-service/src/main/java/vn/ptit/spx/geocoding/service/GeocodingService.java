@@ -14,12 +14,15 @@ import vn.ptit.spx.geocoding.domain.GeoMath;
 import vn.ptit.spx.geocoding.domain.GeocodeResult;
 import vn.ptit.spx.geocoding.domain.GeocodeResult.Accuracy;
 import vn.ptit.spx.geocoding.domain.StreetMatcher;
+import vn.ptit.spx.geocoding.domain.WardDirectory;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider.Hit;
 import vn.ptit.spx.geocoding.provider.GeocodingProvider.ProviderUnavailableException;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,6 +104,7 @@ public class GeocodingService {
         String reason = "NOT_FOUND";
         String street = StreetMatcher.streetOf(addr);
         String houseNumber = StreetMatcher.houseNumberOf(addr);
+        Hit wrongDistrict = null;
         for (String query : queriesFor(addr, district)) {
             List<Hit> found;
             try {
@@ -113,37 +117,62 @@ public class GeocodingService {
                 return approximate(addr, district, "PROVIDER_UNAVAILABLE");
             }
             // Trong các kết quả: bỏ kết quả xa quận (trùng tên ở tỉnh khác) và sai tên đường (khớp mờ).
-            // Ưu tiên kết quả có đúng số nhà (theo thứ tự xếp hạng của bản đồ); nếu không có, chỉ khớp
-            // được tới con đường thì chọn đoạn gần tâm quận nhất (một tên đường có ở nhiều phường).
-            Hit h = null;
-            double bestKm = Double.MAX_VALUE;
+            List<Hit> inDistrict = new ArrayList<>();
+            List<Hit> elsewhere = new ArrayList<>();
             for (Hit candidate : found) {
-                double km = GeoMath.districtBoundsOffsetKm(candidate.lat(), candidate.lng(), district.lat(), district.lng());
-                if (km > maxDistanceKm) {
+                if (offsetKm(candidate, district) > maxDistanceKm) {
                     reason = "OUT_OF_AREA";
                 } else if (!StreetMatcher.mentions(candidate.displayName(), street)) {
                     reason = "STREET_MISMATCH";
-                } else if (StreetMatcher.mentionsHouseNumber(candidate.displayName(), houseNumber)) {
-                    h = candidate;
-                    break;
-                } else if (km < bestKm) {
-                    h = candidate;
-                    bestKm = km;
+                } else if (otherDistrict(candidate, district) == null) {
+                    inDistrict.add(candidate);
+                } else {
+                    elsewhere.add(candidate);
                 }
             }
-            if (h == null) {
-                continue;
+            if (!inDistrict.isEmpty()) {
+                result = exact(addr, district, best(inDistrict, houseNumber, district));
+                break;
             }
-            exactResults.incrementAndGet();
-            result = new GeocodeResult(addr, district.name(), GeoMath.round6(h.lat()), GeoMath.round6(h.lng()),
-                    Accuracy.EXACT, provider.name(), h.displayName(), null, false);
-            break;
+            // Chỉ thấy ở quận khác: nhớ lại, thử hết các truy vấn rồi mới kết luận shop chọn nhầm quận
+            if (wrongDistrict == null && !elsewhere.isEmpty()) {
+                wrongDistrict = best(elsewhere, houseNumber, district);
+            }
+        }
+        if (result == null && wrongDistrict != null) {
+            result = exact(addr, district, wrongDistrict);
         }
         if (result == null) {
             result = approximate(addr, district, reason);
         }
         cache.put(key, result);
         return result;
+    }
+
+    /**
+     * Ưu tiên kết quả có đúng số nhà (theo thứ tự xếp hạng của bản đồ); nếu không có, chỉ khớp được tới
+     * con đường thì chọn đoạn gần tâm quận nhất (một tên đường có ở nhiều phường).
+     */
+    private static Hit best(List<Hit> hits, String houseNumber, District district) {
+        return hits.stream()
+                .filter(h -> StreetMatcher.mentionsHouseNumber(h.displayName(), houseNumber))
+                .findFirst()
+                .orElseGet(() -> Collections.min(hits, Comparator.comparingDouble(h -> offsetKm(h, district))));
+    }
+
+    private static double offsetKm(Hit h, District district) {
+        return GeoMath.districtBoundsOffsetKm(h.lat(), h.lng(), district.lat(), district.lng());
+    }
+
+    private static String otherDistrict(Hit h, District chosen) {
+        String actual = WardDirectory.districtOf(h.displayName());
+        return actual == null || actual.equals(chosen.name()) ? null : actual;
+    }
+
+    private GeocodeResult exact(String addr, District district, Hit h) {
+        exactResults.incrementAndGet();
+        return new GeocodeResult(addr, district.name(), GeoMath.round6(h.lat()), GeoMath.round6(h.lng()),
+                Accuracy.EXACT, provider.name(), h.displayName(), null, otherDistrict(h, district), false);
     }
 
     private static final Pattern TRAILING_COUNTRY = Pattern.compile("(?iu),?\\s*(việt nam|viet nam|vietnam)\\s*$");
@@ -215,7 +244,7 @@ public class GeocodingService {
         approximateResults.incrementAndGet();
         double[] p = GeoMath.approximate(district, addr);
         return new GeocodeResult(addr, district.name(), p[0], p[1], Accuracy.APPROXIMATE,
-                "DISTRICT_CATALOG", null, reason, false);
+                "DISTRICT_CATALOG", null, reason, null, false);
     }
 
     private static String cacheKey(String addr, District district) {
