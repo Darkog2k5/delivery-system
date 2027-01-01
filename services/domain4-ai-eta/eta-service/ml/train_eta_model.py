@@ -57,7 +57,7 @@ def _dataset_is_current(path: Path) -> bool:
     if not path.exists():
         return False
     with path.open("r", encoding="utf-8") as f:
-        return "order_timestamp" in next(csv.reader(f), [])
+        return {"order_timestamp", *FEATURE_NAMES} <= set(next(csv.reader(f), []))
 
 
 def load_base_samples() -> Samples:

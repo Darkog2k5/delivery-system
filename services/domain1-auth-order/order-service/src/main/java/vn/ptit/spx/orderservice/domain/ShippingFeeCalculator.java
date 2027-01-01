@@ -6,7 +6,7 @@ import vn.ptit.spx.orderservice.exception.ApiException;
 /**
  * Implements nationwide shipping fee calculation parameterised by {@link FeeRule}
  * (supporting runtime tariff updates via Admin UC28):
- * - Haversine distance between pickup and delivery coordinates
+ * - Road distance between pickup and delivery districts (precomputed from OSRM)
  * - Volumetric weight (gram) = ceil((L * W * H) / volumetricDivisor)
  * - Chargeable weight = max(actualWeightGram, volumetricWeightGram)
  * - Urban / Short-haul (<= 30 km): baseFee + ceil(max(0, distanceKm - baseDistanceKm)) * distanceStepFee
@@ -98,7 +98,7 @@ public final class ShippingFeeCalculator {
         LocationCatalog.DistrictLocation origin = LocationCatalog.resolveOrThrow(senderDistrict, "senderDistrict");
         LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(receiverDistrict, "receiverDistrict");
 
-        double distanceKm = LocationCatalog.haversineKm(origin.lat(), origin.lng(), dest.lat(), dest.lng());
+        double distanceKm = LocationCatalog.roadDistanceKm(origin, dest);
         String routeType = LocationCatalog.classifyRoute(origin, dest);
         String routeTypeLabel = LocationCatalog.routeLabel(routeType);
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.features import LOCATIONS, ROAD_DISTANCES
 from app.main import app
 
 client = TestClient(app)
@@ -65,6 +66,14 @@ def test_predict_intra_province_vs_cross_country_monotonicity() -> None:
     assert cross_data["routeType"] == "CROSS_COUNTRY"
     assert cross_data["minHours"] <= cross_data["medianHours"] <= cross_data["maxHours"]
     assert cross_data["medianHours"] > intra_data["medianHours"] + 30.0
+
+
+def test_distance_is_by_road_and_covers_every_pair() -> None:
+    assert len(ROAD_DISTANCES) == len(LOCATIONS) ** 2
+    for (a, b), km in ROAD_DISTANCES.items():
+        assert (km == 0) == (a == b) and km == ROAD_DISTANCES[(b, a)]
+    # Chim bay chỉ 9,91 km
+    assert 11 < ROAD_DISTANCES[("Quận 1", "TP. Thủ Đức")] < 12
 
 
 def test_invalid_weight_returns_400_standard_envelope() -> None:

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderDomainTests {
 
     @Test
-    void calculatesShippingFeeWithHaversineAndVolumetricWeight() {
+    void calculatesShippingFeeWithRoadDistanceAndVolumetricWeight() {
         // TC-04: Quận 1 -> TP. Thủ Đức, 2.5kg (2500g), 30x20x15 cm (volumetric = 9000/5 = 1800g)
         ShippingFeeCalculator.FeeCalculationResult result = ShippingFeeCalculator.calculate(
                 "Quận 1", "TP. Thủ Đức", 2500, null, 30.0, 20.0, 15.0
@@ -17,8 +17,8 @@ class OrderDomainTests {
         assertEquals(1800, result.volumetricWeightGram());
         assertEquals(2500, result.chargeableWeightGram());
         assertEquals("INTRA_PROVINCE", result.routeType());
-        assertTrue(result.distanceKm() > 8.0);
-        assertEquals(65_000L, result.shippingFee());
+        assertTrue(result.distanceKm() > 11.0 && result.distanceKm() < 12.0); // chim bay chỉ 9,91 km
+        assertEquals(75_000L, result.shippingFee());
     }
 
     @Test
@@ -27,8 +27,19 @@ class OrderDomainTests {
                 "Quận 1", "Hoàn Kiếm - Hà Nội", 2000, null, 25.0, 20.0, 10.0
         );
         assertEquals("CROSS_COUNTRY", cross.routeType());
-        assertTrue(cross.distanceKm() > 1100.0);
+        assertTrue(cross.distanceKm() > 1400.0);
         assertTrue(cross.shippingFee() >= 80_000L && cross.shippingFee() <= 200_000L);
+    }
+
+    @Test
+    void roadDistanceCoversEveryPairAndIsSameBothWays() {
+        for (var a : LocationCatalog.getAll()) {
+            for (var b : LocationCatalog.getAll()) {
+                double km = LocationCatalog.roadDistanceKm(a, b);
+                assertEquals(a.equals(b), km == 0.0, a.district() + " - " + b.district());
+                assertEquals(km, LocationCatalog.roadDistanceKm(b, a));
+            }
+        }
     }
 
     @Test

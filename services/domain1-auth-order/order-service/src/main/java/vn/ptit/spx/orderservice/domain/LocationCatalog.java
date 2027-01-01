@@ -1,8 +1,12 @@
 package vn.ptit.spx.orderservice.domain;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import vn.ptit.spx.orderservice.exception.ApiException;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Optional;
 
@@ -55,6 +59,8 @@ public final class LocationCatalog {
             new DistrictLocation("TP. Bắc Ninh", "Bắc Ninh", "BAC", 21.1861, 106.0763, "HUB-HN", "Trung tâm Khai thác Miền Bắc - Hà Nội"),
             new DistrictLocation("TP. Thái Nguyên", "Thái Nguyên", "BAC", 21.5942, 105.8482, "HUB-HN", "Trung tâm Khai thác Miền Bắc - Hà Nội")
     );
+
+    private static final double[][] ROAD_KM = loadRoadDistances();
 
     private LocationCatalog() {}
 
@@ -114,15 +120,24 @@ public final class LocationCatalog {
         };
     }
 
-    public static double haversineKm(double lat1, double lng1, double lat2, double lng2) {
-        final double R = 6371.0;
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLng = Math.toRadians(lng2 - lng1);
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        double km = R * c;
-        return Math.round(km * 100.0) / 100.0;
+    /** Quãng đường bộ (km) giữa hai khu vực trong danh mục. */
+    public static double roadDistanceKm(DistrictLocation origin, DistrictLocation dest) {
+        return ROAD_KM[LOCATIONS.indexOf(origin)][LOCATIONS.indexOf(dest)];
     }
+
+    /** Đọc bảng do scripts/build-road-distances.py tạo (cùng nội dung với bảng của ETA Service). */
+    private static double[][] loadRoadDistances() {
+        try (InputStream in = LocationCatalog.class.getResourceAsStream("/road_distances_km.json")) {
+            RoadDistances table = new ObjectMapper().readValue(in, RoadDistances.class);
+            if (!table.districts().equals(LOCATIONS.stream().map(DistrictLocation::district).toList())) {
+                throw new IllegalStateException(
+                        "Bảng quãng đường không khớp danh mục, chạy lại scripts/build-road-distances.py");
+            }
+            return table.km();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Không đọc được road_distances_km.json", e);
+        }
+    }
+
+    private record RoadDistances(String source, String fetchedOn, List<String> districts, double[][] km) {}
 }

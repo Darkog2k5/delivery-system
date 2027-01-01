@@ -7,10 +7,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-DATA_PATH = Path(__file__).resolve().parent / "data" / "locations_vn.json"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+DATA_PATH = DATA_DIR / "locations_vn.json"
+ROAD_DISTANCES_PATH = DATA_DIR / "road_distances_km.json"
 
 FEATURE_NAMES: List[str] = [
-    "distance_km",
+    "road_distance_km",
     "route_type_code",
     "same_hub",
     "chargeable_weight_gram",
@@ -22,7 +24,7 @@ FEATURE_NAMES: List[str] = [
 ]
 
 FEATURE_LABELS_VI: Dict[str, str] = {
-    "distance_km": "Khoảng cách địa lý Haversine (km)",
+    "road_distance_km": "Quãng đường bộ (km)",
     "route_type_code": "Phân tầng tuyến vận chuyển (Nội tỉnh / Nội miền / Cận miền / Liên miền)",
     "same_hub": "Cùng bưu cục / trạm khai thác (Same Hub)",
     "chargeable_weight_gram": "Khối lượng tính cước quy đổi (gram)",
@@ -60,6 +62,18 @@ def load_locations() -> List[LocationEntry]:
 LOCATIONS: List[LocationEntry] = load_locations()
 
 
+def load_road_distances() -> Dict[Tuple[str, str], float]:
+    """Quãng đường bộ giữa mọi cặp khu vực, tạo bởi scripts/build-road-distances.py."""
+    raw = json.loads(ROAD_DISTANCES_PATH.read_text(encoding="utf-8"))
+    names = raw["districts"]
+    if names != [loc.district for loc in LOCATIONS]:
+        raise RuntimeError("Bảng quãng đường không khớp danh mục, chạy lại scripts/build-road-distances.py")
+    return {(a, b): float(raw["km"][i][j]) for i, a in enumerate(names) for j, b in enumerate(names)}
+
+
+ROAD_DISTANCES: Dict[Tuple[str, str], float] = load_road_distances()
+
+
 def resolve_location(name: str) -> LocationEntry:
     if not name or not name.strip():
         raise ValueError("Vui lòng chọn khu vực / tỉnh thành hợp lệ")
@@ -74,20 +88,6 @@ def resolve_location(name: str) -> LocationEntry:
         if normalized in loc.province.lower() or loc.province.lower() in normalized:
             return loc
     raise ValueError(f"Không xác định được tọa độ cho khu vực: {name}")
-
-
-def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
-    radius = 6371.0
-    d_lat = math.radians(lat2 - lat1)
-    d_lng = math.radians(lng2 - lng1)
-    a = (
-        math.sin(d_lat / 2) ** 2
-        + math.cos(math.radians(lat1))
-        * math.cos(math.radians(lat2))
-        * math.sin(d_lng / 2) ** 2
-    )
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
-    return round(radius * c, 2)
 
 
 def classify_route(origin: LocationEntry, dest: LocationEntry) -> Tuple[str, int]:
@@ -133,7 +133,7 @@ def build_feature_vector(
         raise ValueError("Khối lượng kiện hàng phải lớn hơn 0g")
 
     dt = order_dt or datetime.now(timezone.utc)
-    distance_km = haversine_km(origin.lat, origin.lng, dest.lat, dest.lng)
+    distance_km = ROAD_DISTANCES[(origin.district, dest.district)]
     route_type, route_type_code = classify_route(origin, dest)
     same_hub = 1 if origin.hubCode == dest.hubCode else 0
     volumetric_gram, chargeable_gram = compute_chargeable_weight(

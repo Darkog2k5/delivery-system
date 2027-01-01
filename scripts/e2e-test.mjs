@@ -121,8 +121,8 @@ async function runAll() {
   assert.equal(feeRes.httpStatus, 200);
   assert.equal(feeRes.body.data.volumetricWeightGram, 1800);
   assert.equal(feeRes.body.data.chargeableWeightGram, 2500);
-  assert.equal(feeRes.body.data.shippingFee, 65000);
-  record('TC-04', 'Tính cước tự động Haversine & thể tích', `Distance=${feeRes.body.data.distanceKm}km, Fee=${feeRes.body.data.shippingFee}đ`);
+  assert.equal(feeRes.body.data.shippingFee, 75000);
+  record('TC-04', 'Tính cước tự động theo đường bộ & thể tích', `Distance=${feeRes.body.data.distanceKm}km, Fee=${feeRes.body.data.shippingFee}đ`);
 
   // TC-05: Shop creates new order (COD = 500,000đ), receives AI ETA dates & retrieves A6 label (UC06 + UC09)
   const createOrderRes = await apiCall('TC-05-create-order', '/api/orders', {

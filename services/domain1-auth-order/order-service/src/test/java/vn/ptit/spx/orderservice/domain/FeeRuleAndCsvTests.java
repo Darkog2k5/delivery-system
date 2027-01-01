@@ -21,7 +21,7 @@ class FeeRuleAndCsvTests {
     @Test
     void customRuleChangesBaseFeeStepsDivisorAndSurcharge() {
         FeeRule rule = new FeeRule(7, 20_000L, 3.0, 4_000L, 1000, 1000, 3_000L, 6.0, 10.0);
-        // Quận 1 -> TP. Thủ Đức ~10.03km, 2.5kg, 30x20x15 (thể tích 9000/6 = 1500g)
+        // Quận 1 -> TP. Thủ Đức ~11.8km đường bộ, 2.5kg, 30x20x15 (thể tích 9000/6 = 1500g)
         var r = ShippingFeeCalculator.calculate("Quận 1", "TP. Thủ Đức", 2500, null, 30.0, 20.0, 15.0, rule);
         assertEquals(1500, r.volumetricWeightGram());
         assertEquals(2500, r.chargeableWeightGram());
