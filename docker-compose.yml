@@ -12,6 +12,7 @@ volumes:
   domain3_db_data:
   dispatch_uploads:
   rabbitmq_data:
+  eta_models:
 
 services:
   # ==========================================================================
@@ -162,6 +163,10 @@ services:
       PORT: 8085
       CONSUL_HTTP_ADDR: http://consul:8500
       SERVICE_ADDRESS: eta-service
+      # Bản mô hình đã học thêm từ đơn đã giao (giữ lại khi dựng lại container)
+      ETA_MODEL_DIR: /data/eta-models
+    volumes:
+      - eta_models:/data/eta-models
     depends_on:
       consul:
         condition: service_healthy

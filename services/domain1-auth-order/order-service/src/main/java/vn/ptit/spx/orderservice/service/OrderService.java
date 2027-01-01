@@ -35,19 +35,22 @@ public class OrderService {
     private final EtaPredictionClient etaPredictionClient;
     private final String publicTrackBaseUrl;
     private final FeeConfigService feeConfigService;
+    private final EtaFeedbackService etaFeedbackService;
 
     public OrderService(
             OrderRepository orderRepository,
             OrderEventPublisher orderEventPublisher,
             EtaPredictionClient etaPredictionClient,
             @Value("${integration.public-track-base-url:http://localhost:3000/track}") String publicTrackBaseUrl,
-            FeeConfigService feeConfigService
+            FeeConfigService feeConfigService,
+            EtaFeedbackService etaFeedbackService
     ) {
         this.orderRepository = orderRepository;
         this.orderEventPublisher = orderEventPublisher;
         this.etaPredictionClient = etaPredictionClient;
         this.publicTrackBaseUrl = publicTrackBaseUrl;
         this.feeConfigService = feeConfigService;
+        this.etaFeedbackService = etaFeedbackService;
     }
 
     public ShippingFeeCalculator.FeeCalculationResult calculateFee(CalculateFeeRequest request) {
@@ -130,6 +133,7 @@ public class OrderService {
         order.setEstimatedDeliveryFrom(eta.estimatedDeliveryFrom());
         order.setEstimatedDeliveryTo(eta.estimatedDeliveryTo());
         order.setRouteType(eta.routeType());
+        order.setEtaSource(eta.source());
         order.setCodStatus(order.getCodAmount() > 0 ? CodStatus.PENDING : CodStatus.NONE);
         order.setPaymentStatus("UNPAID");
 
@@ -199,7 +203,11 @@ public class OrderService {
         if (req.proofImageUrl() != null) order.setProofImageUrl(req.proofImageUrl());
         if (req.receiverSignature() != null) order.setReceiverSignature(req.receiverSignature());
 
-        return OrderDto.from(orderRepository.save(order));
+        Order saved = orderRepository.save(order);
+        if (WaybillStateMachine.DELIVERED.equals(req.targetStatus())) {
+            etaFeedbackService.recordDelivered(saved, Instant.now());
+        }
+        return OrderDto.from(saved);
     }
 
     /**
@@ -250,6 +258,12 @@ public class OrderService {
 
     @Transactional
     public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature) {
+        syncFromDispatchEvent(trackingCode, newStatus, shipperCode, attempts, failReason, proofImageUrl, signature, null);
+    }
+
+    /** @param occurredAt thời điểm sự kiện xảy ra (ISO-8601) ở Miền Điều phối; thiếu hoặc sai thì lấy giờ hiện tại. */
+    @Transactional
+    public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature, String occurredAt) {
         orderRepository.findByTrackingCodeIgnoreCase(trackingCode).ifPresent(order -> {
             if (newStatus != null && !newStatus.isBlank() && !newStatus.equals(order.getOrderStatus())) {
                 if (WaybillStateMachine.CANCELLED.equals(order.getOrderStatus())) {
@@ -259,6 +273,9 @@ public class OrderService {
                     order.setCancelledAt(null);
                 }
                 order.setOrderStatus(newStatus);
+                if (WaybillStateMachine.DELIVERED.equals(newStatus)) {
+                    etaFeedbackService.recordDelivered(order, parseInstant(occurredAt));
+                }
                 // UC12: Shipper giao thành công -> tiền COD đang nằm trong tay tài xế
                 if (WaybillStateMachine.DELIVERED.equals(newStatus) && order.getCodAmount() > 0
                         && (order.getCodStatus() == null || CodStatus.PENDING.equals(order.getCodStatus()))) {
@@ -282,6 +299,14 @@ public class OrderService {
             }
             orderRepository.save(order);
         });
+    }
+
+    private static Instant parseInstant(String value) {
+        try {
+            return value == null ? Instant.now() : Instant.parse(value);
+        } catch (java.time.format.DateTimeParseException ex) {
+            return Instant.now();
+        }
     }
 
     private Order findOrderOrThrow(String trackingCode) {

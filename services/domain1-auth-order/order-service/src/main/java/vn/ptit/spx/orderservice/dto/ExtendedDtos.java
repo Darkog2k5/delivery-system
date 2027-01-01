@@ -2,12 +2,14 @@ package vn.ptit.spx.orderservice.dto;
 
 import jakarta.validation.constraints.*;
 import vn.ptit.spx.orderservice.entity.Complaint;
+import vn.ptit.spx.orderservice.entity.EtaFeedback;
 import vn.ptit.spx.orderservice.entity.FeeConfig;
 import vn.ptit.spx.orderservice.entity.PackageTemplate;
 import vn.ptit.spx.orderservice.entity.PaymentTransaction;
 import vn.ptit.spx.orderservice.entity.Settlement;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -206,4 +208,32 @@ public final class ExtendedDtos {
                     t.getCreatedAt(), t.getExpiresAt(), t.getCompletedAt(), returnUrl);
         }
     }
+
+    // ------------------------------- Đối chiếu dự báo ETA với thực tế -------------------------------
+    /** onTimeRate = null khi chưa có đơn nào để tính. */
+    public record EtaAccuracyRow(String routeType, int total, long onTime, long early, long late, Double onTimeRate) {
+        public static EtaAccuracyRow of(String routeType, List<EtaFeedback> rows) {
+            long onTime = rows.stream().filter(f -> "ON_TIME".equals(f.getOutcome())).count();
+            long early = rows.stream().filter(f -> "EARLY".equals(f.getOutcome())).count();
+            return new EtaAccuracyRow(routeType, rows.size(), onTime, early, rows.size() - onTime - early,
+                    rows.isEmpty() ? null : (double) onTime / rows.size());
+        }
+    }
+
+    public record EtaFeedbackDto(String trackingCode, String routeType, LocalDate estimatedFrom, LocalDate estimatedTo,
+                                 Instant deliveredAt, double actualHours, String outcome, String etaSource, boolean plausible) {
+        public static EtaFeedbackDto from(EtaFeedback f) {
+            return new EtaFeedbackDto(f.getTrackingCode(), f.getRouteType(), f.getEstimatedFrom(), f.getEstimatedTo(),
+                    f.getDeliveredAt(), f.getActualHours(), f.getOutcome(), f.getEtaSource(), f.isPlausible());
+        }
+    }
+
+    /**
+     * @param excludedTestOrders đơn giao nhanh phi lý (đơn thử), không tính tỷ lệ
+     * @param notFromModel       đơn hợp lệ nhưng khoảng ngày không do AI dự báo (dự phòng / dữ liệu cũ)
+     * @param trainableOrders    đơn hợp lệ có thể dùng để học lại
+     */
+    public record EtaAccuracyReport(String source, EtaAccuracyRow overall, List<EtaAccuracyRow> byRoute,
+                                    long excludedTestOrders, long notFromModel, long trainableOrders,
+                                    List<EtaFeedbackDto> recent) {}
 }
