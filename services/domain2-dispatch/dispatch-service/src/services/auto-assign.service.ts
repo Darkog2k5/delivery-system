@@ -13,8 +13,7 @@ import {
   resolveShipperOrigin,
   roadDistanceKey,
 } from '../domain/auto-assign';
-import { GeoPoint } from '../domain/geo';
-import { fetchRoadMatrix } from '../common/routing-client';
+import { fetchRoadDistances } from '../common/routing-client';
 import { WAYBILL_STATUS } from '../domain/waybill-state-machine';
 import { DispatchService } from './dispatch.service';
 
@@ -163,7 +162,7 @@ export class AutoAssignService implements OnModuleInit {
 
   /**
    * Tính khoảng cách đường bộ thực tế (OSRM Table API) từ các tài xế ONLINE tới điểm lấy hàng
-   * của những đơn ứng viên trong một lần gọi ma trận duy nhất.
+   * của những đơn ứng viên, tự chia lượt khi có nhiều đơn.
    */
   private async computeRoadDistances(
     candidates: DispatchOrderEntity[],
@@ -179,30 +178,18 @@ export class AutoAssignService implements OnModuleInit {
     const eligibleShippers = shippers.filter((s) => s.isOnline && activeHubCodes.has(s.hubCode));
     if (eligibleShippers.length === 0) return map;
 
-    const points: GeoPoint[] = [];
-    const shipperIdx = new Map<string, number>();
-    for (const s of eligibleShippers) {
-      const origin = resolveShipperOrigin(s, hubPoint.get(s.hubCode), nowMs);
-      if (origin) {
-        shipperIdx.set(s.shipperCode, points.length);
-        points.push(origin.point);
-      }
-    }
-    const orderIdx = new Map<string, number>();
-    for (const o of candidates) {
-      orderIdx.set(o.trackingCode, points.length);
-      points.push(resolveOrderPickupPoint(o));
-    }
-    if (points.length < 2) return map;
-
-    const matrix = await fetchRoadMatrix(points);
-    for (const [sCode, si] of shipperIdx.entries()) {
-      for (const [tCode, oi] of orderIdx.entries()) {
-        const d = matrix.distancesKm[si]?.[oi];
-        if (Number.isFinite(d)) {
-          map.set(roadDistanceKey(sCode, tCode), d);
-        }
-      }
+    // Chỉ so tài xế với đơn cùng bưu cục nên tính riêng từng bưu cục, số điểm mỗi lượt ít hơn nhiều
+    for (const hubCode of activeHubCodes) {
+      const hubShippers = eligibleShippers.flatMap((s) => {
+        const origin = s.hubCode === hubCode ? resolveShipperOrigin(s, hubPoint.get(hubCode), nowMs) : null;
+        return origin ? [{ code: s.shipperCode, point: origin.point }] : [];
+      });
+      const hubOrders = candidates.filter((o) => o.hubCode === hubCode);
+      if (hubShippers.length === 0) continue;
+      const km = await fetchRoadDistances(hubShippers.map((s) => s.point), hubOrders.map(resolveOrderPickupPoint));
+      hubShippers.forEach((s, i) => hubOrders.forEach((o, j) => {
+        if (Number.isFinite(km[i][j])) map.set(roadDistanceKey(s.code, o.trackingCode), km[i][j]);
+      }));
     }
     return map;
   }

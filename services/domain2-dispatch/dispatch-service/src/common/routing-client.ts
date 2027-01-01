@@ -273,3 +273,38 @@ export async function fetchRoadMatrix(points: GeoPoint[]): Promise<RoadMatrixRes
     });
   }
 }
+
+/** Giới hạn điểm mỗi lần gọi /api/geo/matrix của Geocoding Service (OSRM công cộng: 100). */
+export const MAX_MATRIX_POINTS = 50;
+
+/**
+ * Khoảng cách đường bộ từ mỗi điểm đi tới mỗi điểm đến: kết quả[i][j] = origins[i] -> destinations[j].
+ * Gộp các điểm trùng tọa độ (tài xế cùng bưu cục, đơn cùng shop) và chia lượt để không vượt giới hạn.
+ */
+export async function fetchRoadDistances(origins: GeoPoint[], destinations: GeoPoint[]): Promise<number[][]> {
+  const from = distinctPoints(origins);
+  const to = distinctPoints(destinations);
+  const km = from.points.map(() => new Array<number>(to.points.length).fill(NaN));
+  const fromSize = Math.min(from.points.length, MAX_MATRIX_POINTS / 2);
+  const toSize = MAX_MATRIX_POINTS - fromSize;
+  for (let i = 0; i < from.points.length; i += fromSize) {
+    const rows = from.points.slice(i, i + fromSize);
+    for (let j = 0; j < to.points.length; j += toSize) {
+      const cols = to.points.slice(j, j + toSize);
+      const { distancesKm } = await fetchRoadMatrix([...rows, ...cols]);
+      rows.forEach((_, r) => cols.forEach((__, c) => { km[i + r][j + c] = distancesKm[r][rows.length + c]; }));
+    }
+  }
+  return from.index.map((r) => to.index.map((c) => km[r][c]));
+}
+
+function distinctPoints(points: GeoPoint[]): { points: GeoPoint[]; index: number[] } {
+  const seen = new Map<string, number>();
+  const unique: GeoPoint[] = [];
+  const index = points.map((p) => {
+    const key = cacheKey([p]);
+    if (!seen.has(key)) seen.set(key, unique.push(p) - 1);
+    return seen.get(key)!;
+  });
+  return { points: unique, index };
+}
