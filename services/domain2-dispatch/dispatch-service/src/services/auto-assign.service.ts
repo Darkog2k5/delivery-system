@@ -5,7 +5,8 @@ import { DispatchOrderEntity } from '../entities/dispatch-order.entity';
 import { DispatchSettingEntity } from '../entities/dispatch-setting.entity';
 import { HubEntity } from '../entities/hub.entity';
 import { ShipperEntity } from '../entities/shipper.entity';
-import { DEFAULT_MAX_ACTIVE_ORDERS, PlannedAssignment, planAutoAssignments } from '../domain/auto-assign';
+import { MAX_POINTS, roadDistanceLookup } from '../common/road-routing';
+import { DEFAULT_MAX_ACTIVE_ORDERS, PlannedAssignment, planAutoAssignments, pointKey, roadPointGroups } from '../domain/auto-assign';
 import { WAYBILL_STATUS } from '../domain/waybill-state-machine';
 import { DispatchService } from './dispatch.service';
 
@@ -142,7 +143,9 @@ export class AutoAssignService implements OnModuleInit {
     ]);
     const candidates = orders.filter((o) =>
       (!hubCode || o.hubCode === hubCode) && (codes.length === 0 || codes.includes(o.trackingCode)));
-    const items = planAutoAssignments(candidates, shippers, hubs, { maxActiveOrders: settings.maxActiveOrders });
+    const now = new Date();
+    const roadKm = await roadDistanceLookup(roadPointGroups(candidates, shippers, hubs, MAX_POINTS, now), pointKey);
+    const items = planAutoAssignments(candidates, shippers, hubs, { maxActiveOrders: settings.maxActiveOrders, now, roadKm });
     return { items, settings };
   }
 }

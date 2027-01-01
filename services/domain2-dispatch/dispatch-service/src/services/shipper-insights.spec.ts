@@ -5,6 +5,7 @@ import { DispatchOrderEntity } from '../entities/dispatch-order.entity';
 import { ShipperEntity } from '../entities/shipper.entity';
 import { HubEntity } from '../entities/hub.entity';
 import { DeliveryLogEntity } from '../entities/delivery-log.entity';
+import { resetRoadRouting } from '../common/road-routing';
 import { fakeMessaging, makeOrder, makeShipper } from '../testing/fixtures';
 
 async function build() {
@@ -107,6 +108,53 @@ describe('UC19 – lộ trình tối ưu', () => {
     expect(pickup.stops.map((s) => s.trackingCode)).toEqual(['PICK']);
     await expect(insights.getOptimizedRoute('SHIPPER_01', 'xyz')).rejects.toMatchObject({
       response: { errorCode: 'ERR_INVALID_ROUTE_TYPE' },
+    });
+  });
+
+  describe('với OSRM', () => {
+    const realFetch = global.fetch;
+    beforeEach(() => {
+      process.env.OSRM_URL = 'http://osrm:5000';
+      process.env.OSRM_MIN_INTERVAL_MS = '0';
+      resetRoadRouting();
+    });
+    afterEach(() => {
+      delete process.env.OSRM_URL;
+      delete process.env.OSRM_MIN_INTERVAL_MS;
+      global.fetch = realFetch;
+      resetRoadRouting();
+    });
+
+    it('orders stops and sums legs by road distance, not by straight line', async () => {
+      const { insights, orderRepo } = await build();
+      await orderRepo.save(makeOrder('R0', 'OUT_FOR_DELIVERY', 'SHIPPER_01', { updatedAt: new Date(1) } as any));
+      await orderRepo.save(makeOrder('R1', 'OUT_FOR_DELIVERY', 'SHIPPER_01', { updatedAt: new Date(2) } as any));
+      // Theo đường bộ: Hub -> điểm 2 -> điểm 1 = 3 + 4 = 7 km; thứ tự gốc = 9 + 5 = 14 km
+      const km = [[0, 9, 3], [9, 0, 5], [3, 4, 0]];
+      global.fetch = (async (url: string) => ({
+        ok: true,
+        status: 200,
+        json: async () =>
+          url.includes('/table/')
+            ? { code: 'Ok', distances: km.map((r) => r.map((d) => d * 1000)), sources: km.map(() => ({ distance: 1 })) }
+            : { code: 'Ok', routes: [{ geometry: { coordinates: [[106.7, 10.7], [106.8, 10.8]] } }] },
+      })) as any;
+      const route = await insights.getOptimizedRoute('SHIPPER_01', 'delivery');
+      expect(route).toMatchObject({ distanceSource: 'ROAD', totalDistanceKm: 7, naiveDistanceKm: 14, savedPercent: 50 });
+      expect(route.stops.map((s) => s.legDistanceKm)).toEqual([3, 4]);
+      expect(route.path).toHaveLength(2);
+      expect(route.algorithm).toContain('đường bộ');
+    });
+
+    it('falls back to straight-line distance when OSRM is down', async () => {
+      const { insights, orderRepo } = await build();
+      await orderRepo.save(makeOrder('R0', 'OUT_FOR_DELIVERY', 'SHIPPER_01'));
+      global.fetch = (async () => {
+        throw new Error('down');
+      }) as any;
+      const route = await insights.getOptimizedRoute('SHIPPER_01', 'delivery');
+      expect(route).toMatchObject({ distanceSource: 'STRAIGHT_LINE', path: null, totalStops: 1 });
+      expect(route.totalDistanceKm).toBeGreaterThan(0);
     });
   });
 

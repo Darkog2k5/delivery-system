@@ -1,4 +1,4 @@
-import { planAutoAssignments } from './auto-assign';
+import { planAutoAssignments, pointKey, roadPointGroups } from './auto-assign';
 import { makeOrder, makeShipper } from '../testing/fixtures';
 
 const HUBS = [
@@ -75,5 +75,36 @@ describe('UC26+ planAutoAssignments', () => {
     expect(plan.find((p) => p.trackingCode === 'SPX1')!.reason).toContain('tối đa 5 đơn');
     expect(plan.find((p) => p.trackingCode === 'SPX2')!.reason).toContain('Không có tài xế ONLINE tại HUB-TD');
     expect(plan.find((p) => p.trackingCode === 'SPX3')!.reason).toContain('chưa có tài xế');
+  });
+
+  describe('theo đường bộ', () => {
+    const fresh = new Date(NOW.getTime() - 60_000);
+    // S_NEAR gần hơn theo chim bay nhưng bên kia sông, phải đi vòng
+    const near = makeShipper('S_NEAR', { lastLat: 10.7765, lastLng: 106.708, lastLocationAt: fresh });
+    const far = makeShipper('S_FAR', { lastLat: 10.7763, lastLng: 106.69, lastLocationAt: fresh });
+    const km: Record<string, number> = { '10.7765,106.7080': 6, '10.7763,106.6900': 1.5 };
+
+    it('chọn người đi đường gần hơn, không phải người gần hơn theo chim bay', () => {
+      const straight = planAutoAssignments([created('SPX1')], [near, far], HUBS, { now: NOW });
+      expect(straight[0]).toMatchObject({ shipperCode: 'S_NEAR', distanceSource: 'STRAIGHT_LINE' });
+      const road = planAutoAssignments([created('SPX1')], [near, far], HUBS, { now: NOW, roadKm: (from) => km[pointKey(from)] });
+      expect(road[0]).toMatchObject({ shipperCode: 'S_FAR', distanceKm: 1.5, distanceSource: 'ROAD' });
+      expect(road[0].reason).toContain('1,5 km đường bộ');
+    });
+
+    it('thiếu đường bộ của một người thì cả đơn dùng chim bay, không so lẫn', () => {
+      const plan = planAutoAssignments([created('SPX1')], [near, far], HUBS, {
+        now: NOW, roadKm: (from) => (pointKey(from) === '10.7763,106.6900' ? 1.5 : null),
+      });
+      expect(plan[0]).toMatchObject({ shipperCode: 'S_NEAR', distanceSource: 'STRAIGHT_LINE' });
+    });
+
+    it('gom điểm trùng, ghép bưu cục khi đủ chỗ, tách khi quá giới hạn', () => {
+      const orders = [created('A'), created('B'), created('C', { hubCode: 'HUB-TD', senderLat: 10.85, senderLng: 106.75 })];
+      const shippers = [near, far, makeShipper('TD', { hubCode: 'HUB-TD' }), makeShipper('OFF', { isOnline: false })];
+      expect(roadPointGroups(orders, shippers, HUBS, 100, NOW).map((g) => g.length)).toEqual([5]);
+      expect(roadPointGroups(orders, shippers, HUBS, 4, NOW).map((g) => g.length)).toEqual([3, 2]);
+      expect(roadPointGroups(orders, [], HUBS, 100, NOW)).toEqual([]);
+    });
   });
 });

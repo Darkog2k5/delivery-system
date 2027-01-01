@@ -283,6 +283,8 @@ services:
       SERVICE_ADDRESS: dispatch-service
       # SOA: tọa độ thật lấy từ Geocoding Service – tìm qua Consul, URL dưới đây chỉ là dự phòng
       GEOCODING_SERVICE_URL: http://geocoding-service:8087
+      # Quãng đường bộ thật từ OSRM công cộng (chỉ gửi tọa độ). Đặt OSRM_URL= (rỗng) trong .env để tắt
+      OSRM_URL: ${OSRM_URL-https://router.project-osrm.org}
     volumes:
       - dispatch_uploads:/app/uploads
     depends_on:

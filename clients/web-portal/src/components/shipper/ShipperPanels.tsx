@@ -189,7 +189,7 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
       })),
     ];
   }, [route]);
-  const path = useMemo(() => (route ? [route.origin, ...route.stops] : []), [route]);
+  const path = useMemo(() => (route ? route.path ?? [route.origin, ...route.stops] : []), [route]);
 
   return (
     <div className="space-y-3 text-xs">
@@ -209,10 +209,10 @@ export function ShipperRoutePanel({ shipperCode }: { shipperCode?: string }) {
       {loading && <div className="py-6 text-center text-slate-500"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div>}
       {route && !loading && (
         <>
-          <LeafletMap markers={markers} path={path} height={260} />
+          <LeafletMap markers={markers} path={path} dashedPath={!route.path} height={260} />
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-white p-2 shadow-sm">
-              <div className="text-[10px] text-slate-500">Quãng đường</div>
+              <div className="text-[10px] text-slate-500">{route.distanceSource === 'ROAD' ? 'Quãng đường bộ' : 'Đường chim bay'}</div>
               <div className="font-black text-slate-900">{route.totalDistanceKm} km</div>
             </div>
             <div className="rounded-xl bg-white p-2 shadow-sm">

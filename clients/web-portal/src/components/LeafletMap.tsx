@@ -16,7 +16,7 @@ const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
 /** Bản đồ OpenStreetMap (Leaflet) dùng chung cho lộ trình shipper và vị trí công khai (UC19/UC31). */
-export function LeafletMap({ markers, path, height = 320 }: { markers: MapMarker[]; path?: { lat: number; lng: number }[]; height?: number }) {
+export function LeafletMap({ markers, path, dashedPath = true, height = 320 }: { markers: MapMarker[]; path?: { lat: number; lng: number }[]; dashedPath?: boolean; height?: number }) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -43,7 +43,7 @@ export function LeafletMap({ markers, path, height = 320 }: { markers: MapMarker
     layer.clearLayers();
     const bounds: L.LatLngExpression[] = [];
     if (path && path.length > 1) {
-      L.polyline(path.map((p) => [p.lat, p.lng] as L.LatLngTuple), { color: '#EE4D2D', weight: 4, opacity: 0.8, dashArray: '6 6' }).addTo(layer);
+      L.polyline(path.map((p) => [p.lat, p.lng] as L.LatLngTuple), { color: '#EE4D2D', weight: 4, opacity: 0.8, dashArray: dashedPath ? '6 6' : undefined }).addTo(layer);
     }
     markers.forEach((m) => {
       const color = m.color || '#EE4D2D';
@@ -60,7 +60,7 @@ export function LeafletMap({ markers, path, height = 320 }: { markers: MapMarker
     if (bounds.length === 1) map.setView(bounds[0], 15);
     else if (bounds.length > 1) map.fitBounds(L.latLngBounds(bounds), { padding: [30, 30] });
     setTimeout(() => map.invalidateSize(), 50);
-  }, [markers, path]);
+  }, [markers, path, dashedPath]);
 
   return <div ref={el} style={{ height }} className="w-full overflow-hidden rounded-xl border border-slate-200" />;
 }

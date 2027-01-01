@@ -80,39 +80,65 @@ export function pathLengthKm(origin: GeoPoint, points: GeoPoint[]): number {
 }
 
 /**
- * Tối ưu thứ tự ghé các điểm (bài toán đường đi mở bắt đầu từ origin):
+ * Bảng khoảng cách giữa các điểm dừng của một tuyến: chỉ số 0 là điểm xuất phát, 1..n là các điểm dừng.
+ * Có thể là đường bộ (không đối xứng vì đường một chiều) hoặc đường chim bay.
+ */
+export type DistanceMatrix = number[][];
+
+export function straightLineMatrix(origin: GeoPoint, points: GeoPoint[]): DistanceMatrix {
+  const all = [origin, ...points];
+  return all.map((a) => all.map((b) => haversineKm(a, b)));
+}
+
+/** Tổng quãng đường khi ghé các điểm dừng theo thứ tự order (chỉ số điểm dừng tính từ 0, không quay về). */
+export function orderLengthKm(matrix: DistanceMatrix, order: number[]): number {
+  let total = 0;
+  let prev = 0;
+  for (const i of order) {
+    total += matrix[prev][i + 1];
+    prev = i + 1;
+  }
+  return total;
+}
+
+/**
+ * Tối ưu thứ tự ghé các điểm (bài toán đường đi mở bắt đầu từ điểm xuất phát):
  * - Tối đa EXACT_ROUTE_LIMIT điểm (tuyến thông thường của một tài xế): Held-Karp cho lời giải tối ưu chính xác.
  * - Tuyến dài hơn: 2-opt xuất phát từ cả láng giềng gần nhất và thứ tự ban đầu, chọn tuyến ngắn hơn.
  * Trả về chỉ số các điểm theo thứ tự tối ưu; tổng quãng đường không bao giờ dài hơn thứ tự ban đầu.
  */
 export const EXACT_ROUTE_LIMIT = 10;
 
-export function routeAlgorithmName(stopCount: number): string {
+export function routeAlgorithmName(stopCount: number, byRoad = false): string {
+  const distance = byRoad ? 'đường bộ OSRM' : 'Haversine';
   return stopCount <= EXACT_ROUTE_LIMIT
-    ? 'Held-Karp (tối ưu chính xác, Haversine)'
-    : 'Nearest-Neighbor + 2-opt (Haversine)';
+    ? `Held-Karp (tối ưu chính xác, ${distance})`
+    : `Nearest-Neighbor + 2-opt (${distance})`;
 }
 
 export function optimizeRoute(origin: GeoPoint, points: GeoPoint[]): number[] {
-  const n = points.length;
-  if (n <= 1) return points.map((_, i) => i);
-  if (n <= EXACT_ROUTE_LIMIT) return exactOpenPath(origin, points);
-  // Heuristic cho tuyến dài: chạy 2-opt từ cả thứ tự láng giềng gần nhất lẫn thứ tự ban đầu,
-  // lấy kết quả ngắn hơn -> không bao giờ tệ hơn thứ tự gán ban đầu.
-  const fromNearest = twoOpt(origin, points, nearestNeighbor(origin, points));
-  const fromIdentity = twoOpt(origin, points, points.map((_, i) => i));
-  const cost = (order: number[]) => pathLengthKm(origin, order.map((i) => points[i]));
-  return cost(fromNearest) <= cost(fromIdentity) ? fromNearest : fromIdentity;
+  return optimizeOrder(straightLineMatrix(origin, points));
 }
 
-/** Held-Karp cho đường đi mở bắt đầu từ origin: O(n²·2ⁿ), dùng khi n ≤ EXACT_ROUTE_LIMIT. */
-function exactOpenPath(origin: GeoPoint, points: GeoPoint[]): number[] {
-  const n = points.length;
+export function optimizeOrder(matrix: DistanceMatrix): number[] {
+  const n = matrix.length - 1;
+  const identity = Array.from({ length: n }, (_, i) => i);
+  if (n <= 1) return identity;
+  if (n <= EXACT_ROUTE_LIMIT) return exactOpenPath(matrix);
+  // Heuristic cho tuyến dài: chạy 2-opt từ cả thứ tự láng giềng gần nhất lẫn thứ tự ban đầu,
+  // lấy kết quả ngắn hơn -> không bao giờ tệ hơn thứ tự gán ban đầu.
+  const fromNearest = twoOpt(matrix, nearestNeighbor(matrix));
+  const fromIdentity = twoOpt(matrix, identity);
+  return orderLengthKm(matrix, fromNearest) <= orderLengthKm(matrix, fromIdentity) ? fromNearest : fromIdentity;
+}
+
+/** Held-Karp cho đường đi mở bắt đầu từ điểm xuất phát: O(n²·2ⁿ), dùng khi n ≤ EXACT_ROUTE_LIMIT. */
+function exactOpenPath(matrix: DistanceMatrix): number[] {
+  const n = matrix.length - 1;
   const full = 1 << n;
-  const dist = points.map((a) => points.map((b) => haversineKm(a, b)));
   const dp = Array.from({ length: full }, () => new Float64Array(n).fill(Infinity));
   const parent = Array.from({ length: full }, () => new Int8Array(n).fill(-1));
-  for (let j = 0; j < n; j++) dp[1 << j][j] = haversineKm(origin, points[j]);
+  for (let j = 0; j < n; j++) dp[1 << j][j] = matrix[0][j + 1];
   for (let mask = 1; mask < full; mask++) {
     for (let j = 0; j < n; j++) {
       const cur = dp[mask][j];
@@ -120,7 +146,7 @@ function exactOpenPath(origin: GeoPoint, points: GeoPoint[]): number[] {
       for (let k = 0; k < n; k++) {
         if (mask & (1 << k)) continue;
         const next = mask | (1 << k);
-        const cand = cur + dist[j][k];
+        const cand = cur + matrix[j + 1][k + 1];
         if (cand < dp[next][k] - 1e-12) {
           dp[next][k] = cand;
           parent[next][k] = j;
@@ -141,15 +167,15 @@ function exactOpenPath(origin: GeoPoint, points: GeoPoint[]): number[] {
   return order.reverse();
 }
 
-function nearestNeighbor(origin: GeoPoint, points: GeoPoint[]): number[] {
-  const remaining = new Set(points.map((_, i) => i));
+function nearestNeighbor(matrix: DistanceMatrix): number[] {
+  const remaining = new Set(Array.from({ length: matrix.length - 1 }, (_, i) => i));
   const order: number[] = [];
-  let current = origin;
+  let current = 0;
   while (remaining.size > 0) {
     let best = -1;
     let bestDist = Infinity;
     for (const i of remaining) {
-      const d = haversineKm(current, points[i]);
+      const d = matrix[current][i + 1];
       if (d < bestDist) {
         bestDist = d;
         best = i;
@@ -157,28 +183,35 @@ function nearestNeighbor(origin: GeoPoint, points: GeoPoint[]): number[] {
     }
     order.push(best);
     remaining.delete(best);
-    current = points[best];
+    current = best + 1;
   }
   return order;
 }
 
-/** 2-opt cho đường đi mở (không quay về điểm xuất phát). */
-function twoOpt(origin: GeoPoint, points: GeoPoint[], initial: number[]): number[] {
+/**
+ * 2-opt cho đường đi mở (không quay về điểm xuất phát). Đảo một đoạn cũng đổi chiều các chặng bên trong,
+ * nên phải so cả quãng đường xuôi và ngược của đoạn đó (đường một chiều làm hai chiều khác nhau).
+ */
+function twoOpt(matrix: DistanceMatrix, initial: number[]): number[] {
   const order = [...initial];
   const n = order.length;
-  const at = (k: number) => (k < 0 ? origin : points[order[k]]);
+  const at = (k: number) => (k < 0 ? 0 : order[k] + 1);
   let improved = true;
   let guard = 0;
   while (improved && guard++ < 200) {
     improved = false;
     for (let i = 0; i < n - 1; i++) {
+      let forward = 0;
+      let backward = 0;
       for (let j = i + 1; j < n; j++) {
-        // Đảo đoạn order[i..j]: so sánh cạnh (i-1,i)+(j,j+1) với (i-1,j)+(i,j+1)
-        const before = haversineKm(at(i - 1), at(i)) + (j + 1 < n ? haversineKm(at(j), at(j + 1)) : 0);
-        const after = haversineKm(at(i - 1), at(j)) + (j + 1 < n ? haversineKm(at(i), at(j + 1)) : 0);
+        forward += matrix[at(j - 1)][at(j)];
+        backward += matrix[at(j)][at(j - 1)];
+        const before = matrix[at(i - 1)][at(i)] + forward + (j + 1 < n ? matrix[at(j)][at(j + 1)] : 0);
+        const after = matrix[at(i - 1)][at(j)] + backward + (j + 1 < n ? matrix[at(i)][at(j + 1)] : 0);
         if (after + 1e-9 < before) {
           const reversed = order.slice(i, j + 1).reverse();
           order.splice(i, reversed.length, ...reversed);
+          [forward, backward] = [backward, forward];
           improved = true;
         }
       }

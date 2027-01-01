@@ -98,7 +98,7 @@ fun RouteTab(api: SpxApiService, refreshKey: Int) {
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    MiniStat("Quãng đường", WaybillUiHelper.formatKm(r.totalDistanceKm), Modifier.weight(1f))
+                    MiniStat(if (r.distanceSource == "ROAD") "Quãng đường bộ" else "Đường chim bay", WaybillUiHelper.formatKm(r.totalDistanceKm), Modifier.weight(1f))
                     MiniStat("Dự kiến", WaybillUiHelper.formatDuration(r.estimatedDurationMinutes), Modifier.weight(1f))
                     MiniStat("Tiết kiệm", WaybillUiHelper.formatPercent(r.savedPercent), Modifier.weight(1f))
                 }
@@ -188,7 +188,7 @@ private fun RouteMap(route: OptimizedRoute, modifier: Modifier) {
             val origin = GeoPoint(route.origin.lat, route.origin.lng)
             val points = listOf(origin) + route.stops.map { GeoPoint(it.lat, it.lng) }
             map.overlays.add(Polyline(map).apply {
-                setPoints(points)
+                setPoints(route.path?.map { GeoPoint(it.lat, it.lng) } ?: points)
                 outlinePaint.color = android.graphics.Color.parseColor("#EE4D2D")
                 outlinePaint.strokeWidth = 8f
             })

@@ -1,3 +1,4 @@
+import { resetRoadRouting } from '../common/road-routing';
 import { AutoAssignService } from './auto-assign.service';
 import { DispatchService } from './dispatch.service';
 import { InMemoryRepository } from '../testing/in-memory-repository';
@@ -82,5 +83,37 @@ describe('UC26+ AutoAssignService', () => {
     await auto.updateSettings({ enabled: true });
     await dispatch.handleOrderCreatedEvent({ trackingCode: 'SPXNEW3', hubCode: 'HUB-Q1' });
     expect((await orderRepo.findOneBy({ trackingCode: 'SPXNEW3' }))!.orderStatus).toBe('CREATED');
+  });
+
+  it('gán theo quãng đường bộ từ OSRM, nhiều đơn chỉ gọi một lần', async () => {
+    const realFetch = global.fetch;
+    resetRoadRouting();
+    process.env.OSRM_URL = 'http://osrm:5000';
+    const fetchMock = jest.fn(async (url: string) => {
+      const points = url.split('/driving/')[1].split('?')[0].split(';');
+      // Mọi chặng xuất phát từ S_NEAR (106.7080) phải đi vòng 6 km, còn lại 1,5 km
+      const distances = points.map((a) => points.map((b) => (a === b ? 0 : a.startsWith('106.7080') ? 6000 : 1500)));
+      return { ok: true, status: 200, json: async () => ({ code: 'Ok', distances, sources: points.map(() => ({ distance: 1 })) }) };
+    });
+    global.fetch = fetchMock as any;
+    try {
+      const { auto, orderRepo, shipperRepo } = build();
+      const lastLocationAt = new Date();
+      shipperRepo.rows.push(
+        makeShipper('S_NEAR', { lastLat: 10.7765, lastLng: 106.708, lastLocationAt }),
+        makeShipper('S_FAR', { lastLat: 10.7763, lastLng: 106.69, lastLocationAt }),
+      );
+      orderRepo.rows.push(
+        makeOrder('SPXA', 'CREATED', null, { senderLat: 10.7763, senderLng: 106.7004 }),
+        makeOrder('SPXB', 'CREATED', null, { senderLat: 10.778, senderLng: 106.701 }),
+      );
+      const { items } = await auto.preview();
+      expect(items[0]).toMatchObject({ shipperCode: 'S_FAR', distanceKm: 1.5, distanceSource: 'ROAD' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = realFetch;
+      delete process.env.OSRM_URL;
+      resetRoadRouting();
+    }
   });
 });

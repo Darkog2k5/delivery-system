@@ -142,6 +142,8 @@ export interface OptimizedRoute {
   totalCodAmount: number;
   googleMapsUrl: string;
   algorithm: string;
+  distanceSource?: 'ROAD' | 'STRAIGHT_LINE';
+  path?: GeoPoint[] | null;
 }
 
 export interface PublicShipperLocation {
@@ -366,6 +368,7 @@ export interface AutoAssignItem {
   loadBefore: number | null;
   distanceKm: number | null;
   distanceFrom: 'GPS' | 'HUB' | null;
+  distanceSource?: 'ROAD' | 'STRAIGHT_LINE' | null;
   reason: string;
   assigned?: boolean;
   error?: string;

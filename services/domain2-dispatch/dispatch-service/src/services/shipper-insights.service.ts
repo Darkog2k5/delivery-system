@@ -16,13 +16,15 @@ import {
   navigationAddress,
   haversineKm,
   isInsideVietnam,
-  optimizeRoute,
-  pathLengthKm,
+  optimizeOrder,
+  orderLengthKm,
   round2,
+  straightLineMatrix,
   travelMinutes,
 } from '../domain/geo';
 import { EARNING_RULES, lastNDaysVn, startOfVnDay, vnDateKey } from '../domain/shipper-earnings';
 import { ShipperLocationDto } from '../dto/dispatch.dto';
+import { roadDistanceMatrix, roadPath } from '../common/road-routing';
 import { needsEnrichment, scheduleEnrichment } from '../common/geo-enrichment';
 
 /** Vị trí GPS cũ hơn mốc này không còn dùng làm điểm xuất phát / hiển thị cho khách. */
@@ -167,7 +169,8 @@ export class ShipperInsightsService {
       return { ...base, available: false, reason: 'Tài xế chưa chia sẻ vị trí gần đây' };
     }
     const position = { lat: shipper.lastLat!, lng: shipper.lastLng! };
-    const distanceKm = haversineKm(position, destination);
+    const road = await roadDistanceMatrix([position, destination]);
+    const distanceKm = road ? road[0][1] : haversineKm(position, destination);
     return {
       ...base,
       available: true,
@@ -219,19 +222,22 @@ export class ShipperInsightsService {
         ? navigationAddress(o.senderAddress, o.senderDistrict)
         : navigationAddress(o.receiverAddress, o.receiverDistrict),
     );
-    const sequence = optimizeRoute(origin, points);
-    const optimizedPoints = sequence.map((i) => points[i]);
+    // Quãng đường bộ thật từ OSRM; không lấy được thì dùng đường chim bay cho cả tuyến (không trộn hai loại)
+    const roadMatrix = await roadDistanceMatrix([origin, ...points]);
+    const matrix = roadMatrix ?? straightLineMatrix(origin, points);
+    const sequence = optimizeOrder(matrix);
+    const path = roadMatrix ? await roadPath([origin, ...sequence.map((i) => points[i])]) : null;
 
     let cumulative = 0;
     let minutes = 0;
-    let prev: GeoPoint = origin;
+    let prev = 0;
     const stops = sequence.map((idx, k) => {
       const o = orders[idx];
       const p = points[idx];
-      const leg = haversineKm(prev, p);
+      const leg = matrix[prev][idx + 1];
       cumulative += leg;
       minutes += travelMinutes(leg) + (k > 0 ? SERVICE_MINUTES_PER_STOP : 0);
-      prev = p;
+      prev = idx + 1;
       return {
         sequence: k + 1,
         trackingCode: o.trackingCode,
@@ -252,8 +258,8 @@ export class ShipperInsightsService {
       };
     });
 
-    const optimizedKm = pathLengthKm(origin, optimizedPoints);
-    const naiveKm = pathLengthKm(origin, points);
+    const optimizedKm = orderLengthKm(matrix, sequence);
+    const naiveKm = orderLengthKm(matrix, points.map((_, i) => i));
     return {
       type,
       shipperCode,
@@ -269,7 +275,11 @@ export class ShipperInsightsService {
         origin,
         sequence.map((i) => navTargets[i] || points[i]),
       ),
-      algorithm: routeAlgorithmName(stops.length),
+      algorithm: routeAlgorithmName(stops.length, roadMatrix !== null),
+      /** ROAD = quãng đường bộ thật; STRAIGHT_LINE = đường chim bay (OSRM không dùng được). */
+      distanceSource: roadMatrix ? 'ROAD' : 'STRAIGHT_LINE',
+      /** Hình dạng đường đi bám theo đường phố để vẽ bản đồ; null thì nối thẳng các điểm. */
+      path,
     };
   }
 

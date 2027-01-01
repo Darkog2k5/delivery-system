@@ -3,7 +3,9 @@ import {
   googleMapsDirectionsUrl,
   haversineKm,
   isInsideVietnam,
+  optimizeOrder,
   optimizeRoute,
+  orderLengthKm,
   pathLengthKm,
   routeAlgorithmName,
 } from './geo';
@@ -77,6 +79,26 @@ describe('UC19 – geo & route optimisation', () => {
       expect(pathLengthKm(origin, order.map((i) => points[i]))).toBeLessThanOrEqual(pathLengthKm(origin, points) + 1e-9);
     }
     expect(routeAlgorithmName(14)).toContain('2-opt');
+  });
+
+  it('handles one-way streets: optimal for short routes, never worse than the original for long ones', () => {
+    // Ma trận không đối xứng: chiều về dài hơn hẳn chiều đi
+    const asymmetric = (seed: number, n: number) => {
+      let x = seed;
+      const next = () => (x = (x * 16807) % 2147483647) / 2147483647;
+      return Array.from({ length: n + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === j ? 0 : 1 + next() * 20)));
+    };
+    for (let seed = 1; seed <= 25; seed++) {
+      const small = asymmetric(seed, 6);
+      const best = Math.min(...permutations([0, 1, 2, 3, 4, 5]).map((p) => orderLengthKm(small, p)));
+      expect(orderLengthKm(small, optimizeOrder(small))).toBeCloseTo(best, 9);
+
+      const large = asymmetric(seed, 20);
+      const identity = Array.from({ length: 20 }, (_, i) => i);
+      const order = optimizeOrder(large);
+      expect([...order].sort((a, b) => a - b)).toEqual(identity);
+      expect(orderLengthKm(large, order)).toBeLessThanOrEqual(orderLengthKm(large, identity) + 1e-9);
+    }
   });
 
   it('handles empty and single-stop routes', () => {

@@ -95,6 +95,7 @@ $pids += Start-ManagedProcess -Name "dispatch-service" -FilePath "node" `
         ORDER_EVENT_URL = "http://127.0.0.1:8082/api/orders/internal/events"
         TRACKING_EVENT_URL = "http://127.0.0.1:8084/api/tracking/internal/events"
         NOTIFICATION_EVENT_URL = "http://127.0.0.1:8084/api/notifications/internal/requests"
+        OSRM_URL = "https://router.project-osrm.org"
     }
 
 $pids += Start-ManagedProcess -Name "tracking-service" -FilePath "dotnet" `

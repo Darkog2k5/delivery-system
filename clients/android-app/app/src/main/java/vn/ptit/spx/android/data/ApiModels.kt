@@ -521,8 +521,14 @@ data class OptimizedRoute(
     val estimatedDurationMinutes: Int,
     val totalCodAmount: Long,
     val googleMapsUrl: String?,
-    val algorithm: String?
+    val algorithm: String?,
+    /** ROAD = quãng đường bộ thật; STRAIGHT_LINE = đường chim bay. */
+    val distanceSource: String? = null,
+    /** Đường đi bám theo đường phố; null thì nối thẳng các điểm. */
+    val path: List<RoutePathPoint>? = null
 )
+
+data class RoutePathPoint(val lat: Double, val lng: Double)
 
 data class LocationBody(val lat: Double, val lng: Double, val accuracy: Double?)
 data class LocationAck(val lat: Double, val lng: Double, val updatedAt: String?)
@@ -561,6 +567,7 @@ data class PlannedAssignmentItem(
     val loadBefore: Int?,
     val distanceKm: Double?,
     val distanceFrom: String?,
+    val distanceSource: String? = null,
     val reason: String,
     val assigned: Boolean? = null,
     val error: String? = null
