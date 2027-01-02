@@ -36,6 +36,8 @@ rabbitmq:
   enabled: ${RABBITMQ_ENABLED:true}
 
 integration:
+  geocoding-service-url: ${GEOCODING_SERVICE_URL:http://localhost:8087}
+  osrm-base-url: ${OSRM_BASE_URL:https://router.project-osrm.org}
   dispatch-event-url: ${DISPATCH_EVENT_URL:http://localhost:8083/api/dispatch/internal/events}
   tracking-event-url: ${TRACKING_EVENT_URL:http://localhost:8084/api/tracking/internal/events}
   eta-predict-url: ${ETA_PREDICT_URL:http://localhost:8085/api/eta/predict}

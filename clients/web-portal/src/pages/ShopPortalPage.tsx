@@ -179,6 +179,8 @@ export function ShopPortalPage() {
     const payload = {
       senderDistrict: form.senderDistrict,
       receiverDistrict: form.receiverDistrict,
+      senderAddress: form.senderAddress,
+      receiverAddress: form.receiverAddress,
       actualWeightGram: Number(form.actualWeightGram),
       lengthCm: Number(form.lengthCm),
       widthCm: Number(form.widthCm),
@@ -187,11 +189,13 @@ export function ShopPortalPage() {
     const timer = setTimeout(() => {
       fdeliApi.calculateFee(payload).then(setFeePreview).catch(() => {});
       fdeliApi.predictEta(payload).then(setEtaPreview).catch(() => {});
-    }, 220);
+    }, 900);
     return () => clearTimeout(timer);
   }, [
     form.senderDistrict,
     form.receiverDistrict,
+    form.senderAddress,
+    form.receiverAddress,
     form.actualWeightGram,
     form.lengthCm,
     form.widthCm,
@@ -666,7 +670,7 @@ export function ShopPortalPage() {
                   </span>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                  <div>Khoáº£ng cÃ¡ch: {feePreview.distanceKm} km</div>
+                  <div>Khoảng cách: {feePreview.distanceKm.toFixed(1)} km ({feePreview.distanceSource === 'OSRM_OPENSTREETMAP' ? 'ước tính theo đường bộ OSM' : 'ước tính theo quận'})</div>
                   <div>KL quy Ä‘á»•i: {feePreview.volumetricWeightGram} g</div>
                   <div>KL tÃ­nh cÆ°á»›c: {feePreview.chargeableWeightGram} g</div>
                   <div className="whitespace-nowrap">

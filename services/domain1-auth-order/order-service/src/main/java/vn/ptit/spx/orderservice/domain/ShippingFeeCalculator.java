@@ -6,7 +6,7 @@ import vn.ptit.spx.orderservice.exception.ApiException;
 /**
  * Implements nationwide shipping fee calculation parameterised by {@link FeeRule}
  * (supporting runtime tariff updates via Admin UC28):
- * - Haversine distance between pickup and delivery coordinates
+ * - Road distance from OSRM when available, otherwise district-center Haversine estimate
  * - Volumetric weight (gram) = ceil((L * W * H) / volumetricDivisor)
  * - Chargeable weight = max(actualWeightGram, volumetricWeightGram)
  * - Urban / Short-haul (<= 30 km): baseFee + ceil(max(0, distanceKm - baseDistanceKm)) * distanceStepFee
@@ -48,7 +48,8 @@ public final class ShippingFeeCalculator {
             String destinationHubCode,
             String routeType,
             String routeTypeLabel,
-            int feeConfigVersion
+            int feeConfigVersion,
+            String distanceSource
     ) {}
 
     private ShippingFeeCalculator() {}
@@ -75,6 +76,21 @@ public final class ShippingFeeCalculator {
             Double heightCm,
             FeeRule rule
     ) {
+        return calculate(senderDistrict, receiverDistrict, actualWeightGram, weightKg, lengthCm, widthCm, heightCm,
+                rule, null);
+    }
+
+    public static FeeCalculationResult calculate(
+            String senderDistrict,
+            String receiverDistrict,
+            Integer actualWeightGram,
+            Double weightKg,
+            Double lengthCm,
+            Double widthCm,
+            Double heightCm,
+            FeeRule rule,
+            Double roadDistanceKm
+    ) {
         int resolvedWeightGram;
         if (actualWeightGram != null) {
             resolvedWeightGram = actualWeightGram;
@@ -98,7 +114,10 @@ public final class ShippingFeeCalculator {
         LocationCatalog.DistrictLocation origin = LocationCatalog.resolveOrThrow(senderDistrict, "senderDistrict");
         LocationCatalog.DistrictLocation dest = LocationCatalog.resolveOrThrow(receiverDistrict, "receiverDistrict");
 
-        double distanceKm = LocationCatalog.haversineKm(origin.lat(), origin.lng(), dest.lat(), dest.lng());
+        boolean hasRoadDistance = roadDistanceKm != null && Double.isFinite(roadDistanceKm) && roadDistanceKm >= 0;
+        double distanceKm = hasRoadDistance
+                ? roadDistanceKm
+                : LocationCatalog.haversineKm(origin.lat(), origin.lng(), dest.lat(), dest.lng());
         String routeType = LocationCatalog.classifyRoute(origin, dest);
         String routeTypeLabel = LocationCatalog.routeLabel(routeType);
 
@@ -111,11 +130,11 @@ public final class ShippingFeeCalculator {
         } else if (distanceKm <= 30.0) {
             distanceSurcharge = (long) Math.ceil(distanceKm - rule.baseDistanceKm()) * rule.distanceStepFee();
         } else if (distanceKm <= 300.0) {
-            long raw = (long) Math.ceil(Math.max(0, 30 - rule.baseDistanceKm())) * rule.distanceStepFee() + Math.round((distanceKm - 30.0) * 100.0);
-            distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
+            long firstBand = (long) Math.ceil(Math.max(0, 30 - rule.baseDistanceKm())) * rule.distanceStepFee();
+            distanceSurcharge = firstBand + Math.round((distanceKm - 30.0) * 4_500.0);
         } else {
-            long raw = (long) Math.ceil(Math.max(0, 30 - rule.baseDistanceKm())) * rule.distanceStepFee() + 27_000L + Math.round((distanceKm - 300.0) * 35.0);
-            distanceSurcharge = ((raw + 999L) / 1000L) * 1000L;
+            long firstBand = (long) Math.ceil(Math.max(0, 30 - rule.baseDistanceKm())) * rule.distanceStepFee();
+            distanceSurcharge = firstBand + Math.round(270.0 * 4_500.0) + Math.round((distanceKm - 300.0) * 4_000.0);
         }
 
         long weightSurcharge = chargeableWeightGram > rule.baseWeightGram()
@@ -141,7 +160,8 @@ public final class ShippingFeeCalculator {
                 dest.hubCode(),
                 routeType,
                 routeTypeLabel,
-                rule.version()
+                rule.version(),
+                hasRoadDistance ? "OSRM_OPENSTREETMAP" : "DISTRICT_ESTIMATE"
         );
     }
 }

@@ -246,6 +246,8 @@ export const fdeliApi = {
   calculateFee: (body: {
     senderDistrict: string;
     receiverDistrict: string;
+    senderAddress?: string;
+    receiverAddress?: string;
     actualWeightGram: number;
     lengthCm: number;
     widthCm: number;

@@ -103,6 +103,7 @@ export interface FeeCalculationResult {
   destinationHubCode: string;
   routeType?: string;
   routeTypeLabel?: string;
+  distanceSource?: 'OSRM_OPENSTREETMAP' | 'DISTRICT_ESTIMATE';
 }
 
 export interface EtaPredictionResult {

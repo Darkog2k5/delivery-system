@@ -35,23 +35,26 @@ public class OrderService {
     private final EtaPredictionClient etaPredictionClient;
     private final String publicTrackBaseUrl;
     private final FeeConfigService feeConfigService;
+    private final RoadDistanceService roadDistanceService;
 
     public OrderService(
             OrderRepository orderRepository,
             OrderEventPublisher orderEventPublisher,
             EtaPredictionClient etaPredictionClient,
             @Value("${integration.public-track-base-url:http://localhost:3000/track}") String publicTrackBaseUrl,
-            FeeConfigService feeConfigService
+            FeeConfigService feeConfigService,
+            RoadDistanceService roadDistanceService
     ) {
         this.orderRepository = orderRepository;
         this.orderEventPublisher = orderEventPublisher;
         this.etaPredictionClient = etaPredictionClient;
         this.publicTrackBaseUrl = publicTrackBaseUrl;
         this.feeConfigService = feeConfigService;
+        this.roadDistanceService = roadDistanceService;
     }
 
     public ShippingFeeCalculator.FeeCalculationResult calculateFee(CalculateFeeRequest request) {
-        return ShippingFeeCalculator.calculate(
+        return calculateFee(
                 request.senderDistrict(),
                 request.receiverDistrict(),
                 request.resolvedWeightGram(),
@@ -59,8 +62,22 @@ public class OrderService {
                 request.lengthCm(),
                 request.widthCm(),
                 request.heightCm(),
+                request.senderAddress(),
+                request.receiverAddress(),
                 feeConfigService.currentRule()
         );
+    }
+
+    private ShippingFeeCalculator.FeeCalculationResult calculateFee(
+            String senderDistrict, String receiverDistrict, Integer actualWeightGram, Double weightKg,
+            Double lengthCm, Double widthCm, Double heightCm, String senderAddress, String receiverAddress,
+            ShippingFeeCalculator.FeeRule feeRule
+    ) {
+        var roadDistance = roadDistanceService.distanceKm(
+                senderAddress, senderDistrict, receiverAddress, receiverDistrict);
+        Double roadDistanceKm = roadDistance.isPresent() ? roadDistance.getAsDouble() : null;
+        return ShippingFeeCalculator.calculate(senderDistrict, receiverDistrict, actualWeightGram, weightKg,
+                lengthCm, widthCm, heightCm, feeRule, roadDistanceKm);
     }
 
     @Transactional
@@ -70,7 +87,7 @@ public class OrderService {
             String encodedCustomerName,
             String customerPhone
     ) {
-        ShippingFeeCalculator.FeeCalculationResult fee = ShippingFeeCalculator.calculate(
+        ShippingFeeCalculator.FeeCalculationResult fee = calculateFee(
                 req.senderDistrict(),
                 req.receiverDistrict(),
                 req.resolvedWeightGram(),
@@ -78,6 +95,8 @@ public class OrderService {
                 req.lengthCm(),
                 req.widthCm(),
                 req.heightCm(),
+                req.senderAddress(),
+                req.receiverAddress(),
                 feeConfigService.currentRule()
         );
 

@@ -7,6 +7,8 @@ public record CalculateFeeRequest(
         String senderDistrict,
         @NotBlank(message = "Vui lòng chọn nơi nhận")
         String receiverDistrict,
+        String senderAddress,
+        String receiverAddress,
         Integer actualWeightGram,
         Integer packageWeight,
         Double weightKg,

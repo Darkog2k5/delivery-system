@@ -231,6 +231,8 @@ services:
       DISPATCH_EVENT_URL: http://dispatch-service:8083/api/dispatch/internal/events
       TRACKING_EVENT_URL: http://tracking-service:8084/api/tracking/internal/events
       ETA_PREDICT_URL: http://eta-service:8085/api/eta/predict
+      GEOCODING_SERVICE_URL: http://geocoding-service:8087
+      OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
       NOTIFICATION_EVENT_URL: http://tracking-service:8084/api/notifications/internal/requests
       WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:3000}
       SETTLEMENT_AUTO_ENABLED: "true"
@@ -244,6 +246,8 @@ services:
       rabbitmq:
         condition: service_healthy
       eta-service:
+        condition: service_started
+      geocoding-service:
         condition: service_started
     restart: on-failure
     networks:
@@ -400,6 +404,9 @@ services:
       context: ./services/domain6-geocoding/geocoding-service
       dockerfile: Dockerfile
     container_name: fdeli-geocoding-service
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     ports:
       - "8087:8087"
     environment:

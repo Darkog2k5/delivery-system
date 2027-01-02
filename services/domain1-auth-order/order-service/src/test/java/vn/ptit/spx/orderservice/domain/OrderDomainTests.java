@@ -28,7 +28,7 @@ class OrderDomainTests {
         );
         assertEquals("CROSS_COUNTRY", cross.routeType());
         assertTrue(cross.distanceKm() > 1100.0);
-        assertTrue(cross.shippingFee() >= 80_000L && cross.shippingFee() <= 200_000L);
+        assertTrue(cross.shippingFee() > 1_000_000L);
     }
 
     @Test
