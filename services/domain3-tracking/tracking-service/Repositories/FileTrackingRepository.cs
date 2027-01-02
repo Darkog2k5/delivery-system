@@ -68,6 +68,30 @@ public class FileTrackingRepository : ITrackingRepository
         }
     }
 
+    public async Task<List<TrackingReadModel>> GetEtaRiskCandidatesAsync(string throughDate, int limit = 1000)
+    {
+        var activeStatuses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "CREATED", "WAITING_FOR_PICKUP", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "FAILED"
+        };
+        await _lock.WaitAsync();
+        try
+        {
+            return _state.ReadModels.Values
+                .Where(x => activeStatuses.Contains(x.CurrentStatus)
+                    && !string.IsNullOrWhiteSpace(x.EstimatedDeliveryTo)
+                    && string.CompareOrdinal(x.EstimatedDeliveryTo, throughDate) <= 0)
+                .OrderBy(x => x.EstimatedDeliveryTo)
+                .Take(limit)
+                .Select(Clone)
+                .ToList();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     public async Task UpsertReadModelAsync(TrackingReadModel model)
     {
         await _lock.WaitAsync();

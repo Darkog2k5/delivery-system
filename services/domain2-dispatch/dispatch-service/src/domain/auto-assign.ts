@@ -1,3 +1,4 @@
+import { parseEtaDeadline } from './route-deadline';
 import { approximateCoordinates, GeoPoint, round2 } from './geo';
 
 /**
@@ -23,6 +24,7 @@ export interface AutoAssignOrder {
   senderLat?: number | null;
   senderLng?: number | null;
   createdAt?: Date | string | null;
+  estimatedDeliveryTo?: string | null;
 }
 
 export interface AutoAssignShipper {
@@ -97,7 +99,9 @@ export function planAutoAssignments(
   const hubPoint = new Map(hubs.map((h) => [h.hubCode, { lat: Number(h.lat), lng: Number(h.lng) }]));
   const load = new Map(shippers.map((s) => [s.shipperCode, Math.max(0, Number(s.activeOrdersCount || 0))]));
 
-  const sorted = [...orders].sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt) || a.trackingCode.localeCompare(b.trackingCode));
+  const sorted = [...orders].sort((a, b) => (parseEtaDeadline(a.estimatedDeliveryTo)?.getTime() ?? Infinity)
+    - (parseEtaDeadline(b.estimatedDeliveryTo)?.getTime() ?? Infinity)
+    || toTime(a.createdAt) - toTime(b.createdAt) || a.trackingCode.localeCompare(b.trackingCode));
 
   return sorted.map((order) => {
     const sameHub = shippers.filter((s) => s.hubCode === order.hubCode);
@@ -147,7 +151,8 @@ export function planAutoAssignments(
       loadBefore: best.load,
       distanceKm,
       distanceFrom: best.from,
-      reason: `Cùng ${order.hubCode}, đang giữ ${best.load} đơn, ${where}`,
+      reason: `Cùng ${order.hubCode}, đang giữ ${best.load} đơn, ${where}`
+        + (order.estimatedDeliveryTo ? `; ưu tiên hạn giao ${order.estimatedDeliveryTo}` : ""),
     };
   });
 }

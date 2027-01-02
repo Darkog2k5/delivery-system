@@ -292,7 +292,14 @@ public class OrderService {
     /** @param occurredAt thời điểm sự kiện xảy ra (ISO-8601) ở Miền Điều phối; thiếu hoặc sai thì lấy giờ hiện tại. */
     @Transactional
     public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature, String occurredAt) {
+        syncFromDispatchEvent(trackingCode, newStatus, shipperCode, attempts, failReason, proofImageUrl, signature, occurredAt, null);
+    }
+
+    @Transactional
+    public void syncFromDispatchEvent(String trackingCode, String newStatus, String shipperCode, Integer attempts, String failReason, String proofImageUrl, String signature, String occurredAt, String hubCode) {
         orderRepository.findByTrackingCodeIgnoreCase(trackingCode).ifPresent(order -> {
+            boolean newlyFailed = WaybillStateMachine.FAILED.equals(newStatus)
+                    && !WaybillStateMachine.FAILED.equals(order.getOrderStatus());
             if (newStatus != null && !newStatus.isBlank() && !newStatus.equals(order.getOrderStatus())) {
                 if (WaybillStateMachine.CANCELLED.equals(order.getOrderStatus())) {
                     // SAGA compensation (UC10): Miền Điều phối từ chối hủy vì tài xế đã lấy hàng trước đó
@@ -313,6 +320,9 @@ public class OrderService {
             if (shipperCode != null && !shipperCode.isBlank()) {
                 order.setAssignedShipperCode(shipperCode);
             }
+            if (hubCode != null && !hubCode.isBlank()) {
+                order.setHubCode(hubCode);
+            }
             if (attempts != null) {
                 order.setDeliveryAttempts(attempts);
             }
@@ -325,7 +335,20 @@ public class OrderService {
             if (signature != null) {
                 order.setReceiverSignature(signature);
             }
+            if (newlyFailed) {
+                var eta = etaPredictionClient.predictOrFallback(
+                        order.getSenderDistrict(), order.getReceiverDistrict(), order.getActualWeightGram(),
+                        order.getLengthCm(), order.getWidthCm(), order.getHeightCm(), order.getRouteType(),
+                        order.getDistanceKm(), Instant.now());
+                order.setEstimatedDeliveryFrom(eta.estimatedDeliveryFrom());
+                order.setEstimatedDeliveryTo(eta.estimatedDeliveryTo());
+                order.setEtaSource(eta.source());
+            }
             orderRepository.save(order);
+            if (newlyFailed) {
+                orderEventPublisher.publishEtaRecalculated(order,
+                        "Đã tính lại ngày giao dự kiến sau sự cố giao hàng lần " + order.getDeliveryAttempts());
+            }
         });
     }
 

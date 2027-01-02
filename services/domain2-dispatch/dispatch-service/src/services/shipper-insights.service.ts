@@ -19,6 +19,7 @@ import {
   pathLengthKm,
   round2,
 } from '../domain/geo';
+import { optimizeRouteByDeadline, parseEtaDeadline } from '../domain/route-deadline';
 import { fetchRoadMatrix, fetchRoadRoute } from '../common/routing-client';
 import { EARNING_RULES, lastNDaysVn, startOfVnDay, vnDateKey } from '../domain/shipper-earnings';
 import { ShipperLocationDto } from '../dto/dispatch.dto';
@@ -230,6 +231,7 @@ export class ShipperInsightsService {
         routePath: [],
         distanceSource: 'OSRM',
         totalStops: 0,
+        atRiskStops: 0,
         totalDistanceKm: 0,
         naiveDistanceKm: 0,
         savedPercent: 0,
@@ -242,12 +244,15 @@ export class ShipperInsightsService {
 
     // Lấy ma trận khoảng cách & thời gian chạy đường bộ thực tế N x N từ OSRM Table API
     const matrix = await fetchRoadMatrix([origin, ...points]);
-    const sequence = optimizeRoute(matrix.distancesKm, points.length);
+    const sequence = type === 'delivery'
+      ? optimizeRouteByDeadline(matrix.distancesKm, orders.map((o) => o.estimatedDeliveryTo))
+      : optimizeRoute(matrix.distancesKm, points.length);
     const optimizedPoints = sequence.map((i) => points[i]);
 
     // Lấy tọa độ tuyến đường bộ thực tế bám phố từ OSRM Route API để vẽ lên bản đồ
     const roadRoute = await fetchRoadRoute([origin, ...optimizedPoints]);
 
+    const routeStartedAt = Date.now();
     let cumulative = 0;
     let minutes = 0;
     let prevMatrixIdx = 0;
@@ -260,6 +265,9 @@ export class ShipperInsightsService {
       cumulative += leg;
       minutes += legMin + (k > 0 ? SERVICE_MINUTES_PER_STOP : 0);
       prevMatrixIdx = curMatrixIdx;
+      const deadline = type === 'delivery' ? parseEtaDeadline(o.estimatedDeliveryTo) : null;
+      const arrival = new Date(routeStartedAt + minutes * 60_000);
+      const slack = deadline ? Math.floor((deadline.getTime() - arrival.getTime()) / 60_000) : null;
       return {
         sequence: k + 1,
         trackingCode: o.trackingCode,
@@ -273,6 +281,10 @@ export class ShipperInsightsService {
           ? 'EXACT'
           : 'APPROXIMATE') as 'EXACT' | 'APPROXIMATE',
         codAmount: Number(o.codAmount || 0),
+        deadlineDate: deadline ? o.estimatedDeliveryTo : null,
+        projectedArrivalAt: arrival.toISOString(),
+        deadlineSlackMinutes: slack,
+        atRisk: slack !== null && slack < 0,
         legDistanceKm: round2(leg),
         cumulativeDistanceKm: round2(cumulative),
         etaMinutes: Math.max(1, Math.round(minutes)),
@@ -291,6 +303,7 @@ export class ShipperInsightsService {
       routePath: roadRoute.geometry,
       distanceSource: matrix.provider,
       totalStops: stops.length,
+      atRiskStops: stops.filter((stop) => stop.atRisk).length,
       totalDistanceKm: round2(optimizedKm),
       naiveDistanceKm: round2(naiveKm),
       savedPercent: naiveKm > 0 ? round2(((naiveKm - optimizedKm) / naiveKm) * 100) : 0,
@@ -300,7 +313,7 @@ export class ShipperInsightsService {
         origin,
         sequence.map((i) => navTargets[i] || points[i]),
       ),
-      algorithm: routeAlgorithmName(stops.length),
+      algorithm: (type === 'delivery' ? 'Ưu tiên hạn giao theo ngày + ' : '') + routeAlgorithmName(stops.length),
     };
   }
 

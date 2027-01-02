@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -83,6 +84,15 @@ public class EtaPredictionClient {
             String fallbackRouteType,
             Double distanceKm
     ) {
+        return predictOrFallback(senderDistrict, receiverDistrict, actualWeightGram, lengthCm, widthCm,
+                heightCm, fallbackRouteType, distanceKm, Instant.now());
+    }
+
+    @SuppressWarnings("unchecked")
+    public EtaWindow predictOrFallback(String senderDistrict, String receiverDistrict, int actualWeightGram,
+            double lengthCm, double widthCm, double heightCm, String fallbackRouteType,
+            Double distanceKm, Instant referenceTime) {
+        if (referenceTime == null) referenceTime = Instant.now();
         try {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("senderDistrict", senderDistrict);
@@ -91,6 +101,7 @@ public class EtaPredictionClient {
             body.put("lengthCm", lengthCm);
             body.put("widthCm", widthCm);
             body.put("heightCm", heightCm);
+            body.put("orderTimestamp", referenceTime.atZone(VN_ZONE).toOffsetDateTime().toString());
             if (distanceKm != null && distanceKm > 0) {
                 body.put("distanceKm", distanceKm);
             }
@@ -122,7 +133,7 @@ public class EtaPredictionClient {
             log.debug("ETA service unavailable, using deterministic route fallback: {}", ex.getMessage());
         }
 
-        return deterministicFallback(fallbackRouteType, LocalDate.now(VN_ZONE));
+        return deterministicFallback(fallbackRouteType, referenceTime.atZone(VN_ZONE).toLocalDate());
     }
 
     public static EtaWindow deterministicFallback(String routeType, LocalDate baseDate) {

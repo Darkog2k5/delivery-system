@@ -72,6 +72,22 @@ export class DispatchService implements OnModuleInit {
     this.messagingService.registerOrderEventHandler('order.cancelled', async (event) => {
       await this.handleOrderCancelledEvent(event);
     });
+    this.messagingService.registerOrderEventHandler('order.eta.recalculated', async (event) => {
+      await this.handleEtaRecalculatedEvent(event);
+    });
+  }
+
+  async handleEtaRecalculatedEvent(event: Record<string, any>) {
+    const trackingCode = String(event.trackingCode || '').trim();
+    if (!trackingCode) return;
+
+    const order = await this.orderRepo.findOneBy({ trackingCode });
+    if (!order) return;
+
+    if (event.estimatedDeliveryFrom) order.estimatedDeliveryFrom = String(event.estimatedDeliveryFrom);
+    if (event.estimatedDeliveryTo) order.estimatedDeliveryTo = String(event.estimatedDeliveryTo);
+    if (event.routeType) order.routeType = String(event.routeType);
+    await this.orderRepo.save(order);
   }
 
   /**
@@ -463,6 +479,9 @@ export class DispatchService implements OnModuleInit {
       order.deliveryAttempts,
     );
 
+    if (Number(order.codAmount) > 0 && dto.codCollected !== true) {
+      throw new BadRequestException('Phải xác nhận đã thu đủ COD trước khi hoàn tất đơn');
+    }
     // UC33: dùng ảnh xác nhận đã upload thật (POST /orders/:code/proof); không còn sinh URL giả.
     const proofUrl = dto.proofImageUrl || order.proofImageUrl || null;
     if (!proofUrl && (process.env.PROOF_PHOTO_REQUIRED || 'false').toLowerCase() === 'true') {
@@ -563,6 +582,15 @@ export class DispatchService implements OnModuleInit {
       order.deliveryAttempts,
     );
 
+    if (dto.targetStatus === WAYBILL_STATUS.DELIVERED) {
+      return this.confirmDelivery(trackingCode, {}, actorCode);
+    }
+    if (dto.targetStatus === WAYBILL_STATUS.WAITING_FOR_PICKUP) {
+      throw new BadRequestException('Vui lòng dùng chức năng phân công lấy hàng');
+    }
+    if ([WAYBILL_STATUS.IN_TRANSIT, WAYBILL_STATUS.OUT_FOR_DELIVERY].some((status) => status === dto.targetStatus)) {
+      return this.advanceTransit(trackingCode, { targetStatus: dto.targetStatus }, actorCode);
+    }
     if (dto.targetStatus === WAYBILL_STATUS.FAILED && (!dto.reason || !dto.reason.trim())) {
       throw new BadRequestException({
         message: 'Bắt buộc phải nhập lý do khi cập nhật trạng thái giao thất bại',

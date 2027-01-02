@@ -54,6 +54,18 @@ public class MongoTrackingRepository : ITrackingRepository
             .ToListAsync();
     }
 
+    public async Task<List<TrackingReadModel>> GetEtaRiskCandidatesAsync(string throughDate, int limit = 1000)
+    {
+        var activeStatuses = new[]
+        {
+            "CREATED", "WAITING_FOR_PICKUP", "PICKED_UP", "IN_TRANSIT", "OUT_FOR_DELIVERY", "FAILED"
+        };
+        var filter = Builders<TrackingReadModel>.Filter.In(x => x.CurrentStatus, activeStatuses)
+                    & Builders<TrackingReadModel>.Filter.Ne(x => x.EstimatedDeliveryTo, null)
+                    & Builders<TrackingReadModel>.Filter.Lte(x => x.EstimatedDeliveryTo, throughDate);
+        return await _readModels.Find(filter).SortBy(x => x.EstimatedDeliveryTo).Limit(limit).ToListAsync();
+    }
+
     public async Task UpsertReadModelAsync(TrackingReadModel model)
     {
         model.TrackingCode = model.TrackingCode.Trim().ToUpperInvariant();

@@ -32,7 +32,7 @@ public class OrderStatusSyncListener {
             String signature = stringVal(event.get("receiverSignature"));
 
             if (trackingCode != null) {
-                orderService.syncFromDispatchEvent(trackingCode, status, shipperCode, attempts, failReason, proofImageUrl, signature, stringVal(event.get("occurredAt")));
+                orderService.syncFromDispatchEvent(trackingCode, status, shipperCode, attempts, failReason, proofImageUrl, signature, stringVal(event.get("occurredAt")), stringVal(event.get("hubCode")));
             }
         } catch (Exception ex) {
             log.error("Failed to process dispatch status sync event: {}", ex.getMessage());

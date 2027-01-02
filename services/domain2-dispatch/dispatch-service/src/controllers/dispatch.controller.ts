@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -203,7 +204,11 @@ export class DispatchController {
     @Param('trackingCode') trackingCode: string,
     @Body() dto: UpdateOrderStatusDto,
     @Headers('x-user-code') userCode?: string,
+    @Headers('x-user-role') userRole?: string,
   ) {
+    if (userRole !== 'ROLE_ADMIN') {
+      throw new ForbiddenException('Chỉ quản trị viên được cập nhật trạng thái thủ công');
+    }
     return this.dispatchService.updateStatusValidated(trackingCode, dto, userCode);
   }
 
@@ -214,6 +219,8 @@ export class DispatchController {
       await this.dispatchService.handleOrderCreatedEvent(event);
     } else if (event?.eventType === 'order.cancelled') {
       await this.dispatchService.handleOrderCancelledEvent(event);
+    } else if (event?.eventType === 'order.eta.recalculated') {
+      await this.dispatchService.handleEtaRecalculatedEvent(event);
     }
     return { received: true };
   }
